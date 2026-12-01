@@ -12,7 +12,7 @@ Site para criar fichas do RPG **Nanatsu (Britânia)** e jogar em mesas com mapa 
 - Rolagens pela ficha (perícias, atributos, magias) ou livres (`2d6+3`, `2d20kh1+5`), visíveis para a mesa, com opção secreta.
 
 ## Publicar na Vercel
-1. Importe este repositório na Vercel (Add New → Project). Não precisa mudar nada no build: o `vercel.json` já define tudo.
+1. Importe este repositório na Vercel (Add New → Project). Deixe o **Root Directory vazio** (a raiz do repositório, não `client`) e o Framework Preset como **Other**. O `vercel.json` já define instalação, build e rotas.
 2. Na aba **Storage** do projeto, crie e conecte:
    - **Neon** (Postgres): cria a variável `DATABASE_URL`. As tabelas são criadas sozinhas no primeiro acesso.
    - **Blob**: escolha acesso **público** ao criar; cria `BLOB_READ_WRITE_TOKEN` (mapas, tokens e retratos).
