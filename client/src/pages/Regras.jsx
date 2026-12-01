@@ -34,15 +34,16 @@ export default function Regras() {
         </ul>
       </section>
       <section className="card">
-        <h2>Suposições (o livro não define)</h2>
+        <h2>Regras de cálculo e suposições</h2>
         <ul>
-          <li>Modificador de atributo: 10 → 0, 11–12 → +1, 13–14 → +2, e assim por diante (abaixo de 10, negativo na mesma proporção).</li>
-          <li>Atributo de cada perícia: sugerido pelo site e editável em cada ficha.</li>
-          <li>CA base = 10 + mod. Des (Gigante: 10 + mod. For + mod. Con).</li>
-          <li>CD base = 10 + bônus da classe (Mesclado: Int/Sab; Mago: Int + Sab + Des/For; Desbravador de Inteligência: + Int).</li>
-          <li>PV máx. = vida base da classe + mod. Con + vida da raça (+ nível no Lutador; + PV por nível dos Demônios). Não há ganho de PV por nível para as outras classes no livro.</li>
-          <li>“Soma do custo das Magias” no Poder usa o nível de custo de cada magia.</li>
-          <li>O sucesso no 1d20 para virar mestre é decidido pelo mestre da mesa.</li>
+          <li>Modificador de atributo: 10 → 0, 11–12 → +1, 13–14 → +2, e assim por diante. Limite 30 (pode ser aumentado na ficha).</li>
+          <li>PV = vida base da classe (uma vez) + (vida da raça + mod. Con) × nível. Lutador soma também o nível.</li>
+          <li>CA base = 8 + mod. Con + mod. Des (Gigante: For no lugar de Des).</li>
+          <li>CD base = 10 + 2×Nível + mod. Des + mod. For (os dois atributos podem ser trocados na ficha) + bônus da classe.</li>
+          <li>RD: calculada pela classe e raça, com campo de bônus para qualquer RD extra.</li>
+          <li>Suposição: atributo de cada perícia sugerido pelo site e editável em cada ficha.</li>
+          <li>Suposição: “Soma do custo das Magias” no Poder usa o nível de custo de cada magia.</li>
+          <li>Suposição: o sucesso no 1d20 para virar mestre é decidido pelo mestre da mesa.</li>
         </ul>
         <p className="small muted">Todos esses valores podem ser corrigidos na aba “Ajustes” da ficha.</p>
       </section>

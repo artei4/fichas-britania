@@ -133,6 +133,8 @@ export function novaFicha() {
     ajustes: { pv: 0, pe: 0, ca: 0, rd: 0, cd: 0 },
     manual: { pv: null, pe: null, ca: null, rd: null, cd: null },
     deslocamento: '9m',
+    limiteAtributo: MAX_ATRIBUTO,
+    cdAtributos: ['des', 'for'],
     notas: '',
   };
 }
@@ -197,11 +199,12 @@ export function derivados(ficha) {
   const sub = r.subtipos?.[ficha.subtipo] || {};
   const aj = ficha.ajustes || {};
 
-  // PV — SUPOSIÇÃO: vida base da classe + mod Con + vida da raça; Lutador soma o nível
-  // (e no Nv4 soma o dobro do bônus de Con); raças com PV por nível (Demônios) somam por nível.
-  let pv = c.vidaBase + M('con') + (r.vida || 0) + (sub.vida || 0);
-  if (ficha.classe === 'lutador') pv += nivel + (nivel >= 4 ? M('con') : 0);
-  pv += ((r.pvPorNivel || 0) + (sub.pvPorNivelExtra || 0)) * nivel;
+  // PV (regra confirmada pelo Arthur): a vida base da classe entra uma vez só;
+  // a cada nível soma a vida da raça + mod. Con. Lutador ainda soma o nível (e no Nv4 o bônus de Con de novo);
+  // Demônios somam PV por nível da raça.
+  const vidaRaca = (r.vida || 0) + (sub.vida || 0) + (r.pvPorNivel || 0) + (sub.pvPorNivelExtra || 0);
+  let pv = c.vidaBase + (vidaRaca + M('con')) * nivel;
+  if (ficha.classe === 'lutador') pv += nivel + (nivel >= 4 ? M('con') * nivel : 0);
   pv += Number(aj.pv) || 0;
 
   // PE — PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
@@ -221,14 +224,16 @@ export function derivados(ficha) {
   if (ficha.raca === 'gigante') rd += 5 + nivel + M('for'); // Pele de Ferro + bônus de Força
   rd += Number(aj.rd) || 0;
 
-  // CA base — SUPOSIÇÃO: o livro não define; usando 10 + mod Des (Gigante: 10 + mod For + mod Con).
-  let ca = ficha.raca === 'gigante' ? 10 + M('for') + M('con') : 10 + M('des');
+  // CA base = 8 + mod Con + mod Des (Gigante soma For no lugar de Des).
+  let ca = 8 + M('con') + (ficha.raca === 'gigante' ? M('for') : M('des'));
   ca += Number(aj.ca) || 0;
 
-  // CD base — SUPOSIÇÃO: 10 + bônus da classe (Mesclado: Int/Sab; Mago: Int + Sab + Des/For).
-  let cd = 10;
+  // CD base = 10 + 2×Nível + mod Des + mod For. Os dois atributos podem ser trocados na ficha
+  // (algumas classes substituem o modificador). Bônus de classe do livro somam por cima.
+  const [cdA, cdB] = ficha.cdAtributos || ['des', 'for'];
+  let cd = 10 + 2 * nivel + M(cdA) + M(cdB);
   if (ficha.classe === 'mesclado') cd += mental;
-  if (ficha.classe === 'mago') cd += M('int') + M('sab') + Math.max(M('des'), M('for'));
+  if (ficha.classe === 'mago') cd += M('int') + M('sab');
   if (ficha.classe === 'desbravador' && ficha.desbravadorInt) cd += M('int');
   cd += Number(aj.cd) || 0;
 

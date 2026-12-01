@@ -106,7 +106,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
   const sugestao = bonusRacialSugerido(ficha);
   const escolha = raca?.subtipos?.[ficha.subtipo]?.escolha || raca?.escolha;
 
-  const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(MAX_ATRIBUTO, v)) } }));
+  const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(Number(f.limiteAtributo) || MAX_ATRIBUTO, v)) } }));
   const setPericia = (id, patch) => update((f) => ({ ...f, pericias: f.pericias.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
   const roll = (label, bonus) => onRoll(label, d20Expr(bonus, modoRolagem));
 
@@ -247,6 +247,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
             <span className={gastos > PONTOS_INICIAIS ? 'badge warn' : 'badge'}>{gastos} / {PONTOS_INICIAIS} pontos</span>
           </div>
           <p className="small muted">Todos começam em 10. Na criação, no máximo {MAX_CRIACAO} em cada atributo; limite geral {MAX_ATRIBUTO}.</p>
+          <label className="check small">
+            Limite de atributo
+            <input className="mini num" type="number" min={MAX_ATRIBUTO} value={ficha.limiteAtributo ?? MAX_ATRIBUTO} onChange={(e) => update({ limiteAtributo: Math.max(MAX_ATRIBUTO, Number(e.target.value) || MAX_ATRIBUTO) })} />
+            <span className="muted tiny">aumente se uma característica permitir passar de {MAX_ATRIBUTO}</span>
+          </label>
           <div className="attr-grid">
             {ATRIBUTOS.map((a) => {
               const total = valorAtributo(ficha, a.id);
@@ -457,9 +462,19 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
         <section className="card">
           <h3>Ajustes dos status</h3>
           <p className="small muted">
-            O livro não define todas as fórmulas (CA base, CD base, PV por nível). O site sugere um valor; use “bônus” para somar algo
-            (itens, características, Treino Focado) ou “fixo” para substituir o valor.
+            O site calcula cada valor pela classe e raça. Use “bônus” para somar algo (RD de raça ou classe, itens,
+            características, Treino Focado) ou “fixo” para substituir o valor.
           </p>
+          <div className="field-row">
+            <span className="small">CD base = 10 + 2×Nível + mod.</span>
+            {[0, 1].map((i) => (
+              <select key={i} className="mini" value={(ficha.cdAtributos || ['des', 'for'])[i]} aria-label={'Atributo da CD ' + (i + 1)}
+                onChange={(e) => update((f) => { const a = [...(f.cdAtributos || ['des', 'for'])]; a[i] = e.target.value; return { ...f, cdAtributos: a }; })}>
+                {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+              </select>
+            ))}
+            <span className="tiny muted">troque se a sua classe substitui algum modificador</span>
+          </div>
           <div className="adjust-grid">
             {[['pv', 'PV máx.'], ['pe', 'PE máx.'], ['ca', 'CA base'], ['rd', 'RD base'], ['cd', 'CD base']].map(([k, n]) => (
               <div key={k} className="adjust">
