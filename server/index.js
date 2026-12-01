@@ -438,13 +438,13 @@ io.on('connection', (socket) => {
       const msg = { ...row, id: 'secret-' + Date.now(), secret: true, created_at: new Date().toISOString() };
       io.to('user:' + t.master_id).emit('roll', msg);
       if (uid !== t.master_id) socket.emit('roll', msg);
-      return ack?.({ ok: true });
+      return ack?.({ ok: true, total: result.total, detail: result.detail });
     }
     const r = db
       .prepare('INSERT INTO rolls (table_id, user_id, who, label, detail, total) VALUES (?,?,?,?,?,?)')
       .run(row.table_id, row.user_id, row.who, row.label, row.detail, row.total);
     io.to('table:' + t.id).emit('roll', { ...row, id: Number(r.lastInsertRowid), created_at: new Date().toISOString() });
-    ack?.({ ok: true });
+    ack?.({ ok: true, total: result.total, detail: result.detail });
   });
 
   socket.on('disconnect', () => {

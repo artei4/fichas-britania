@@ -19,6 +19,8 @@ export default function Table() {
   const [snap, setSnap] = useState(true);
   const [fichaAberta, setFichaAberta] = useState(null);
   const logRef = useRef(null);
+  const [ultima, setUltima] = useState(null);
+  const toastTimer = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -85,8 +87,17 @@ export default function Table() {
   }
 
   function roll(label, expr, secret = false) {
-    getSocket().emit('roll', { tableId, label, expr, who: t.is_master ? 'Mestre' : myCharName || user.username, secret }, (r) => r?.error && setError(r.error));
-    setAba('rolagens');
+    return new Promise((resolve) => {
+      getSocket().emit('roll', { tableId, label, expr, who: t.is_master ? 'Mestre' : myCharName || user.username, secret }, (r) => {
+        if (r?.error) setError(r.error);
+        else if (r && aba !== 'rolagens') {
+          setUltima({ label, ...r });
+          clearTimeout(toastTimer.current);
+          toastTimer.current = setTimeout(() => setUltima(null), 5000);
+        }
+        resolve(r);
+      });
+    });
   }
 
   const selectedToken = t.tokens.find((k) => k.id === selected);
@@ -213,6 +224,15 @@ export default function Table() {
           {aba === 'mestre' && t.is_master && <MasterPanel t={t} reload={load} />}
         </aside>
       </div>
+      {ultima && (
+        <div className="roll-toast" aria-live="polite" onClick={() => setUltima(null)}>
+          <div className="roll-item fresh">
+            <span className="roll-label">{ultima.label}</span>
+            <span className="roll-total">{ultima.total}</span>
+            <span className="roll-detail">{ultima.detail}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

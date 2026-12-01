@@ -4,7 +4,7 @@ import { d20Expr } from '../dice';
 import {
   ATRIBUTOS, CLASSES, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
-  mod, novaFicha, periciasGratisDaRaca, pontosGastos, valorAtributo,
+  mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
 } from '../rules';
 
 const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
@@ -30,7 +30,12 @@ function normaliza(data) {
     bonusRaca: { ...base.bonusRaca, ...(data.bonusRaca || {}) },
     ajustes: { ...base.ajustes, ...(data.ajustes || {}) },
     manual: { ...base.manual, ...(data.manual || {}) },
-    pericias: data.pericias?.length ? data.pericias : base.pericias,
+    // Perícias base: garante as opções de atributo atuais do livro.
+    pericias: (data.pericias?.length ? data.pericias : base.pericias).map((p) => {
+      const ref = PERICIAS_BASE.find((b) => b.id === p.id);
+      if (!ref || p.custom) return p;
+      return { ...p, opcoes: ref.opcoes, atributo: ref.opcoes.includes(p.atributo) ? p.atributo : ref.opcoes[0] };
+    }),
   };
 }
 
@@ -47,6 +52,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
   const [modoRolagem, setModoRolagem] = useState('normal');
   const [soTreinadas, setSoTreinadas] = useState(false);
   const [comparar, setComparar] = useState('');
+  const [aviso, setAviso] = useState('');
   const [novaPericia, setNovaPericia] = useState({ nome: '', atributo: 'for' });
   const saveTimer = useRef(null);
   const dirty = useRef(false);
@@ -109,6 +115,16 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
   const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(Number(f.limiteAtributo) || MAX_ATRIBUTO, v)) } }));
   const setPericia = (id, patch) => update((f) => ({ ...f, pericias: f.pericias.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
   const roll = (label, bonus) => onRoll(label, d20Expr(bonus, modoRolagem));
+
+  async function testeMaestria(p) {
+    const alvo = p.alvoMaestria || ALVO_MAESTRIA;
+    const r = await onRoll(`Teste de maestria: ${p.nome} (precisa ${alvo}+)`, '1d20');
+    if (!r || typeof r.total !== 'number') return;
+    const res = resultadoMaestria(r.total, alvo);
+    if (res.sucesso) setPericia(p.id, { mestre: true, nivelMestre: d.nivel, alvoMaestria: null, notaMaestria: `${r.total}: ${res.texto}` });
+    else if (res.noCaminho) setPericia(p.id, { alvoMaestria: 17 });
+    setAviso(`${p.nome}: tirou ${r.total}. ${res.texto}`);
+  }
 
   async function trocarRetrato(e) {
     const file = e.target.files?.[0];
@@ -304,6 +320,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
               </select>
             </label>
           </div>
+          {aviso && <div className="info" onClick={() => setAviso('')}>{aviso}</div>}
           {gratis.length > 0 && <p className="tiny muted">A raça dá treino em: {gratis.map((g) => ficha.pericias.find((p) => p.id === g)?.nome || g).join(', ')} (não conta no limite da classe).</p>}
           <div className="skills">
             {pericias.map((p) => {
@@ -321,9 +338,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
                     {p.id === 'oficio' && (
                       <input className="mini" placeholder="qual?" value={p.especializacao || ''} onChange={(e) => setPericia(p.id, { especializacao: e.target.value })} />
                     )}
-                    <select className="mini" value={p.atributo} onChange={(e) => setPericia(p.id, { atributo: e.target.value })} aria-label="Atributo">
-                      {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.id.toUpperCase()}</option>)}
-                    </select>
+                    {p.opcoes?.length === 1 ? (
+                      <span className="badge">{p.atributo.toUpperCase()}</span>
+                    ) : (
+                      <select className="mini" value={p.atributo} onChange={(e) => setPericia(p.id, { atributo: e.target.value })} aria-label="Atributo">
+                        {(p.opcoes || ATRIBUTOS.map((a) => a.id)).map((a) => <option key={a} value={a}>{a.toUpperCase()}</option>)}
+                      </select>
+                    )}
                     <select
                       className="mini grade"
                       value={p.mestre ? 'mestre' : p.treinado ? 'treinado' : 'nenhum'}
@@ -344,8 +365,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
                         ))}
                         {(p.treinos || 0) >= 3 && (
                           <>
-                            <button className="btn tiny-btn" onClick={() => onRoll(`Teste de maestria: ${p.nome}`, '1d20')}>1d20</button>
-                            <button className="btn tiny-btn primary" onClick={() => setPericia(p.id, { mestre: true, nivelMestre: d.nivel })}>Virar mestre</button>
+                            <button className="btn tiny-btn primary" onClick={() => testeMaestria(p)}>
+                              Teste de maestria ({p.alvoMaestria || ALVO_MAESTRIA}+)
+                            </button>
                           </>
                         )}
                       </span>
@@ -376,7 +398,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
             <button className="btn small">Criar perícia</button>
           </form>
           <p className="tiny muted">
-            Sem treino: mod. do atributo. Treinado: +5. Mestre (3 treinos + sucesso em 1d20): +8, dobro do mod. e + nível desde que virou mestre.
+            Sem treino: mod. do atributo. Treinado: +5. Mestre (3 treinos + 18 ou mais em 1d20; 17 deixa “no caminho” e o próximo teste precisa de 17+): +8, dobro do mod. e + nível desde que virou mestre.
           </p>
         </section>
       )}

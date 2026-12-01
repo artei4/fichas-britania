@@ -13,6 +13,7 @@ export default function Sheet() {
   function onRoll(label, expr) {
     const r = rollLocal(expr);
     setLog((l) => [{ id: Date.now() + Math.random(), label, ...r }, ...l].slice(0, 8));
+    return r;
   }
 
   async function apagar() {

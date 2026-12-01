@@ -9,8 +9,9 @@ export default function Regras() {
         <ul>
           <li>Sem treino: soma só o modificador do atributo.</li>
           <li>Treinado: +5 fixo. Vem de características, do mestre ou da criação (depende da classe).</li>
-          <li>Mestre: treinar 3 vezes e passar numa rolagem de 1d20. Bônus vira +8, soma o dobro do modificador e o nível desde que virou mestre (Nv4 → +0, Nv5 → +1…).</li>
+          <li>Mestre: treinar 3 vezes e tirar 18 ou mais em 1d20 (18 aprendeu, 19 tão bem quanto quem ensinou, 20 melhor que ele; 17 deixa “no caminho” e o próximo teste precisa de 17+). Bônus vira +8, soma o dobro do modificador e o nível desde que virou mestre (Nv4 → +0, Nv5 → +1…).</li>
           <li>Perícias exclusivas podem ser criadas em cada ficha.</li>
+          <li>Atributos: Fortitude Con; Atletismo Con/Des; Acrobacia, Furtividade e Reflexo Des; Luta Des/For; Feitiçaria Sab/Int; História, Direção e Percepção Sab; Investigação, Intuição e Ferreiro Int; Vontade Sab/Car; Persuasão, Enganação e Intimidação Car; Ofício Int/Car/For.</li>
         </ul>
         <h3>Cálculo de Poder</h3>
         <ul>
@@ -41,9 +42,7 @@ export default function Regras() {
           <li>CA base = 8 + mod. Con + mod. Des (Gigante: For no lugar de Des).</li>
           <li>CD base = 10 + 2×Nível + mod. Des + mod. For (os dois atributos podem ser trocados na ficha) + bônus da classe.</li>
           <li>RD: calculada pela classe e raça, com campo de bônus para qualquer RD extra.</li>
-          <li>Suposição: atributo de cada perícia sugerido pelo site e editável em cada ficha.</li>
           <li>Suposição: “Soma do custo das Magias” no Poder usa o nível de custo de cada magia.</li>
-          <li>Suposição: o sucesso no 1d20 para virar mestre é decidido pelo mestre da mesa.</li>
         </ul>
         <p className="small muted">Todos esses valores podem ser corrigidos na aba “Ajustes” da ficha.</p>
       </section>

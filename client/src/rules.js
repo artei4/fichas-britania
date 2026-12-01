@@ -22,27 +22,37 @@ export function mod(valor) {
   return v >= 10 ? Math.ceil((v - 10) / 2) : -Math.ceil((10 - v) / 2);
 }
 
-// SUPOSIÇÃO: o livro não diz qual atributo cada perícia usa. Mapeamento sugerido, editável por perícia.
+// Atributos de cada perícia (definidos pelo Arthur). Quando há mais de uma opção, o jogador escolhe na ficha.
 export const PERICIAS_BASE = [
-  { id: 'fortitude', nome: 'Fortitude', atributo: 'con' },
-  { id: 'atletismo', nome: 'Atletismo', atributo: 'for' },
-  { id: 'acrobacia', nome: 'Acrobacia', atributo: 'des' },
-  { id: 'furtividade', nome: 'Furtividade', atributo: 'des' },
-  { id: 'luta', nome: 'Luta', atributo: 'for' },
-  { id: 'feiticaria', nome: 'Feitiçaria', atributo: 'int' },
-  { id: 'historia', nome: 'História', atributo: 'int' },
-  { id: 'investigacao', nome: 'Investigação', atributo: 'int' },
-  { id: 'direcao', nome: 'Direção', atributo: 'sab' },
-  { id: 'intuicao', nome: 'Intuição', atributo: 'sab' },
-  { id: 'percepcao', nome: 'Percepção', atributo: 'sab' },
-  { id: 'vontade', nome: 'Vontade', atributo: 'sab' },
-  { id: 'ferreiro', nome: 'Ferreiro', atributo: 'int' },
-  { id: 'persuasao', nome: 'Persuasão', atributo: 'car' },
-  { id: 'enganacao', nome: 'Enganação', atributo: 'car' },
-  { id: 'intimidacao', nome: 'Intimidação', atributo: 'car' },
-  { id: 'oficio', nome: 'Ofício', atributo: 'int', especializacao: '' },
-  { id: 'reflexo', nome: 'Reflexo', atributo: 'des' },
-];
+  { id: 'fortitude', nome: 'Fortitude', opcoes: ['con'] },
+  { id: 'atletismo', nome: 'Atletismo', opcoes: ['con', 'des'] },
+  { id: 'acrobacia', nome: 'Acrobacia', opcoes: ['des'] },
+  { id: 'furtividade', nome: 'Furtividade', opcoes: ['des'] },
+  { id: 'luta', nome: 'Luta', opcoes: ['des', 'for'] },
+  { id: 'feiticaria', nome: 'Feitiçaria', opcoes: ['sab', 'int'] },
+  { id: 'historia', nome: 'História', opcoes: ['sab'] },
+  { id: 'investigacao', nome: 'Investigação', opcoes: ['int'] },
+  { id: 'direcao', nome: 'Direção', opcoes: ['sab'] },
+  { id: 'intuicao', nome: 'Intuição', opcoes: ['int'] },
+  { id: 'percepcao', nome: 'Percepção', opcoes: ['sab'] },
+  { id: 'vontade', nome: 'Vontade', opcoes: ['sab', 'car'] },
+  { id: 'ferreiro', nome: 'Ferreiro', opcoes: ['int'] },
+  { id: 'persuasao', nome: 'Persuasão', opcoes: ['car'] },
+  { id: 'enganacao', nome: 'Enganação', opcoes: ['car'] },
+  { id: 'intimidacao', nome: 'Intimidação', opcoes: ['car'] },
+  { id: 'oficio', nome: 'Ofício', opcoes: ['int', 'car', 'for'], especializacao: '' },
+  { id: 'reflexo', nome: 'Reflexo', opcoes: ['des'] },
+].map((p) => ({ ...p, atributo: p.opcoes[0] }));
+
+// Teste para virar mestre: 1d20 ≥ 18 (ou ≥ 17 se o teste anterior deu 17, "no caminho").
+export const ALVO_MAESTRIA = 18;
+export function resultadoMaestria(valor, alvo = ALVO_MAESTRIA) {
+  if (valor >= 20) return { sucesso: true, texto: 'Aprendeu melhor que quem ensinou!' };
+  if (valor === 19) return { sucesso: true, texto: 'Aprendeu tão bem quanto quem ensinou.' };
+  if (valor >= alvo) return { sucesso: true, texto: 'Aprendeu! Agora é mestre.' };
+  if (valor === 17) return { sucesso: false, noCaminho: true, texto: 'No caminho: no próximo teste basta 17 ou mais.' };
+  return { sucesso: false, texto: 'Ainda não foi desta vez.' };
+}
 
 // ---------- Raças ----------
 // bonus: bônus fixos de atributo. escolha: texto explicando bônus que o jogador escolhe.
