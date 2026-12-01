@@ -1,0 +1,530 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, getSocket, uploadImage } from '../api';
+import { d20Expr } from '../dice';
+import {
+  ATRIBUTOS, CLASSES, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
+  bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
+  mod, novaFicha, periciasGratisDaRaca, pontosGastos, valorAtributo,
+} from '../rules';
+
+const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
+// Ao trocar raça/subtipo: aplica os bônus fixos de atributo e marca as perícias que a raça treina.
+function aplicaRaca(f) {
+  const gratis = periciasGratisDaRaca(f);
+  return {
+    ...f,
+    bonusRaca: bonusRacialSugerido(f),
+    pericias: f.pericias.map((p) => (gratis.includes(p.id) && !p.treinado ? { ...p, treinado: true } : p)),
+  };
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// Garante que fichas antigas tenham todos os campos novos.
+function normaliza(data) {
+  const base = novaFicha();
+  return {
+    ...base,
+    ...data,
+    atributos: { ...base.atributos, ...(data.atributos || {}) },
+    bonusRaca: { ...base.bonusRaca, ...(data.bonusRaca || {}) },
+    ajustes: { ...base.ajustes, ...(data.ajustes || {}) },
+    manual: { ...base.manual, ...(data.manual || {}) },
+    pericias: data.pericias?.length ? data.pericias : base.pericias,
+  };
+}
+
+/**
+ * Editor completo da ficha. `onRoll(label, expr)` é chamado nas rolagens;
+ * na página da mesa ele manda a rolagem para todos, fora dela rola localmente.
+ */
+export default function SheetEditor({ charId, onRoll, compact = false, onLoaded }) {
+  const [ficha, setFicha] = useState(null);
+  const [meta, setMeta] = useState(null);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [aba, setAba] = useState('pericias');
+  const [modoRolagem, setModoRolagem] = useState('normal');
+  const [soTreinadas, setSoTreinadas] = useState(false);
+  const [comparar, setComparar] = useState('');
+  const [novaPericia, setNovaPericia] = useState({ nome: '', atributo: 'for' });
+  const saveTimer = useRef(null);
+  const dirty = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api('/characters/' + charId)
+        .then((c) => {
+          if (!alive || dirty.current) return;
+          setFicha(normaliza(c.data));
+          setMeta(c);
+          onLoaded?.(c);
+        })
+        .catch((e) => setError(e.message));
+    load();
+    const s = getSocket();
+    const onUpd = ({ id }) => id === Number(charId) && load();
+    s.on('character:updated', onUpd);
+    return () => {
+      alive = false;
+      s.off('character:updated', onUpd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charId]);
+
+  const d = useMemo(() => (ficha ? derivados(ficha) : null), [ficha]);
+
+  function update(patch) {
+    setFicha((f) => {
+      const next = typeof patch === 'function' ? patch(f) : { ...f, ...patch };
+      dirty.current = true;
+      setStatus('Salvando…');
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(async () => {
+        try {
+          await api('/characters/' + charId, { method: 'PUT', body: { data: next } });
+          setStatus('Salvo');
+        } catch (e) {
+          setStatus('Erro ao salvar: ' + e.message);
+        } finally {
+          dirty.current = false;
+        }
+      }, 700);
+      return next;
+    });
+  }
+
+  if (error) return <div className="error">{error}</div>;
+  if (!ficha || !d) return <div className="loading">Carregando ficha…</div>;
+
+  const raca = RACAS[ficha.raca];
+  const gastos = pontosGastos(ficha);
+  const limite = limitePericiasTreinadas(ficha);
+  const gratis = periciasGratisDaRaca(ficha);
+  const treinadasEscolhidas = ficha.pericias.filter((p) => (p.treinado || p.mestre) && !gratis.includes(p.id)).length;
+  const sugestao = bonusRacialSugerido(ficha);
+  const escolha = raca?.subtipos?.[ficha.subtipo]?.escolha || raca?.escolha;
+
+  const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(MAX_ATRIBUTO, v)) } }));
+  const setPericia = (id, patch) => update((f) => ({ ...f, pericias: f.pericias.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+  const roll = (label, bonus) => onRoll(label, d20Expr(bonus, modoRolagem));
+
+  async function trocarRetrato(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { path } = await uploadImage(file);
+      update({ retrato: path });
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function addPericia(e) {
+    e.preventDefault();
+    if (!novaPericia.nome.trim()) return;
+    update((f) => ({
+      ...f,
+      pericias: [...f.pericias, { id: 'c_' + uid(), nome: novaPericia.nome.trim(), atributo: novaPericia.atributo, treinado: false, treinos: 0, mestre: false, nivelMestre: null, outros: 0, custom: true }],
+    }));
+    setNovaPericia({ nome: '', atributo: novaPericia.atributo });
+  }
+
+  const pericias = soTreinadas ? ficha.pericias.filter((p) => p.treinado || p.mestre) : ficha.pericias;
+  const pvPct = Math.max(0, Math.min(100, ((ficha.pvAtual ?? d.pvMax) / (d.pvMax || 1)) * 100));
+  const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? d.peMax) / (d.peMax || 1)) * 100));
+
+  return (
+    <div className={'sheet' + (compact ? ' compact' : '')}>
+      {/* Cabeçalho */}
+      <section className="card sheet-head">
+        <label className="portrait" title="Trocar retrato">
+          {ficha.retrato ? <img src={ficha.retrato} alt="Retrato" /> : <span>+ Retrato</span>}
+          <input type="file" accept="image/*" onChange={trocarRetrato} hidden />
+        </label>
+        <div className="head-fields">
+          <input className="name-input" value={ficha.nome} placeholder="Nome do personagem" onChange={(e) => update({ nome: e.target.value })} aria-label="Nome do personagem" />
+          <div className="field-row">
+            <label>
+              Raça
+              <select value={ficha.raca} onChange={(e) => update((f) => aplicaRaca({ ...f, raca: e.target.value, subtipo: Object.keys(RACAS[e.target.value].subtipos || {})[0] || '' }))}>
+                {Object.entries(RACAS).map(([k, r]) => <option key={k} value={k}>{r.nome}</option>)}
+              </select>
+            </label>
+            {raca?.subtipos && (
+              <label>
+                {ficha.raca === 'demonio' ? 'Cor' : 'Tipo'}
+                <select value={ficha.subtipo} onChange={(e) => update((f) => aplicaRaca({ ...f, subtipo: e.target.value }))}>
+                  {Object.entries(raca.subtipos).map(([k, s]) => <option key={k} value={k}>{s.nome}</option>)}
+                </select>
+              </label>
+            )}
+            <label>
+              Classe
+              <select value={ficha.classe} onChange={(e) => update({ classe: e.target.value })}>
+                {Object.entries(CLASSES).map(([k, c]) => <option key={k} value={k}>{c.nome}</option>)}
+              </select>
+            </label>
+            <label className="narrow">
+              Nível
+              <input type="number" min={1} max={30} value={ficha.nivel} onChange={(e) => update({ nivel: Math.max(1, Number(e.target.value) || 1) })} />
+            </label>
+            <label className="narrow">
+              Desloc.
+              <input value={ficha.deslocamento} onChange={(e) => update({ deslocamento: e.target.value })} />
+            </label>
+          </div>
+          {ficha.classe === 'desbravador' && (
+            <div className="field-row small">
+              <span className="muted">Atributos principais do Desbravador:</span>
+              {[['desbravadorDes', 'Destreza'], ['desbravadorInt', 'Inteligência'], ['desbravadorCar', 'Carisma']].map(([k, n]) => (
+                <label key={k} className="check">
+                  <input type="checkbox" checked={!!ficha[k]} onChange={(e) => update({ [k]: e.target.checked })} /> {n}
+                </label>
+              ))}
+            </div>
+          )}
+          {meta && !meta.is_owner && <div className="small muted">Ficha de {meta.owner_name} (você edita como mestre).</div>}
+          <div className="small muted save-status">{status}</div>
+        </div>
+      </section>
+
+      {/* Status de combate */}
+      <section className="card">
+        <div className="bars">
+          <Recurso nome="PV" cor="hp" atual={ficha.pvAtual ?? d.pvMax} max={d.pvMax} pct={pvPct} onChange={(v) => update({ pvAtual: v })} />
+          <Recurso nome="PE" cor="pe" atual={ficha.peAtual ?? d.peMax} max={d.peMax} pct={pePct} onChange={(v) => update({ peAtual: v })} />
+        </div>
+        <div className="stat-grid">
+          {[['CA', d.ca], ['RD', d.rd], ['CD', d.cd], ['Atenção', d.atencao], ['Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([k, v]) => (
+            <div key={k} className="stat"><span className="stat-label">{k}</span><span className="stat-val">{v}</span></div>
+          ))}
+          <button className="stat clickable" onClick={() => onRoll('Iniciativa', d20Expr(mod(valorAtributo(ficha, 'des')), modoRolagem))}>
+            <span className="stat-label">Iniciativa</span><span className="stat-val">🎲 {fmt(mod(valorAtributo(ficha, 'des')))}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Poder */}
+      <section className="card power">
+        <h3>Cálculo de Poder</h3>
+        <div className="power-grid">
+          <div><span className="stat-label">Força</span><strong>{d.poder.forca.toLocaleString('pt-BR')}</strong></div>
+          <div><span className="stat-label">Magia</span><strong>{d.poder.magia.toLocaleString('pt-BR')}</strong></div>
+          <div><span className="stat-label">Espírito</span><strong>{d.poder.espirito.toLocaleString('pt-BR')}</strong></div>
+          <div className="total"><span className="stat-label">Poder Total</span><strong>{d.poder.total.toLocaleString('pt-BR')}</strong></div>
+        </div>
+        <details>
+          <summary>Como foi calculado</summary>
+          <ul className="small">
+            <li>Força = (PV {d.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }))}) × Nv {d.nivel}</li>
+            <li>Magia = (PE {d.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }))}) × Nv {d.nivel}</li>
+            <li>Espírito = CD {d.cd} + (Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }))}) × Nv {d.nivel} + características {d.poder.bonusCarac}</li>
+            <li>Ser mestre numa perícia conta como duas treinadas.</li>
+          </ul>
+        </details>
+        <div className="compare">
+          <label>
+            Comparar com o poder de um oponente
+            <input type="number" inputMode="numeric" value={comparar} onChange={(e) => setComparar(e.target.value)} placeholder="Poder total do oponente" />
+          </label>
+          {comparar && <div className="small">{comparaPoder(d.poder.total, Number(comparar))}</div>}
+        </div>
+      </section>
+
+      {/* Abas */}
+      <div className="tabs sheet-tabs" role="tablist">
+        {[['pericias', 'Perícias'], ['atributos', 'Atributos'], ['caracteristicas', 'Características'], ['magias', 'Magias'], ['ajustes', 'Ajustes'], ['notas', 'Notas']].map(([k, n]) => (
+          <button key={k} role="tab" className={aba === k ? 'tab active' : 'tab'} onClick={() => setAba(k)}>{n}</button>
+        ))}
+      </div>
+
+      {aba === 'atributos' && (
+        <section className="card">
+          <div className="section-head">
+            <h3>Atributos</h3>
+            <span className={gastos > PONTOS_INICIAIS ? 'badge warn' : 'badge'}>{gastos} / {PONTOS_INICIAIS} pontos</span>
+          </div>
+          <p className="small muted">Todos começam em 10. Na criação, no máximo {MAX_CRIACAO} em cada atributo; limite geral {MAX_ATRIBUTO}.</p>
+          <div className="attr-grid">
+            {ATRIBUTOS.map((a) => {
+              const total = valorAtributo(ficha, a.id);
+              return (
+                <div key={a.id} className="attr">
+                  <div className="attr-name">{a.nome}</div>
+                  <button className="attr-mod" onClick={() => roll(`Teste de ${a.nome}`, mod(total))} title="Rolar teste">
+                    {fmt(mod(total))}
+                  </button>
+                  <div className="attr-total">{total}</div>
+                  <div className="stepper">
+                    <button onClick={() => setAttr(a.id, ficha.atributos[a.id] - 1)} aria-label={'Diminuir ' + a.nome}>−</button>
+                    <span>{ficha.atributos[a.id]}</span>
+                    <button onClick={() => setAttr(a.id, ficha.atributos[a.id] + 1)} aria-label={'Aumentar ' + a.nome}>+</button>
+                  </div>
+                  <label className="tiny">
+                    Raça
+                    <input type="number" value={ficha.bonusRaca[a.id]} onChange={(e) => update((f) => ({ ...f, bonusRaca: { ...f.bonusRaca, [a.id]: Number(e.target.value) || 0 } }))} />
+                  </label>
+                  {ficha.atributos[a.id] > MAX_CRIACAO && d.nivel === 1 && <div className="tiny warn-text">acima de {MAX_CRIACAO}</div>}
+                </div>
+              );
+            })}
+          </div>
+          <div className="field-row">
+            <button className="btn small" onClick={() => update((f) => aplicaRaca(f))}>Aplicar bônus fixo da raça</button>
+            {escolha && <span className="small muted">A escolher: {escolha}</span>}
+          </div>
+          {raca?.notas && <p className="small muted">{raca.notas}</p>}
+        </section>
+      )}
+
+      {aba === 'pericias' && (
+        <section className="card">
+          <div className="section-head">
+            <h3>Perícias</h3>
+            <span className={treinadasEscolhidas > limite ? 'badge warn' : 'badge'} title="Perícias treinadas escolhidas pela classe e raça">
+              {treinadasEscolhidas} / {limite} da classe
+            </span>
+          </div>
+          <div className="field-row small">
+            <label className="check"><input type="checkbox" checked={soTreinadas} onChange={(e) => setSoTreinadas(e.target.checked)} /> Só treinadas</label>
+            <label>
+              Rolagem
+              <select value={modoRolagem} onChange={(e) => setModoRolagem(e.target.value)}>
+                <option value="normal">Normal</option>
+                <option value="vantagem">Vantagem</option>
+                <option value="dupla">Dupla vantagem</option>
+                <option value="desvantagem">Desvantagem</option>
+              </select>
+            </label>
+          </div>
+          {gratis.length > 0 && <p className="tiny muted">A raça dá treino em: {gratis.map((g) => ficha.pericias.find((p) => p.id === g)?.nome || g).join(', ')} (não conta no limite da classe).</p>}
+          <div className="skills">
+            {pericias.map((p) => {
+              const b = bonusPericia(ficha, p);
+              return (
+                <div key={p.id} className={'skill' + (p.mestre ? ' master' : p.treinado ? ' trained' : '')}>
+                  <button className="skill-roll" onClick={() => roll(p.nome + (p.especializacao ? ` (${p.especializacao})` : ''), b)} aria-label={'Rolar ' + p.nome}>
+                    <span className="skill-bonus">{fmt(b)}</span>
+                    <span className="skill-name">
+                      {p.nome}
+                      {p.id === 'oficio' && <>({p.especializacao || '__'})</>}
+                    </span>
+                  </button>
+                  <div className="skill-ctrl">
+                    {p.id === 'oficio' && (
+                      <input className="mini" placeholder="qual?" value={p.especializacao || ''} onChange={(e) => setPericia(p.id, { especializacao: e.target.value })} />
+                    )}
+                    <select className="mini" value={p.atributo} onChange={(e) => setPericia(p.id, { atributo: e.target.value })} aria-label="Atributo">
+                      {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.id.toUpperCase()}</option>)}
+                    </select>
+                    <select
+                      className="mini grade"
+                      value={p.mestre ? 'mestre' : p.treinado ? 'treinado' : 'nenhum'}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setPericia(p.id, { treinado: v !== 'nenhum', mestre: v === 'mestre', nivelMestre: v === 'mestre' ? p.nivelMestre ?? d.nivel : null });
+                      }}
+                      aria-label="Grau"
+                    >
+                      <option value="nenhum">—</option>
+                      <option value="treinado">Treinado</option>
+                      <option value="mestre">Mestre</option>
+                    </select>
+                    {p.treinado && !p.mestre && (
+                      <span className="treinos" title="Treinos para virar mestre (3 + sucesso em 1d20)">
+                        {[0, 1, 2].map((i) => (
+                          <button key={i} className={'pip' + (i < (p.treinos || 0) ? ' on' : '')} onClick={() => setPericia(p.id, { treinos: i < (p.treinos || 0) ? i : i + 1 })} aria-label={`Treino ${i + 1}`} />
+                        ))}
+                        {(p.treinos || 0) >= 3 && (
+                          <>
+                            <button className="btn tiny-btn" onClick={() => onRoll(`Teste de maestria: ${p.nome}`, '1d20')}>1d20</button>
+                            <button className="btn tiny-btn primary" onClick={() => setPericia(p.id, { mestre: true, nivelMestre: d.nivel })}>Virar mestre</button>
+                          </>
+                        )}
+                      </span>
+                    )}
+                    {p.mestre && (
+                      <label className="tiny inline" title="Nível em que virou mestre">
+                        desde Nv
+                        <input className="mini num" type="number" value={p.nivelMestre ?? d.nivel} onChange={(e) => setPericia(p.id, { nivelMestre: Number(e.target.value) || 1 })} />
+                      </label>
+                    )}
+                    <label className="tiny inline" title="Outros bônus (itens, características…)">
+                      +
+                      <input className="mini num" type="number" value={p.outros || 0} onChange={(e) => setPericia(p.id, { outros: Number(e.target.value) || 0 })} />
+                    </label>
+                    {p.custom && (
+                      <button className="icon-btn" onClick={() => update((f) => ({ ...f, pericias: f.pericias.filter((x) => x.id !== p.id) }))} aria-label="Remover perícia">✕</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <form className="field-row add-row" onSubmit={addPericia}>
+            <input placeholder="Nova perícia exclusiva" value={novaPericia.nome} onChange={(e) => setNovaPericia({ ...novaPericia, nome: e.target.value })} />
+            <select value={novaPericia.atributo} onChange={(e) => setNovaPericia({ ...novaPericia, atributo: e.target.value })}>
+              {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+            </select>
+            <button className="btn small">Criar perícia</button>
+          </form>
+          <p className="tiny muted">
+            Sem treino: mod. do atributo. Treinado: +5. Mestre (3 treinos + sucesso em 1d20): +8, dobro do mod. e + nível desde que virou mestre.
+          </p>
+        </section>
+      )}
+
+      {aba === 'caracteristicas' && (
+        <section className="card">
+          <div className="section-head">
+            <h3>Características</h3>
+            <span className="badge">+{d.poder.bonusCarac} Espírito</span>
+          </div>
+          <ListaEditavel
+            itens={ficha.caracteristicas}
+            onChange={(caracteristicas) => update({ caracteristicas })}
+            novo={() => ({ id: uid(), nome: '', tipo: 'raca', descricao: '' })}
+            render={(c, set) => (
+              <>
+                <div className="field-row">
+                  <input placeholder="Nome" value={c.nome} onChange={(e) => set({ nome: e.target.value })} />
+                  <select value={c.tipo} onChange={(e) => set({ tipo: e.target.value })}>
+                    {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k}>{t.nome} (+{t.bonus})</option>)}
+                  </select>
+                </div>
+                <textarea rows={2} placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+              </>
+            )}
+            textoAdd="+ Característica"
+          />
+        </section>
+      )}
+
+      {aba === 'magias' && (
+        <section className="card">
+          <div className="section-head">
+            <h3>Magias</h3>
+            <span className="badge">Custo máximo {custoMaximoMagia(d.nivel)}</span>
+          </div>
+          <p className="tiny muted">Cada nível de custo vale 2 PE. A soma dos níveis de custo entra no Poder de Magia.</p>
+          <ListaEditavel
+            itens={ficha.magias}
+            onChange={(magias) => update({ magias })}
+            novo={() => ({ id: uid(), nome: '', custo: 1, acao: 'Comum', dano: '', descricao: '' })}
+            render={(m, set) => (
+              <>
+                <div className="field-row">
+                  <input placeholder="Nome da magia" value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+                  <label className="narrow">
+                    Custo
+                    <input type="number" min={0} value={m.custo} onChange={(e) => set({ custo: Number(e.target.value) || 0 })} />
+                  </label>
+                  <label>
+                    Ação
+                    <select value={m.acao} onChange={(e) => set({ acao: e.target.value })}>
+                      {ACOES.map((a) => <option key={a}>{a}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    Dano/efeito
+                    <input placeholder="ex: 2d8+3" value={m.dano || ''} onChange={(e) => set({ dano: e.target.value })} />
+                  </label>
+                </div>
+                <textarea rows={2} placeholder="Descrição" value={m.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+                <div className="field-row">
+                  <span className="small muted">{(Number(m.custo) || 0) * 2} PE</span>
+                  <button
+                    className="btn small"
+                    onClick={() => {
+                      const custo = (Number(m.custo) || 0) * 2;
+                      update({ peAtual: Math.max(0, (ficha.peAtual ?? d.peMax) - custo) });
+                      if (m.dano) onRoll(m.nome || 'Magia', m.dano);
+                    }}
+                  >
+                    Usar (gasta PE{m.dano ? ' e rola' : ''})
+                  </button>
+                </div>
+              </>
+            )}
+            textoAdd="+ Magia"
+          />
+        </section>
+      )}
+
+      {aba === 'ajustes' && (
+        <section className="card">
+          <h3>Ajustes dos status</h3>
+          <p className="small muted">
+            O livro não define todas as fórmulas (CA base, CD base, PV por nível). O site sugere um valor; use “bônus” para somar algo
+            (itens, características, Treino Focado) ou “fixo” para substituir o valor.
+          </p>
+          <div className="adjust-grid">
+            {[['pv', 'PV máx.'], ['pe', 'PE máx.'], ['ca', 'CA base'], ['rd', 'RD base'], ['cd', 'CD base']].map(([k, n]) => (
+              <div key={k} className="adjust">
+                <strong>{n}</strong>
+                <span className="small muted">sugerido {d.sugerido[k]}</span>
+                <label className="tiny">
+                  bônus
+                  <input type="number" value={ficha.ajustes[k] || 0} onChange={(e) => update((f) => ({ ...f, ajustes: { ...f.ajustes, [k]: Number(e.target.value) || 0 } }))} />
+                </label>
+                <label className="tiny">
+                  fixo
+                  <input type="number" placeholder="auto" value={ficha.manual[k] ?? ''} onChange={(e) => update((f) => ({ ...f, manual: { ...f.manual, [k]: e.target.value === '' ? null : Number(e.target.value) } }))} />
+                </label>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {aba === 'notas' && (
+        <section className="card">
+          <h3>Notas, equipamentos e história</h3>
+          <textarea rows={10} value={ficha.notas} onChange={(e) => update({ notas: e.target.value })} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Recurso({ nome, cor, atual, max, pct, onChange }) {
+  const [delta, setDelta] = useState('');
+  const aplica = (sinal) => {
+    const n = Number(delta) || 1;
+    onChange(atual + sinal * n);
+    setDelta('');
+  };
+  return (
+    <div className="resource">
+      <div className="resource-top">
+        <strong>{nome}</strong>
+        <span>
+          <input className="mini num" type="number" value={atual} onChange={(e) => onChange(Number(e.target.value) || 0)} aria-label={nome + ' atual'} /> / {max}
+        </span>
+      </div>
+      <div className={'bar ' + cor}><div style={{ width: pct + '%' }} /></div>
+      <div className="resource-ctrl">
+        <button className="btn small" onClick={() => aplica(-1)}>−</button>
+        <input className="mini num" type="number" inputMode="numeric" placeholder="1" value={delta} onChange={(e) => setDelta(e.target.value)} aria-label={'Quantidade de ' + nome} />
+        <button className="btn small" onClick={() => aplica(1)}>+</button>
+        <button className="btn ghost small" onClick={() => onChange(max)}>Cheio</button>
+      </div>
+    </div>
+  );
+}
+
+function ListaEditavel({ itens, onChange, novo, render, textoAdd }) {
+  return (
+    <div className="stack">
+      {itens.map((it, i) => (
+        <div key={it.id || i} className="list-item">
+          {render(it, (patch) => onChange(itens.map((x, j) => (j === i ? { ...x, ...patch } : x))))}
+          <button className="icon-btn remove" onClick={() => onChange(itens.filter((_, j) => j !== i))} aria-label="Remover">✕</button>
+        </div>
+      ))}
+      <button className="btn" onClick={() => onChange([...itens, novo()])}>{textoAdd}</button>
+    </div>
+  );
+}

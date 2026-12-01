@@ -1,0 +1,290 @@
+// Regras do sistema Nanatsu (Britânia), tiradas do livro "Atualização do Livro de NANATSU".
+// Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
+
+export const ATRIBUTOS = [
+  { id: 'for', nome: 'Força', tipo: 'fisico' },
+  { id: 'des', nome: 'Destreza', tipo: 'fisico' },
+  { id: 'con', nome: 'Constituição', tipo: 'fisico' },
+  { id: 'int', nome: 'Inteligência', tipo: 'mental' },
+  { id: 'sab', nome: 'Sabedoria', tipo: 'mental' },
+  { id: 'car', nome: 'Carisma', tipo: 'mental' },
+];
+
+export const PONTOS_INICIAIS = 24; // "Todos tem 10 base / 24 pontos iniciais para distribuir"
+export const MAX_CRIACAO = 20; // máximo inicial de um atributo
+export const MAX_ATRIBUTO = 30; // limite geral
+
+// Livro: "10-0, 11-12 -1, 13-14 -2, continua..."
+// SUPOSIÇÃO: lido como modificador = +1 a cada 2 pontos acima de 10 (11-12 → +1, 13-14 → +2...),
+// e abaixo de 10 negativo na mesma proporção (8-9 → -1).
+export function mod(valor) {
+  const v = Number(valor) || 0;
+  return v >= 10 ? Math.ceil((v - 10) / 2) : -Math.ceil((10 - v) / 2);
+}
+
+// SUPOSIÇÃO: o livro não diz qual atributo cada perícia usa. Mapeamento sugerido, editável por perícia.
+export const PERICIAS_BASE = [
+  { id: 'fortitude', nome: 'Fortitude', atributo: 'con' },
+  { id: 'atletismo', nome: 'Atletismo', atributo: 'for' },
+  { id: 'acrobacia', nome: 'Acrobacia', atributo: 'des' },
+  { id: 'furtividade', nome: 'Furtividade', atributo: 'des' },
+  { id: 'luta', nome: 'Luta', atributo: 'for' },
+  { id: 'feiticaria', nome: 'Feitiçaria', atributo: 'int' },
+  { id: 'historia', nome: 'História', atributo: 'int' },
+  { id: 'investigacao', nome: 'Investigação', atributo: 'int' },
+  { id: 'direcao', nome: 'Direção', atributo: 'sab' },
+  { id: 'intuicao', nome: 'Intuição', atributo: 'sab' },
+  { id: 'percepcao', nome: 'Percepção', atributo: 'sab' },
+  { id: 'vontade', nome: 'Vontade', atributo: 'sab' },
+  { id: 'ferreiro', nome: 'Ferreiro', atributo: 'int' },
+  { id: 'persuasao', nome: 'Persuasão', atributo: 'car' },
+  { id: 'enganacao', nome: 'Enganação', atributo: 'car' },
+  { id: 'intimidacao', nome: 'Intimidação', atributo: 'car' },
+  { id: 'oficio', nome: 'Ofício', atributo: 'int', especializacao: '' },
+  { id: 'reflexo', nome: 'Reflexo', atributo: 'des' },
+];
+
+// ---------- Raças ----------
+// bonus: bônus fixos de atributo. escolha: texto explicando bônus que o jogador escolhe.
+export const RACAS = {
+  gigante: {
+    nome: 'Gigante', vida: 8, pe: 0, bonus: { con: 3, for: 3, des: -2 },
+    notas: 'Dança da Terra, Pele de Ferro (5 RD base + nível; For na RD), soma For+Con na CA no lugar de Des. Afinidade da Terra.',
+  },
+  humano: {
+    nome: 'Humano', vida: 5, pe: 0, bonus: {}, escolha: '+1 em um atributo mental e +1 em um físico.',
+    notas: 'Treino Focado (Mana ou Resistência), Linhagem Rara (Homem Fera / Druida).',
+  },
+  espirito: {
+    nome: 'Espírito', vida: 0, pe: 0, bonus: {}, escolha: '+2 em todos os atributos, ou +4 em dois deles.',
+    subtipos: {
+      vida: { nome: 'Espírito da Vida', vida: 8, pe: 6 },
+      raio_gelo: { nome: 'Espírito de Raio/Gelo', vida: 4, pe: 4 },
+      fogo_vento: { nome: 'Espírito de Fogo/Vento', vida: 6, pe: 2 },
+      morte: { nome: 'Espírito da Morte', vida: 0, pe: 0 },
+    },
+    notas: 'Magias da própria afinidade custam metade (arredondado para cima).',
+  },
+  dragonico: {
+    nome: 'Dragônico', vida: 8, pe: 0, bonus: { for: 3, con: 2, des: -2 },
+    notas: 'Bafos elementais (1 inicial, +1 a cada 5 níveis), formas Humanoide e Bestial.',
+  },
+  fada: {
+    nome: 'Fada', vida: 3, pe: 6, bonus: {}, peSomaMental: true,
+    notas: 'Ler Mentes (vantagem e +2 em Intuição e Percepção). Soma Sab/Int no PE máximo; +2 PE por nível a partir do nível 6.',
+  },
+  deusa: {
+    nome: 'Deusa', vida: 8, pe: 6, bonus: {}, periciasExtras: 2,
+    notas: 'Arca (cura 2d8+nível+Sab/Int). Adorado pela Divindade: +2 perícias treinadas, voo 16m.',
+  },
+  vampiro: {
+    nome: 'Vampiro', vida: 5, pe: 0, pePorNivel: 2, bonus: {}, escolha: '+2 em um atributo mental e +2 em um físico.',
+    notas: 'Sede de Sangue, Filhos da Noite, Vampiro Superior no nível 4.',
+  },
+  demonio: {
+    nome: 'Demônio', vida: 0, pe: 0, pvPorNivel: 10, pePorNivel: 6, bonus: {}, periciaGratis: ['intimidacao'],
+    notas: 'Afinidade das Trevas. Treino base em Intimidação. Superior: +15 PV e +8 PE por nível.',
+    subtipos: {
+      vermelho: { nome: 'Vermelho', bonus: { con: 4, for: 2 }, periciaGratis: ['fortitude'] },
+      azul: { nome: 'Azul', bonus: { des: 4, con: 2 }, periciaGratis: ['reflexo'] },
+      verde: { nome: 'Verde', bonus: { sab: 4, con: 2 }, pvPorNivelExtra: 2 },
+      cinzento: { nome: 'Cinzento', bonus: { des: 4, int: 2 }, periciaGratis: ['vontade'] },
+      roxo: { nome: 'Roxo', bonus: { int: 4, sab: 2 }, periciaGratis: ['feiticaria'] },
+      bronze: { nome: 'Bronze', bonus: { for: 4, con: 2 } },
+      laranja: { nome: 'Laranja', bonus: { for: 2, des: 2, con: 2 }, escolha: '+2 em um atributo mental.', periciasExtras: 1 },
+      branco: { nome: 'Branco', bonus: { con: 1, des: 1 }, escolha: '+1 em um atributo mental.' },
+    },
+  },
+};
+
+// ---------- Classes ----------
+export const CLASSES = {
+  lutador: { nome: 'Lutador', pericias: 4, vidaBase: 16, pePorNivel: 4 },
+  mesclado: { nome: 'Mesclado', pericias: 5, vidaBase: 12, pePorNivel: 5 },
+  mago: { nome: 'Mago', pericias: 6, vidaBase: 8, pePorNivel: 6 },
+  desbravador: { nome: 'Desbravador', pericias: 8, vidaBase: 10, pePorNivel: 5 },
+};
+
+// Bônus de Nível de Espírito por tipo de característica (somado fora da multiplicação).
+export const TIPOS_CARACTERISTICA = {
+  raca: { nome: 'De Raça', bonus: 30 },
+  extra: { nome: 'Extra', bonus: 40 },
+  unica: { nome: 'Única', bonus: 50 },
+  especial: { nome: 'Especial', bonus: 60 },
+  magica: { nome: 'Mágica (Especial)', bonus: 60 },
+  definitiva: { nome: 'Definitiva', bonus: 100 },
+};
+
+export function novaFicha() {
+  return {
+    nome: '',
+    raca: 'humano',
+    subtipo: '',
+    classe: 'lutador',
+    nivel: 1,
+    retrato: '',
+    atributos: { for: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 },
+    bonusRaca: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 },
+    pericias: PERICIAS_BASE.map((p) => ({ ...p, treinado: false, treinos: 0, mestre: false, nivelMestre: null, outros: 0, custom: false })),
+    caracteristicas: [],
+    magias: [],
+    pvAtual: null,
+    peAtual: null,
+    ajustes: { pv: 0, pe: 0, ca: 0, rd: 0, cd: 0 },
+    manual: { pv: null, pe: null, ca: null, rd: null, cd: null },
+    deslocamento: '9m',
+    notas: '',
+  };
+}
+
+// Bônus racial fixo sugerido (raça + subtipo)
+export function bonusRacialSugerido(ficha) {
+  const r = RACAS[ficha.raca];
+  const out = { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 };
+  if (!r) return out;
+  const sub = r.subtipos?.[ficha.subtipo];
+  for (const src of [r.bonus, sub?.bonus]) for (const k in src || {}) out[k] += src[k];
+  return out;
+}
+
+export function valorAtributo(ficha, a) {
+  return (Number(ficha.atributos?.[a]) || 0) + (Number(ficha.bonusRaca?.[a]) || 0);
+}
+
+export function pontosGastos(ficha) {
+  return ATRIBUTOS.reduce((s, a) => s + ((Number(ficha.atributos?.[a.id]) || 10) - 10), 0);
+}
+
+// Valor total de uma perícia.
+// Sem treino: mod. Treinado: mod + 5. Mestre: 2×mod + 8 + (nível atual − nível em que virou mestre).
+export function bonusPericia(ficha, p) {
+  const m = mod(valorAtributo(ficha, p.atributo));
+  const outros = Number(p.outros) || 0;
+  if (p.mestre) {
+    const desde = Number(p.nivelMestre ?? ficha.nivel) || 0;
+    return 2 * m + 8 + Math.max(0, (Number(ficha.nivel) || 1) - desde) + outros;
+  }
+  if (p.treinado) return m + 5 + outros;
+  return m + outros;
+}
+
+export function periciaPorId(ficha, id) {
+  return ficha.pericias?.find((p) => p.id === id);
+}
+
+// Quantas perícias treinadas a ficha deveria escolher na criação (classe + extras de raça).
+export function limitePericiasTreinadas(ficha) {
+  const c = CLASSES[ficha.classe];
+  const r = RACAS[ficha.raca];
+  const sub = r?.subtipos?.[ficha.subtipo];
+  return (c?.pericias || 0) + (r?.periciasExtras || 0) + (sub?.periciasExtras || 0);
+}
+
+export function periciasGratisDaRaca(ficha) {
+  const r = RACAS[ficha.raca];
+  const sub = r?.subtipos?.[ficha.subtipo];
+  return [...(r?.periciaGratis || []), ...(sub?.periciaGratis || [])];
+}
+
+// Status derivados. Cada um tem um valor "sugerido" e pode ser sobrescrito manualmente.
+export function derivados(ficha) {
+  const nivel = Math.max(1, Number(ficha.nivel) || 1);
+  const v = (a) => valorAtributo(ficha, a);
+  const M = (a) => mod(v(a));
+  const mental = Math.max(M('int'), M('sab'));
+  const c = CLASSES[ficha.classe] || CLASSES.lutador;
+  const r = RACAS[ficha.raca] || {};
+  const sub = r.subtipos?.[ficha.subtipo] || {};
+  const aj = ficha.ajustes || {};
+
+  // PV — SUPOSIÇÃO: vida base da classe + mod Con + vida da raça; Lutador soma o nível
+  // (e no Nv4 soma o dobro do bônus de Con); raças com PV por nível (Demônios) somam por nível.
+  let pv = c.vidaBase + M('con') + (r.vida || 0) + (sub.vida || 0);
+  if (ficha.classe === 'lutador') pv += nivel + (nivel >= 4 ? M('con') : 0);
+  pv += ((r.pvPorNivel || 0) + (sub.pvPorNivelExtra || 0)) * nivel;
+  pv += Number(aj.pv) || 0;
+
+  // PE — PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
+  let pePorNivel = c.pePorNivel;
+  if (ficha.classe === 'mesclado') pePorNivel += Math.floor(mental / 2);
+  if (ficha.classe === 'mago') pePorNivel += mental;
+  let pe = pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + (r.pePorNivel || 0) * nivel;
+  if (r.peSomaMental) pe += mental + (nivel >= 6 ? 2 * nivel : 0);
+  pe += Number(aj.pe) || 0;
+
+  // RD base
+  let rd = 0;
+  if (ficha.classe === 'lutador') rd = nivel + M('des') + M('con');
+  if (ficha.classe === 'mesclado') rd = M('des');
+  if (ficha.classe === 'mago' && nivel >= 4) rd = mental;
+  if (ficha.classe === 'desbravador' && nivel >= 4 && ficha.desbravadorDes) rd = nivel;
+  if (ficha.raca === 'gigante') rd += 5 + nivel + M('for'); // Pele de Ferro + bônus de Força
+  rd += Number(aj.rd) || 0;
+
+  // CA base — SUPOSIÇÃO: o livro não define; usando 10 + mod Des (Gigante: 10 + mod For + mod Con).
+  let ca = ficha.raca === 'gigante' ? 10 + M('for') + M('con') : 10 + M('des');
+  ca += Number(aj.ca) || 0;
+
+  // CD base — SUPOSIÇÃO: 10 + bônus da classe (Mesclado: Int/Sab; Mago: Int + Sab + Des/For).
+  let cd = 10;
+  if (ficha.classe === 'mesclado') cd += mental;
+  if (ficha.classe === 'mago') cd += M('int') + M('sab') + Math.max(M('des'), M('for'));
+  if (ficha.classe === 'desbravador' && ficha.desbravadorInt) cd += M('int');
+  cd += Number(aj.cd) || 0;
+
+  const man = ficha.manual || {};
+  const pick = (k, val) => (man[k] !== null && man[k] !== undefined && man[k] !== '' ? Number(man[k]) : val);
+
+  const out = {
+    nivel,
+    pvMax: pick('pv', pv),
+    peMax: pick('pe', pe),
+    rd: pick('rd', rd),
+    ca: pick('ca', ca),
+    cd: pick('cd', cd),
+    sugerido: { pv, pe, rd, ca, cd },
+  };
+  out.atencao = 10 + bonusPericia(ficha, periciaPorId(ficha, 'percepcao') || { atributo: 'sab' });
+  out.poder = calculoPoder(ficha, out);
+  return out;
+}
+
+// Cálculo de Poder (livro):
+// Força = (PV + pontos de Con e For + CA base + Fortitude) × Nível
+// Magia = (PE + pontos de Int e Sab + soma do custo das Magias + Feitiçaria) × Nível
+// Espírito = CD base + (pontos de Des e Car + nº de perícias treinadas + RD base + Vontade) × Nível
+//            + bônus fixos das Características (fora da multiplicação)
+// Mestre em uma perícia conta como duas perícias treinadas.
+export function calculoPoder(ficha, d) {
+  const nivel = d.nivel;
+  const v = (a) => valorAtributo(ficha, a);
+  const per = (id) => {
+    const p = periciaPorId(ficha, id);
+    return p ? bonusPericia(ficha, p) : 0;
+  };
+  const treinadas = (ficha.pericias || []).reduce((s, p) => s + (p.mestre ? 2 : p.treinado ? 1 : 0), 0);
+  const custoMagias = (ficha.magias || []).reduce((s, m) => s + (Number(m.custo) || 0), 0);
+  const bonusCarac = (ficha.caracteristicas || []).reduce((s, c) => s + (TIPOS_CARACTERISTICA[c.tipo]?.bonus || 0), 0);
+
+  const forca = (d.pvMax + v('con') + v('for') + d.ca + per('fortitude')) * nivel;
+  const magia = (d.peMax + v('int') + v('sab') + custoMagias + per('feiticaria')) * nivel;
+  const espirito = d.cd + (v('des') + v('car') + treinadas + d.rd + per('vontade')) * nivel + bonusCarac;
+  return { forca, magia, espirito, total: forca + magia + espirito, treinadas, custoMagias, bonusCarac };
+}
+
+// Comparação de poder entre dois totais (Bônus de Poder / Bônus de Poder Avançado)
+export function comparaPoder(meu, outro) {
+  if (!meu || !outro) return null;
+  if (outro >= meu * 4) return 'O oponente tem 4× ou mais do seu poder: −4 em acerto e Reflexo.';
+  if (outro > meu * 2) return 'O oponente tem mais que o dobro do seu poder: −2 em testes de acerto.';
+  if (meu >= outro * 4) return 'Você tem 4× ou mais do poder do oponente: dupla vantagem nos ataques, +2 CD e RD por inimigo.';
+  if (meu > outro * 2) return 'Você tem mais que o dobro do poder do oponente: vantagem nos ataques e +1 CD por inimigo.';
+  return 'Poderes equilibrados: sem bônus de poder.';
+}
+
+// Nível de custo máximo de magia: 3 no nível 1, +1 a cada 3 níveis (4 no nível 4, 5 no 7...).
+export function custoMaximoMagia(nivel) {
+  return 3 + Math.floor((Math.max(1, nivel) - 1) / 3);
+}
+
+export const fmt = (n) => (n >= 0 ? '+' + n : String(n));

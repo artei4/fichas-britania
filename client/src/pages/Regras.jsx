@@ -1,0 +1,51 @@
+import { CLASSES, RACAS, TIPOS_CARACTERISTICA } from '../rules';
+
+export default function Regras() {
+  return (
+    <div className="stack-lg regras">
+      <section className="card">
+        <h2>Resumo das regras usadas pelo site</h2>
+        <h3>Perícias</h3>
+        <ul>
+          <li>Sem treino: soma só o modificador do atributo.</li>
+          <li>Treinado: +5 fixo. Vem de características, do mestre ou da criação (depende da classe).</li>
+          <li>Mestre: treinar 3 vezes e passar numa rolagem de 1d20. Bônus vira +8, soma o dobro do modificador e o nível desde que virou mestre (Nv4 → +0, Nv5 → +1…).</li>
+          <li>Perícias exclusivas podem ser criadas em cada ficha.</li>
+        </ul>
+        <h3>Cálculo de Poder</h3>
+        <ul>
+          <li>Força = (PV + pontos de Con e For + CA base + Fortitude) × Nível</li>
+          <li>Magia = (PE + pontos de Int e Sab + soma do custo das Magias + Feitiçaria) × Nível</li>
+          <li>Espírito = CD base + (pontos de Des e Car + nº de perícias treinadas + RD base + Vontade) × Nível + bônus das Características</li>
+          <li>Mestre em uma perícia conta como duas no cálculo.</li>
+          <li>Bônus das características no Espírito: {Object.values(TIPOS_CARACTERISTICA).map((t) => `${t.nome} +${t.bonus}`).join(', ')}.</li>
+        </ul>
+        <h3>Classes</h3>
+        <ul>
+          {Object.values(CLASSES).map((c) => (
+            <li key={c.nome}>{c.nome}: {c.pericias} perícias, {c.vidaBase} de vida base + Con, {c.pePorNivel} PE por nível.</li>
+          ))}
+        </ul>
+        <h3>Raças</h3>
+        <ul>
+          {Object.values(RACAS).map((r) => (
+            <li key={r.nome}><strong>{r.nome}</strong>: {r.notas}</li>
+          ))}
+        </ul>
+      </section>
+      <section className="card">
+        <h2>Suposições (o livro não define)</h2>
+        <ul>
+          <li>Modificador de atributo: 10 → 0, 11–12 → +1, 13–14 → +2, e assim por diante (abaixo de 10, negativo na mesma proporção).</li>
+          <li>Atributo de cada perícia: sugerido pelo site e editável em cada ficha.</li>
+          <li>CA base = 10 + mod. Des (Gigante: 10 + mod. For + mod. Con).</li>
+          <li>CD base = 10 + bônus da classe (Mesclado: Int/Sab; Mago: Int + Sab + Des/For; Desbravador de Inteligência: + Int).</li>
+          <li>PV máx. = vida base da classe + mod. Con + vida da raça (+ nível no Lutador; + PV por nível dos Demônios). Não há ganho de PV por nível para as outras classes no livro.</li>
+          <li>“Soma do custo das Magias” no Poder usa o nível de custo de cada magia.</li>
+          <li>O sucesso no 1d20 para virar mestre é decidido pelo mestre da mesa.</li>
+        </ul>
+        <p className="small muted">Todos esses valores podem ser corrigidos na aba “Ajustes” da ficha.</p>
+      </section>
+    </div>
+  );
+}
