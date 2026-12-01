@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, getSocket } from '../api';
-import { CLASSES, RACAS, derivados, novaFicha } from '../rules';
+import { CLASSES, RACAS, derivados, novaFicha, pendencias } from '../rules';
 import { Icon, varsDaRaca } from '../theme';
 
 export default function Home() {
@@ -111,6 +111,8 @@ export default function Home() {
           {chars.map((c) => {
             const d = derivados(c.data);
             const sub = RACAS[c.data.raca]?.subtipos?.[c.data.subtipo]?.nome;
+            const criando = !(c.data.criacaoCompleta ?? Number(c.data.nivel) > 1);
+            const pend = pendencias({ ...novaFicha(), ...c.data }, { nivel1: criando });
             return (
               <Link key={c.id} to={'/ficha/' + c.id} className="card char-card" style={varsDaRaca(c.data.raca)}>
                 {c.data.retrato ? <img src={c.data.retrato} alt="" className="avatar" /> : <div className="avatar ph"><Icon name="person" /></div>}
@@ -120,6 +122,7 @@ export default function Home() {
                     {RACAS[c.data.raca]?.nome}{sub ? ` (${sub})` : ''} · {CLASSES[c.data.classe]?.nome} · Nv {d.nivel}
                   </div>
                   <div className="small">Poder total <strong>{d.poder.total.toLocaleString('pt-BR')}</strong></div>
+                  {criando ? <span className="badge warn">Criação do nível 1 em andamento</span> : pend.length > 0 && <span className="badge warn">Você possui upgrades para fazer</span>}
                 </div>
               </Link>
             );

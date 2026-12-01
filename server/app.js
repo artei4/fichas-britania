@@ -315,6 +315,15 @@ app.delete('/api/tables/:id', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// Mestre limpa o histórico de rolagens da mesa.
+app.delete('/api/tables/:id/rolls', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode limpar as rolagens.' });
+  await db.run('DELETE FROM rolls WHERE table_id = ?', [t.id]);
+  io.to('table:' + t.id).emit('rolls:cleared', { table_id: t.id });
+  res.json({ ok: true });
+});
+
 async function ownCharacter(uid, cid) {
   if (!cid) return null;
   return (await db.get('SELECT id FROM characters WHERE id = ? AND user_id = ?', [Number(cid), uid])) ? Number(cid) : undefined;

@@ -1,3 +1,5 @@
+import { ehBencao } from './catalogo';
+
 // Regras do sistema de Britânia, tiradas do livro de regras do grupo.
 // Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
 
@@ -94,8 +96,14 @@ export const RACAS = {
   demonio: {
     nome: 'Demônio', vida: 0, pe: 0, pvPorNivel: 10, pePorNivel: 6, bonus: {}, periciaGratis: ['intimidacao'],
     notas: 'Afinidade das Trevas. Treino base em Intimidação. Superior: +15 PV e +8 PE por nível.',
+    // Classificação do demônio. Supremo: o livro ainda não define os bônus (????); por ora usa os do Superior.
+    classificacoes: {
+      inferior: { nome: 'Inferior', pvPorNivel: 10, pePorNivel: 6 },
+      superior: { nome: 'Superior', pvPorNivel: 15, pePorNivel: 8 },
+      supremo: { nome: 'Supremo', pvPorNivel: 15, pePorNivel: 8 },
+    },
     subtipos: {
-      vermelho: { nome: 'Vermelho', bonus: { con: 4, for: 2 }, periciaGratis: ['fortitude'] },
+      vermelho: { nome: 'Vermelho', bonus: { con: 4, for: 2 }, rd: 2, periciaGratis: ['fortitude'] },
       azul: { nome: 'Azul', bonus: { des: 4, con: 2 }, periciaGratis: ['reflexo'] },
       verde: { nome: 'Verde', bonus: { sab: 4, con: 2 }, pvPorNivelExtra: 2 },
       cinzento: { nome: 'Cinzento', bonus: { des: 4, int: 2 }, periciaGratis: ['vontade'] },
@@ -123,13 +131,18 @@ export const TIPOS_CARACTERISTICA = {
   especial: { nome: 'Especial', bonus: 60 },
   magica: { nome: 'Mágica (Especial)', bonus: 60 },
   definitiva: { nome: 'Definitiva', bonus: 100 },
+  habilidade: { nome: 'Habilidade (sem bônus)', bonus: 0 },
 };
+
+// Tipo que vale no cálculo: "Bênção ..." é sempre Especial.
+export const tipoEfetivo = (c) => (ehBencao(c.nome) ? 'especial' : c.tipo);
 
 export function novaFicha() {
   return {
     nome: '',
     raca: 'humano',
     subtipo: '',
+    classificacao: 'inferior',
     classe: 'lutador',
     nivel: 1,
     retrato: '',
@@ -138,6 +151,8 @@ export function novaFicha() {
     pericias: PERICIAS_BASE.map((p) => ({ ...p, treinado: false, treinos: 0, mestre: false, nivelMestre: null, outros: 0, custom: false })),
     caracteristicas: [],
     magias: [],
+    itens: [],
+    criacaoCompleta: false,
     pvAtual: null,
     peAtual: null,
     ajustes: { pv: 0, pe: 0, ca: 0, rd: 0, cd: 0 },
@@ -212,16 +227,21 @@ export function derivados(ficha) {
   // PV (regra confirmada pelo Arthur): a vida base da classe entra uma vez só;
   // a cada nível soma a vida da raça + mod. Con. Lutador ainda soma o nível (e no Nv4 o bônus de Con de novo);
   // Demônios somam PV por nível da raça.
-  const vidaRaca = (r.vida || 0) + (sub.vida || 0) + (r.pvPorNivel || 0) + (sub.pvPorNivelExtra || 0);
+  const cls = r.classificacoes?.[ficha.classificacao] || r.classificacoes?.inferior || {};
+  const pvRacaNivel = cls.pvPorNivel ?? r.pvPorNivel ?? 0;
+  const peRacaNivel = cls.pePorNivel ?? r.pePorNivel ?? 0;
+  const brancoSuperior = ficha.raca === 'demonio' && ficha.subtipo === 'branco' && ficha.classificacao && ficha.classificacao !== 'inferior';
+  const vidaRaca = (r.vida || 0) + (sub.vida || 0) + pvRacaNivel + (sub.pvPorNivelExtra || 0);
   let pv = c.vidaBase + (vidaRaca + M('con')) * nivel;
   if (ficha.classe === 'lutador') pv += nivel + (nivel >= 4 ? M('con') * nivel : 0);
+  if (brancoSuperior) pv += 12;
   pv += Number(aj.pv) || 0;
 
   // PE — 6 de base (todo ser) + PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
   let pePorNivel = c.pePorNivel;
   if (ficha.classe === 'mesclado') pePorNivel += Math.floor(mental / 2);
   if (ficha.classe === 'mago') pePorNivel += mental;
-  let pe = PE_BASE + pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + (r.pePorNivel || 0) * nivel;
+  let pe = PE_BASE + pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + peRacaNivel * nivel + (brancoSuperior ? 10 : 0);
   if (r.peSomaMental) pe += mental + (nivel >= 6 ? 2 * nivel : 0);
   pe += Number(aj.pe) || 0;
 
@@ -232,11 +252,15 @@ export function derivados(ficha) {
   if (ficha.classe === 'mago' && nivel >= 4) rd = mental;
   if (ficha.classe === 'desbravador' && nivel >= 4 && ficha.desbravadorDes) rd = nivel;
   if (ficha.raca === 'gigante') rd += 5 + nivel + M('for'); // Pele de Ferro + bônus de Força
+  rd += sub.rd || 0; // Demônio Vermelho: +2 RD
   rd += Number(aj.rd) || 0;
 
   // CA base = 8 + mod Con + mod Des (Gigante soma For no lugar de Des).
-  let ca = 8 + M('con') + (ficha.raca === 'gigante' ? M('for') : M('des'));
+  // Regra do Arthur: a CA base nunca fica abaixo de 8, mesmo com modificadores negativos.
+  let ca = 8 + Math.max(0, M('con') + (ficha.raca === 'gigante' ? M('for') : M('des')));
   ca += Number(aj.ca) || 0;
+  // Armaduras e escudos equipados somam na CA mostrada (não entram na CA base do cálculo de poder).
+  const caItens = (ficha.itens || []).filter((i) => i.equipado).reduce((s, i) => s + (Number(i.ca) || 0), 0);
 
   // CD base = 10 + 2×Nível + mod Des + mod For. Os dois atributos podem ser trocados na ficha
   // (algumas classes substituem o modificador). Bônus de classe do livro somam por cima.
@@ -256,6 +280,8 @@ export function derivados(ficha) {
     peMax: pick('pe', pe),
     rd: pick('rd', rd),
     ca: pick('ca', ca),
+    caItens,
+    caTotal: pick('ca', ca) + caItens,
     cd: pick('cd', cd),
     sugerido: { pv, pe, rd, ca, cd },
   };
@@ -281,7 +307,14 @@ export function calculoPoder(ficha, d) {
   };
   const treinadas = (ficha.pericias || []).reduce((s, p) => s + (p.mestre ? 2 : p.treinado ? 1 : 0), 0);
   const custoMagias = (ficha.magias || []).reduce((s, m) => s + (Number(m.custo) || 0), 0);
-  const bonusCarac = (ficha.caracteristicas || []).reduce((s, c) => s + (TIPOS_CARACTERISTICA[c.tipo]?.bonus || 0), 0);
+  // Evoluções com o mesmo nome (Dança da Terra, v3, v6) contam uma vez só: vale o maior bônus.
+  const porNome = {};
+  for (const c of ficha.caracteristicas || []) {
+    if (!c.nome?.trim()) continue;
+    const chave = c.nome.trim().toLowerCase().replace(/\s+v\d+$/, '');
+    porNome[chave] = Math.max(porNome[chave] || 0, TIPOS_CARACTERISTICA[tipoEfetivo(c)]?.bonus || 0);
+  }
+  const bonusCarac = Object.values(porNome).reduce((s, b) => s + b, 0);
 
   const forca = (d.pvMax + v('con') + v('for') + d.ca + per('fortitude')) * nivel;
   const magia = (d.peMax + v('int') + v('sab') + custoMagias + per('feiticaria')) * nivel;
@@ -336,3 +369,36 @@ export function custoMaximoNovaMagia(ficha) {
 }
 
 export const fmt = (n) => (n >= 0 ? '+' + n : String(n));
+
+// ---------- Criação e evolução ----------
+// Classes que recebem um Estilo de Combate no nível 4.
+const ESTILO_NV4 = ['lutador', 'mesclado'];
+
+// O que falta fazer na ficha. nivel1: só o que é da criação do personagem.
+export function pendencias(ficha, { nivel1 = false } = {}) {
+  const out = [];
+  const nivel = Math.max(1, Number(ficha.nivel) || 1);
+  if (!ficha.nome?.trim()) out.push({ aba: 'inicio', texto: 'Dê um nome ao personagem.' });
+  const gastos = pontosGastos(ficha);
+  if (gastos < PONTOS_INICIAIS) out.push({ aba: 'atributos', texto: `Distribua ${PONTOS_INICIAIS - gastos} ponto(s) de atributo.` });
+  if (gastos > PONTOS_INICIAIS) out.push({ aba: 'atributos', texto: `Você usou ${gastos - PONTOS_INICIAIS} ponto(s) de atributo a mais.` });
+  const gratis = periciasGratisDaRaca(ficha);
+  const escolhidas = (ficha.pericias || []).filter((p) => (p.treinado || p.mestre) && !gratis.includes(p.id)).length;
+  const limite = limitePericiasTreinadas(ficha);
+  if (escolhidas < limite) out.push({ aba: 'pericias', texto: `Escolha ${limite - escolhidas} perícia(s) treinada(s).` });
+  const carac = ficha.caracteristicas || [];
+  if (!carac.some((c) => tipoEfetivo(c) === 'unica' && c.nome?.trim())) out.push({ aba: 'caracteristicas', texto: 'Escolha a sua Característica Única.' });
+  const s = slotsMagia(ficha);
+  if (s.livres > 0) out.push({ aba: 'magias', texto: `Você tem ${s.livres} espaço(s) de magia para usar.` });
+  if (nivel1) return out;
+  // Habilidade de Classe: uma por nível a partir do nível 3.
+  if (nivel >= 3) {
+    const esperadas = nivel - 2;
+    const feitas = carac.filter((c) => c.deClasse).length;
+    if (feitas < esperadas) out.push({ aba: 'caracteristicas', texto: `Escolha ${esperadas - feitas} Habilidade(s) de Classe (ou Poder Geral).` });
+  }
+  if (nivel >= 4 && ESTILO_NV4.includes(ficha.classe) && !carac.some((c) => /^estilo\b/i.test(c.nome || ''))) {
+    out.push({ aba: 'caracteristicas', texto: 'Escolha o seu Estilo de Combate (nível 4).' });
+  }
+  return out;
+}

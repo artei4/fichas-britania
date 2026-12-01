@@ -21,6 +21,18 @@ export default function Table() {
   const logRef = useRef(null);
   const [ultima, setUltima] = useState(null);
   const toastTimer = useRef(null);
+  const [limpando, setLimpando] = useState(false);
+
+  async function limparRolagens() {
+    try {
+      await api('/tables/' + tableId + '/rolls', { method: 'DELETE' });
+      setRolls([]);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLimpando(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -51,11 +63,13 @@ export default function Table() {
     const onMoved = ({ id: tid, x, y }) => setT((old) => old && { ...old, tokens: old.tokens.map((k) => (k.id === tid ? { ...k, x, y } : k)) });
     const onRoll = (r) => r.table_id === tableId && setRolls((l) => [...l, r].slice(-100));
     const onDeleted = () => nav('/');
+    const onCleared = ({ table_id }) => table_id === tableId && setRolls([]);
     s.on('connect', join);
     s.on('table:changed', load);
     s.on('token:moved', onMoved);
     s.on('roll', onRoll);
     s.on('table:deleted', onDeleted);
+    s.on('rolls:cleared', onCleared);
     s.on('table:membership', load);
     return () => {
       s.off('connect', join);
@@ -63,6 +77,7 @@ export default function Table() {
       s.off('token:moved', onMoved);
       s.off('roll', onRoll);
       s.off('table:deleted', onDeleted);
+      s.off('rolls:cleared', onCleared);
       s.off('table:membership', load);
     };
   }, [isMember, tableId, load, nav]);
@@ -143,6 +158,19 @@ export default function Table() {
 
           {aba === 'rolagens' && (
             <div className="side-panel">
+              {t.is_master && rolls.length > 0 && (
+                <div className="roll-tools">
+                  {limpando ? (
+                    <>
+                      <span className="small">Apagar todas as rolagens da mesa?</span>
+                      <button className="btn small danger" onClick={limparRolagens}>Sim, limpar</button>
+                      <button className="btn ghost small" onClick={() => setLimpando(false)}>Cancelar</button>
+                    </>
+                  ) : (
+                    <button className="btn ghost small" onClick={() => setLimpando(true)}>Limpar rolagens</button>
+                  )}
+                </div>
+              )}
               <div className="roll-log" ref={logRef}>
                 {rolls.length === 0 && <p className="muted small">Nenhuma rolagem ainda.</p>}
                 {rolls.map((r) => (

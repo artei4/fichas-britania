@@ -1,0 +1,199 @@
+// Catálogo de características e itens tirados do livro de Britânia.
+// Na ficha, a pessoa pode escolher daqui ou escrever a sua própria.
+// tipo: raca (+30), extra (+40), unica (+50), especial (+60), magica (+60), habilidade (sem bônus).
+
+const c = (id, nome, tipo, categoria, descricao, extra = {}) => ({ id, nome, tipo, categoria, descricao, ...extra });
+
+export const CARACTERISTICAS = [
+  // ---------- Gigante ----------
+  c('danca-terra', 'Dança da Terra', 'raca', 'Gigante', 'Toda vez que fizer um ataque e acertar, aumenta em +1 o acerto, dano e RD (acumula até metade do seu nível).', { raca: 'gigante' }),
+  c('danca-terra-v3', 'Dança da Terra v3', 'raca', 'Gigante', 'Toda vez que acertar um ataque, aumenta em +2 o acerto, dano e RD (acumula até o seu nível).', { raca: 'gigante' }),
+  c('danca-terra-v6', 'Dança da Terra v6', 'raca', 'Gigante', 'Toda vez que acertar um ataque, aumenta em +4 o acerto, dano, RD e defesa (acumula até seu nível + bônus de Carisma).', { raca: 'gigante' }),
+  c('pele-ferro', 'Pele de Ferro', 'raca', 'Gigante', '5 de RD base e soma o nível na RD a cada nível. Ação bônus (4 PE): Metal Pesado, dobra a RD e o bônus de Fortitude (1 PE por turno para manter) e soma o nível em Fortitude. Soma For na CA junto com Con (no lugar de Des) e For na RD.', { raca: 'gigante' }),
+  c('afinidade-com-terra', 'Afinidade com a Terra', 'raca', 'Gigante', 'Reduz metade do seu nível no custo de uma magia que use o elemento Terra.', { raca: 'gigante' }),
+  // ---------- Humano ----------
+  c('treino-focado', 'Treino Focado', 'raca', 'Humano', 'Escolha Mana ou Resistência. Mana: soma de novo o PE da classe; no nível 6 soma o PE por nível dobrado e ganha +4 em Feitiçaria e na CD das magias. Resistência: soma a vida base de novo; no nível 6 soma metade do que ganharia por nível e +4 em todos os testes de resistência.', { raca: 'humano' }),
+  c('linhagem-rara', 'Linhagem Rara', 'raca', 'Humano', 'Pode rolar até 3 vezes 1d20: 1 ou 2 dá acesso à Sub-Raça Homem Fera; 19 ou 20 à Sub-Raça Druida. Com os dois resultados vira uma variação única, com uma característica base de cada e Resistência a todas as Afinidades.', { raca: 'humano' }),
+  c('mente-disciplinada-v10', 'Mente Disciplinada v10', 'raca', 'Humano', 'Recebe o segundo Treino Focado que não recebeu no início e +3 na CD.', { raca: 'humano' }),
+  c('flexibilidade-sobre-humana', 'Flexibilidade Sobre-Humana', 'raca', 'Humano (Homem Fera)', 'Soma o nível em testes de Reflexo e Atletismo e recebe +2 em Destreza.', { raca: 'humano' }),
+  c('faro-agucado', 'Faro Aguçado', 'raca', 'Humano (Homem Fera)', 'Ação livre: detecta qualquer cheiro já sentido mais de uma vez numa área de 10× o seu alcance físico (um cheiro por vez); fora dela, descobre a última localização dentro da área.', { raca: 'humano' }),
+  c('garras-selvagens', 'Garras Selvagens', 'raca', 'Humano (Homem Fera)', 'Garras de 1d10 + mod. Des de dano cortante; o dado sobe 1 a cada 2 níveis. +0,5 m de alcance físico.', { raca: 'humano' }),
+  // ---------- Espírito ----------
+  c('equilibrio', 'Equilíbrio', 'raca', 'Espírito', '+2 em todos os atributos, ou +4 em dois deles.', { raca: 'espirito' }),
+  c('afinidade-espiritual', 'Afinidade Espiritual', 'raca', 'Espírito', 'Afinidade com o elemento do seu espírito: magias dessa afinidade custam metade (arredondado para cima).', { raca: 'espirito' }),
+  c('conexao-espiritual-v8', 'Conexão Espiritual v8', 'raca', 'Espírito', 'Duas magias têm o limite de gasto de PE e os efeitos aumentados. Escolha uma afinidade para ter resistência: soma Sab/Int + nível na RD contra ela.', { raca: 'espirito' }),
+  // ---------- Dragônico ----------
+  c('bafos', 'Bafos', 'raca', 'Dragônico', 'Começa com 1 bafo elemental (Fogo, Gelo, Raio, Vento, Água) e aprende outro a cada 5 níveis. Dano 1d12 + Sab/Int + efeito do elemento. A cada 2 níveis o bafo recebe uma melhora.', { raca: 'dragonico' }),
+  c('formas', 'Formas', 'raca', 'Dragônico', 'Humanoide: RD = metade do nível, voo 9 m, metade dos bafos, −40% nos dados dos bafos, mistura bafos e magias, soma metade do nível em Feitiçaria. Bestial: RD = nível, 18 m de deslocamento, +40% nos dados dos bafos, metade do nível em Fortitude e Luta; mais fácil de acertar e precisa de teste de Feitiçaria para magias.', { raca: 'dragonico' }),
+  // ---------- Fada ----------
+  c('ler-mentes', 'Ler Mentes', 'raca', 'Fada', 'Lê a mente das pessoas: vantagem e +2 em testes de Intuição e Percepção.', { raca: 'fada' }),
+  c('afinidade-para-magia', 'Afinidade para Magia', 'raca', 'Fada', 'Soma Sab/Int no PE máximo. A partir do nível 6 ganha duas magias por nível par e +2 PE por nível além da classe.', { raca: 'fada' }),
+  c('conexao-natureza-v6', 'Conexão com a Natureza v6', 'raca', 'Fada', 'Em florestas e pântanos ganha uma ação bônus extra por turno, e magias da Afinidade da Natureza custam 1 PE a menos.', { raca: 'fada' }),
+  c('santa-floresta-v6', 'Santa da Floresta v6', 'raca', 'Fada', '+2 em Sabedoria. Magias da Natureza custam 1 PE a menos. Vira mestre em Intuição e Percepção e fala com plantas, árvores e animais pequenos em florestas, pântanos e campos de flores. Pré-requisito: Irmã do Rei/Herdeiro do Clã das Fadas.', { raca: 'fada' }),
+  // ---------- Deusa ----------
+  c('arca', 'Arca', 'raca', 'Deusa', 'Cura um número de pessoas igual ao bônus de Sab/Int em 2d8 + nível + Sab/Int (o dobro em dano contra seres das trevas). O dado sobe 1 a cada 2 níveis, até 6d8. Custa 2 PE por alvo.', { raca: 'deusa' }),
+  c('adorado-divindade', 'Adorado pela Divindade', 'raca', 'Deusa', 'Treino em 2 perícias adicionais, voo de 16 m com as asas e −1 no custo das magias (a redução sobe 1 a cada 5 níveis).', { raca: 'deusa' }),
+  c('guerreiro-luz-v8', 'Guerreiro da Luz v8', 'raca', 'Deusa', 'Recebe Afinidade Mágica Superior da Luz, soma de novo os status de raça (PV e PE) e usa a Arca como ação livre.', { raca: 'deusa' }),
+  c('guerreiro-arcano', 'Guerreiro Arcano', 'raca', 'Deusa (Mesclado)', 'Dados de dano de Luz ganham vantagem contra criaturas das trevas. Cada crítico aumenta os dados em +2 contra trevas e +1 contra pessoas normais. A margem de crítico diminui em metade do nível e, a cada dois golpes acertados, o multiplicador aumenta em 1 (até o nível).', { raca: 'deusa', classe: 'mesclado' }),
+  c('corpo-divino', 'Corpo Divino', 'raca', 'Deusa: Guerreiro Arcano', 'Passivo. +2 em testes de Constituição e troca de arma com ação bônus ou de movimento.', { raca: 'deusa', deClasse: true }),
+  c('agilidade-divina', 'Agilidade Divina', 'raca', 'Deusa: Guerreiro Arcano', 'Passivo. +3 em testes de Destreza e vantagem no acerto com armas de Destreza em ataques totalmente físicos. Não combina com Corpo Divino.', { raca: 'deusa', deClasse: true }),
+  c('lamina-alvorada', 'Lâmina da Alvorada', 'raca', 'Deusa: Guerreiro Arcano', '2 PE. Aplica os efeitos da Afinidade da Luz nos ataques com a sua arma, mesmo sem Magias Derivadas.', { raca: 'deusa', deClasse: true }),
+  c('usuario-luz', 'Usuário da Luz', 'raca', 'Deusa: Guerreiro Arcano', 'Passivo. +2 nos testes de magias da Luz e pode rolar Feitiçaria com vantagem uma vez por combate.', { raca: 'deusa', deClasse: true }),
+  c('barreira-celestial', 'Barreira Celestial', 'raca', 'Deusa: Guerreiro Arcano', 'Pré-requisito: Usuário da Luz e Nv4. Ao usar Arc/Omega Arc pode criar uma barreira que reduz o dano igual à média do dano da Arc. 3 PE por turno (ação bônus) para manter.', { raca: 'deusa', deClasse: true }),
+  c('asas-ascensao', 'Asas da Ascensão', 'raca', 'Deusa: Guerreiro Arcano', 'Pré-requisito: 20 de Constituição. +4 m de deslocamento e ataques com as asas (ação comum) de Xd10 + nível, X = metade do mod. Con.', { raca: 'deusa', deClasse: true }),
+  c('aventureiro-ceus', 'Aventureiro dos Céus', 'raca', 'Deusa: Guerreiro Arcano', 'Pré-requisito: Agilidade Divina e 20 de Destreza. +4 em testes de Destreza e +1 dado de dano voando (+2 em ataques totalmente físicos).', { raca: 'deusa', deClasse: true }),
+  c('arcano-batalha', 'Arcano para Batalha', 'raca', 'Deusa: Guerreiro Arcano', 'Pré-requisito: Corpo Divino e Usuário da Luz. Combina a Arc com magias (2 PE, só efeitos) ou com ataques de arma (custo da Arc, efeitos e metade dos dados).', { raca: 'deusa', deClasse: true }),
+  c('vontade-inabalavel', 'Vontade Inabalável', 'raca', 'Deusa: Guerreiro Arcano', 'Pré-requisito: Arcano para Batalha. 3 PE: contra efeitos mentais ou de medo, rola Vontade + nível com vantagem. Passivo: +2 em Vontade.', { raca: 'deusa', deClasse: true }),
+  c('julgamento-celestial', 'Julgamento Celestial', 'raca', 'Deusa: Guerreiro Arcano', '5 PE. Pré-requisito: Lâmina da Alvorada e Vontade Inabalável. Invoca um raio de luz devastador em um único alvo.', { raca: 'deusa', deClasse: true }),
+  c('convergencia-divina', 'Convergência Divina', 'raca', 'Deusa: Guerreiro Arcano', '8 PE. Pré-requisito: Asas da Ascensão e Julgamento Celestial. Aumenta CA e dano da arma de luz e bane inimigos ao redor.', { raca: 'deusa', deClasse: true }),
+  c('aura-purificacao', 'Aura de Purificação', 'raca', 'Deusa: Guerreiro Arcano', '6 PE. Pré-requisito: Barreira Celestial e Vontade Inabalável. Reduz a margem de crítico, aumenta o multiplicador e remove penalidades.', { raca: 'deusa', deClasse: true }),
+  c('santuario-radiante', 'Santuário Radiante', 'raca', 'Deusa: Guerreiro Arcano', '7 PE. Pré-requisito: Aura de Purificação. Domínio de luz que impede a entrada de criaturas das trevas.', { raca: 'deusa', deClasse: true }),
+  c('ira-sagrada', 'Ira Sagrada', 'raca', 'Deusa: Guerreiro Arcano', '8 PE. Pré-requisito: Julgamento Celestial/Afinidade da Luz Superior. Projéteis sagrados que cegam e causam dano massivo.', { raca: 'deusa', deClasse: true }),
+  c('bencao-luz-eterna', 'Bênção da Luz Eterna', 'especial', 'Deusa: Guerreiro Arcano', '10 PE. Pré-requisito: Convergência Divina. Aumenta muito a CA, reduz a margem de crítico e dá um grande bônus de dano de luz às armas.', { raca: 'deusa', deClasse: true }),
+  c('avatar-celestial', 'Avatar Celestial', 'raca', 'Deusa: Guerreiro Arcano', '12 PE. Pré-requisito: Bênção da Luz Eterna. Forma divina suprema temporária: aumenta todos os atributos e dá imunidade a maldições.', { raca: 'deusa', deClasse: true }),
+  c('dominio-sol', 'Domínio Absoluto do Sol', 'raca', 'Deusa: Guerreiro Arcano', '14 PE. Pré-requisito: Santuário Radiante e Ira Sagrada. Zona de luz solar que desintegra inimigos fracos e incapacita os fortes.', { raca: 'deusa', deClasse: true }),
+  c('julgamento-deusa-suprema', 'Julgamento da Deusa Suprema', 'raca', 'Deusa: Guerreiro Arcano', '20 PE. Pré-requisito: Avatar Celestial e Domínio Absoluto do Sol. Apaga permanentemente forças sombrias numa grande área.', { raca: 'deusa', deClasse: true }),
+  // ---------- Vampiro ----------
+  c('sede-sangue', 'Sede de Sangue', 'raca', 'Vampiro', 'Ao se alimentar de um corpo caído recupera Xd12 + nível/2 de vida (X = bônus de Con). 4 PE: vantagem contra um inimigo ferido, com nível no acerto e dano; ao matá-lo recupera 2 + Sab + PE da raça. Com alguém caído morrendo, teste de Vontade (CD 10 + nível do oponente + atributo principal) ou ataca a pessoa.', { raca: 'vampiro' }),
+  c('filhos-noite', 'Filhos da Noite', 'raca', 'Vampiro', 'À noite: RD igual ao nível, regeneração de 2× nível + Con (ação bônus) e movimento sem ação de movimento. De dia os efeitos se invertem.', { raca: 'vampiro' }),
+  c('vampiro-superior-v4', 'Vampiro Superior v4', 'raca', 'Vampiro', 'No nível 4 escolhe Sugar Sangue ou Forma Original (só uma).', { raca: 'vampiro' }),
+  c('sugar-sangue', 'Sugar Sangue', 'raca', 'Vampiro', 'O alvo faz Fortitude contra sua CD; se falhar, suga Xd10 + nível de vida (X = mod. Con) e ganha o bônus da raça dele até o fim da cena (permanente se sugar o valor máximo). Sacia a Sede de Sangue até o fim do combate.', { raca: 'vampiro' }),
+  // ---------- Demônio ----------
+  c('corpo-demoniaco', 'Corpo Demoníaco', 'raca', 'Demônio Vermelho', '+2 de RD contra ataques físicos e treino em Fortitude. Permanente, sem custo de PE. Recebe a magia Chamas Negras como base.', { raca: 'demonio', subtipo: 'vermelho' }),
+  c('instinto-veloz', 'Instinto Veloz', 'raca', 'Demônio Azul', '+2 em testes de Reflexo e treino em Reflexo. Habilidades raciais de movimento podem dar deslocamento extra. Recebe a magia Reflexo Aprimorado como base.', { raca: 'demonio', subtipo: 'azul' }),
+  c('vitalidade-demoniaca', 'Vitalidade Demoníaca', 'raca', 'Demônio Verde', 'Uma vez por combate, abaixo da metade dos PV, recupera 2d6 + nível (até o máximo). Escolha 1 teste para sempre rolar com vantagem.', { raca: 'demonio', subtipo: 'verde' }),
+  c('precisao-demoniaca', 'Precisão Demoníaca', 'raca', 'Demônio Cinzento', 'Uma vez por turno, +2 no acerto de um ataque, ou converte em vantagem em outro teste. Treino em Vontade. Recebe as magias Neve Negra e Nebula Sombria como base.', { raca: 'demonio', subtipo: 'cinzento' }),
+  c('afinidade-abissal', 'Afinidade Abissal', 'raca', 'Demônio Roxo', 'Uma vez por turno, soma o bônus mental ao dano de uma Magia de Raça (em até metade do bônus de magias). +2 na CD das Magias de Raça. Treino em Feitiçaria.', { raca: 'demonio', subtipo: 'roxo' }),
+  c('poder-combate', 'Poder de Combate', 'raca', 'Demônio Bronze', 'Uma vez por turno, +2 de dano ao acertar um ataque físico, sem PE. Usa armas pesadas sem penalidade, +2 no acerto com Força e aprende 1 Estilo de Combate Ofensivo a cada 4 níveis.', { raca: 'demonio', subtipo: 'bronze' }),
+  c('potencial-demoniaco', 'Potencial Demoníaco', 'raca', 'Demônio Laranja', 'Uma vez por combate, +2 nos testes de um atributo. Ganha 1 treino de perícia extra.', { raca: 'demonio', subtipo: 'laranja' }),
+  c('gigantificacao', 'Gigantificação', 'raca', 'Demônio Laranja', '1 vez por descanso longo cresce 3 m, ganhando Xd8 de vida temporária (X = bônus de Con) e alcance e deslocamento proporcionais.', { raca: 'demonio', subtipo: 'laranja' }),
+  c('o-branco', 'O Branco', 'raca', 'Demônio Branco', 'Não pode ter mais que 1 Magia Derivada. Essa magia pode ser usada com custo de ação reduzido uma vez por combate.', { raca: 'demonio', subtipo: 'branco' }),
+  // Demônios Superiores
+  c('vitalidade-superior', 'Vitalidade Superior', 'raca', 'Demônio Vermelho Superior', '+15 PV por nível e uma resistência adicional da linhagem (exceto luz).', { raca: 'demonio', subtipo: 'vermelho', superior: true }),
+  c('fortificacao-demoniaca', 'Fortificação Demoníaca', 'raca', 'Demônio Vermelho Superior', 'A cada turno de combate, +2 de RD, até o dobro do nível.', { raca: 'demonio', subtipo: 'vermelho', superior: true }),
+  c('presenca-inabalavel', 'Presença Inabalável', 'raca', 'Demônio Vermelho Superior', 'Vantagem ao usar um Estilo de Combate Defensivo e soma metade do nível em Fortitude.', { raca: 'demonio', subtipo: 'vermelho', superior: true }),
+  c('velocidade-sobrenatural', 'Velocidade Sobrenatural', 'raca', 'Demônio Azul Superior', '+2 m de deslocamento por nível (limitado pelo bônus de Des). Deslocamento natural de 14 m.', { raca: 'demonio', subtipo: 'azul', superior: true }),
+  c('reflexos-superiores', 'Reflexos Superiores', 'raca', 'Demônio Azul Superior', 'Habilidades de reação somam metade do deslocamento.', { raca: 'demonio', subtipo: 'azul', superior: true }),
+  c('dominio-movimentacao', 'Domínio da Movimentação', 'raca', 'Demônio Azul Superior', 'Ao se mover por completo ganha +2 m no próximo turno, e 1 ação de movimento extra a cada 3 turnos.', { raca: 'demonio', subtipo: 'azul', superior: true }),
+  c('regeneracao-superior', 'Regeneração Superior', 'raca', 'Demônio Verde Superior', 'As curas podem ser usadas por turno como ação bônus, com Xd6 (X = metade do maior mod. mental).', { raca: 'demonio', subtipo: 'verde', superior: true }),
+  c('persistencia-demoniaca', 'Persistência Demoníaca', 'raca', 'Demônio Verde Superior', 'Abaixo de 50% da vida a cura aumenta 50% (uma vez por combate) e a perícia escolhida passa a ter dupla vantagem.', { raca: 'demonio', subtipo: 'verde', superior: true }),
+  c('recuperacao-vital', 'Recuperação Vital', 'raca', 'Demônio Verde Superior', 'Em descansos longos guarda 40 PV para usar como cura; ao usar, soma o bônus do atributo principal na perícia escolhida até o fim da cena.', { raca: 'demonio', subtipo: 'verde', superior: true }),
+  c('maestria-demoniaca', 'Maestria Demoníaca', 'raca', 'Demônio Cinzento Superior', 'Um Estilo de Combate adicional, ou aumenta pela metade o bônus de um que já tenha.', { raca: 'demonio', subtipo: 'cinzento', superior: true }),
+  c('adaptacao-combate', 'Adaptação de Combate', 'raca', 'Demônio Cinzento Superior', 'Vantagem ao usar o Estilo de Combate principal.', { raca: 'demonio', subtipo: 'cinzento', superior: true }),
+  c('perfeicao-tecnica', 'Perfeição Técnica', 'raca', 'Demônio Cinzento Superior', '+3 no acerto e dano por nível e metade do nível em Vontade e Intimidação. Recebe Revestimento Sombrio.', { raca: 'demonio', subtipo: 'cinzento', superior: true }),
+  c('feiticaria-superior', 'Feitiçaria Superior', 'raca', 'Demônio Roxo Superior', 'Soma metade do nível na CD e em Feitiçaria.', { raca: 'demonio', subtipo: 'roxo', superior: true }),
+  c('potencia-abissal', 'Potência Abissal', 'raca', 'Demônio Roxo Superior', 'O mod. mental também soma em magias de fortalecimento; em magias só de dano soma o dobro.', { raca: 'demonio', subtipo: 'roxo', superior: true }),
+  c('dominio-trevas', 'Domínio das Trevas', 'raca', 'Demônio Roxo Superior', 'Magias das trevas custam 1 PE a menos (sem afetar o poder) e Feitiçaria com vantagem. Recebe a magia Cubo Perfeito no nível 8.', { raca: 'demonio', subtipo: 'roxo', superior: true }),
+  c('poder-destrutivo', 'Poder Destrutivo', 'raca', 'Demônio Bronze Superior', 'O bônus de dano ao acertar golpes físicos sobe para +4.', { raca: 'demonio', subtipo: 'bronze', superior: true }),
+  c('forca-combate', 'Força de Combate', 'raca', 'Demônio Bronze Superior', 'Vantagem com Estilos Ofensivos e +3 nos bônus deles. Pode segurar o golpe: +1 dado de dano por turno segurado (até o nível).', { raca: 'demonio', subtipo: 'bronze', superior: true }),
+  c('impacto-superior', 'Impacto Superior', 'raca', 'Demônio Bronze Superior', 'A cada dois ataques errados, o terceiro acerta automaticamente (até 3 vezes no turno). O +2 de acerto com Força vira +3.', { raca: 'demonio', subtipo: 'bronze', superior: true }),
+  c('supremacia-demoniaca', 'Supremacia Demoníaca', 'raca', 'Demônio Laranja Superior', 'Todo nível par, aumenta um dos três níveis de poder em 40 fixo.', { raca: 'demonio', subtipo: 'laranja', superior: true }),
+  c('adaptacao-superior', 'Adaptação Superior', 'raca', 'Demônio Laranja Superior', '4 PE como reação: soma o nível nos testes. Soma metade do nível na perícia adicional escolhida.', { raca: 'demonio', subtipo: 'laranja', superior: true }),
+  c('titanificacao', 'Titanificação', 'raca', 'Demônio Laranja Superior', '2 vezes por descanso longo cresce 5 m, com Xd12 + nível de vida temporária e X em CA e dano em golpes totalmente físicos. Ganha 2 treinos de perícia extras.', { raca: 'demonio', subtipo: 'laranja', superior: true }),
+  c('evolucao-demoniaca', 'Evolução Demoníaca', 'raca', 'Demônio Branco Superior', 'Escolha uma deformação física vantajosa (membros extras, partes animalescas) ou mais poder na Marca e Afinidade das Trevas Superior.', { raca: 'demonio', subtipo: 'branco', superior: true }),
+  c('combinacao-cores', 'Combinação de Todas as Cores', 'raca', 'Demônio Branco Superior', 'Escolha uma cor para receber os bônus raciais e as especializações e uma segunda cor só para as especializações; +1 cor a cada 3 níveis.', { raca: 'demonio', subtipo: 'branco', superior: true }),
+  c('branco-superior', 'O Branco Superior', 'raca', 'Demônio Branco Superior', 'Abre mão das passivas do Inferior: +10 PE, +12 PV e uma magia com vantagem uma vez por combate.', { raca: 'demonio', subtipo: 'branco', superior: true }),
+  // ---------- Afinidades Mágicas (Extras) ----------
+  c('afinidade-luz', 'Afinidade da Luz', 'extra', 'Afinidade Mágica', 'Dobro de dano contra criaturas das trevas. 2 PE: imbui outra magia com a Luz, que ganha os benefícios e +3 no acerto.'),
+  c('afinidade-trevas', 'Afinidade das Trevas', 'extra', 'Afinidade Mágica', 'Dobro de dano contra criaturas da natureza. 2 PE: imbui outra magia com as Trevas, que ganha os benefícios e +1 dado de dano.', { racaBase: ['demonio'] }),
+  c('afinidade-natureza', 'Afinidade da Natureza', 'extra', 'Afinidade Mágica', 'Dobro de dano contra criaturas divinas. 2 PE: imbui outra magia com a Natureza, que ganha os benefícios e +2 de CD.'),
+  c('afinidade-fogo', 'Afinidade de Fogo', 'extra', 'Afinidade Mágica', 'Magias dessa afinidade podem causar a condição Queimado.'),
+  c('afinidade-raio', 'Afinidade de Raio', 'extra', 'Afinidade Mágica', '+1d4 de dano elétrico e pode causar Paralisado se o alvo falhar em Fortitude contra sua CD.'),
+  c('afinidade-vento', 'Afinidade de Vento', 'extra', 'Afinidade Mágica', 'Alcance aumentado pela metade e 1d6 + mod. Int/Sab de dano em alvos próximos ao principal (até metade do nível).'),
+  c('afinidade-terra', 'Afinidade da Terra', 'extra', 'Afinidade Mágica', 'Nega RD igual a metade do bônus mental mais forte (totalmente mágicas) ou ao bônus inteiro (parcialmente mágicas). Custam 1 PE a menos.', { racaBase: ['gigante'] }),
+  c('afinidade-gelo', 'Afinidade do Gelo', 'extra', 'Afinidade Mágica', 'Magias dessa afinidade podem causar a condição Congelado.'),
+  c('resistencia', 'Resistência', 'extra', 'Resistência', 'Reduz com mais facilidade um tipo de dano. Escreva qual tipo.'),
+  // ---------- Características da Magia (Especiais) ----------
+  c('tipo-destruicao', 'Tipo Destruição', 'magica', 'Característica da Magia', 'Poder mágico com propriedades destrutivas, como trovão, chama ou uma força sombria.'),
+  c('tipo-mudanca', 'Tipo de Mudança', 'magica', 'Característica da Magia', 'Modifica as propriedades da matéria ou da magia (peso, dureza, água em gelo...).'),
+  c('tipo-encantamento', 'Tipo Encantamento', 'magica', 'Característica da Magia', 'Imbui coisas com magia (punhos, armas) para fortalecê-las ou dar as propriedades da magia.'),
+  c('tipo-oraculo', 'Tipo Oráculo', 'magica', 'Característica da Magia', 'Prevê o tempo ou eventos futuros. A mais rara de todas.'),
+  c('tipo-heroi', 'Tipo Herói', 'magica', 'Característica da Magia', 'Protetores do povo: a força aumenta em prol do povo.'),
+  // ---------- Bênçãos (Especiais) ----------
+  c('bencao-protecao-espiritos', 'Bênção da Proteção dos Espíritos', 'especial', 'Bênção', 'Ataques parcialmente mágicos são reduzidos em um quarto + nível × 2. Ataques totalmente mágicos são reduzidos pela metade + nível.'),
+  c('bencao-arma-viva', 'Bênção da Arma Viva', 'especial', 'Bênção', 'Reduz a mana até 1: tudo o que reduzir soma na vida e metade na defesa. A cada 3 PE reduzidos ganha 1 dado de dano e +4 de acerto. Nv5: +2 de CD e +1 de RD a cada 3 PE reduzidos.'),
+  // ---------- Habilidades de classe e estilos (sem bônus no Espírito) ----------
+  c('mao-leve', 'Mão Leve', 'habilidade', 'Desbravador (Destreza)', 'Roubar sem ser percebido, desarmar armadilhas ou ataque furtivo: soma 2 + metade do nível e pode fazer como ação bônus. Errar um furtivo reduz 1 da defesa; acertar dá +1 (até o nível). Nv4: Estilo Furtivo e RD igual ao nível.', { classe: 'desbravador' }),
+  c('olhar-estudador', 'Olhar de um Estudador', 'habilidade', 'Desbravador (Inteligência)', 'Teste de Investigação contra a CD de um objeto revela status e efeitos. Ofício Ferreiro com vantagem para criar/aprimorar equipamentos. Soma Int na CD. Nv4: aprimora equipamentos com Ferreiro e soma o nível em Ferreiro.', { classe: 'desbravador' }),
+  c('em-cada-canto', 'Em Cada Canto um Canto', 'habilidade', 'Desbravador (Carisma)', 'Testes de Carisma com vantagem em lugares onde já esteve. 2 PE: soma Carisma em outra perícia. +2 em Enganação e Persuasão (+4 no Nv4, que também aumenta o alcance mágico em 50%).', { classe: 'desbravador' }),
+  c('estilo-destruidor', 'Estilo Destruidor', 'habilidade', 'Estilo de Combate', 'Soma o dobro do bônus de Força no dano da arma e nega RD igual ao nível. (Machado, Martelo, Glaive)', { estilo: true }),
+  c('estilo-veloz', 'Estilo Veloz', 'habilidade', 'Estilo de Combate', 'Soma metade do nível em Reflexo e pode fazer ataques de oportunidade quando um oponente no alcance erra. (Espadas, Adagas)', { estilo: true }),
+  c('estilo-defensivo', 'Estilo Defensivo', 'habilidade', 'Estilo de Combate', 'Dobro de RD contra um tipo de dano físico e usa qualquer escudo ou armadura sem penalidade.', { estilo: true }),
+  c('estilo-duplo', 'Estilo Duplo', 'habilidade', 'Estilo de Combate', 'Ataca com duas armas numa ação comum; se o acerto falhar, os dois erram. (Espada, Lança)', { estilo: true }),
+  c('estilo-certeiro', 'Estilo Certeiro', 'habilidade', 'Estilo de Combate', 'Alcance da arma aumenta pela metade, soma o nível em Pontaria e metade em Percepção. (Lança, Arco)', { estilo: true }),
+  c('estilo-furtivo', 'Estilo Furtivo', 'habilidade', 'Estilo de Combate', 'Dois ataques furtivos por turno, soma o nível neles e ganha bônus de Atenção igual ao bônus de Des. (Adaga, Arco)', { estilo: true }),
+  c('estilo-pugilista', 'Estilo Pugilista', 'habilidade', 'Estilo de Combate', 'Socos sobem uma categoria de dano, podem atordoar (Fortitude contra sua CD) e têm crítico ×3. (Punhos, Soco inglês)', { estilo: true }),
+];
+
+// Características que toda ficha da raça (e cor/classificação do demônio) já começa tendo.
+const BASE_RACA = {
+  gigante: ['danca-terra', 'pele-ferro', 'afinidade-com-terra', 'afinidade-terra'],
+  humano: ['treino-focado', 'linhagem-rara'],
+  espirito: ['equilibrio', 'afinidade-espiritual'],
+  dragonico: ['bafos', 'formas'],
+  fada: ['ler-mentes', 'afinidade-para-magia'],
+  deusa: ['arca', 'adorado-divindade'],
+  vampiro: ['sede-sangue', 'filhos-noite'],
+  demonio: ['afinidade-trevas'],
+};
+const BASE_DEMONIO = {
+  vermelho: ['corpo-demoniaco'],
+  azul: ['instinto-veloz'],
+  verde: ['vitalidade-demoniaca'],
+  cinzento: ['precisao-demoniaca'],
+  roxo: ['afinidade-abissal'],
+  bronze: ['poder-combate'],
+  laranja: ['potencial-demoniaco', 'gigantificacao'],
+  branco: ['o-branco'],
+};
+
+export const porId = (id) => CARACTERISTICAS.find((x) => x.id === id);
+
+// Lista de ids das características base para a raça/cor/classificação da ficha.
+export function caracteristicasBase(ficha) {
+  const ids = [...(BASE_RACA[ficha.raca] || [])];
+  if (ficha.raca === 'demonio') {
+    const superior = ficha.classificacao === 'superior' || ficha.classificacao === 'supremo';
+    // O Branco Superior abre mão das passivas do Inferior.
+    if (!(superior && ficha.subtipo === 'branco')) ids.push(...(BASE_DEMONIO[ficha.subtipo] || []));
+    if (superior) ids.push(...CARACTERISTICAS.filter((x) => x.superior && x.subtipo === ficha.subtipo).map((x) => x.id));
+  }
+  return ids;
+}
+
+// Nome começando com "Bênção" sempre conta como Característica Especial (+60), regra do Arthur.
+export const ehBencao = (nome) => /^\s*b[eê]n[cç][aã]o\b/i.test(nome || '');
+
+// ---------- Itens do livro ----------
+const it = (nome, tipo, dano, alcance, ca, notas) => ({ nome, tipo, dano, alcance, ca, notas });
+export const ITENS = [
+  it('Espada Média', 'arma', '1d10+Mod.Des/For', '+1,5 m', 0, 'Dano cortante.'),
+  it('Espada Grande', 'arma', '1d12+Mod.Des/For', '+2 m', 0, 'Dano cortante. Pré-requisito: 16 For; −2 em Reflexo e Deslocamento.'),
+  it('Espada Curta', 'arma', '1d8+Mod.Des/For', '+1 m', 0, 'Dano cortante.'),
+  it('Adaga Comum', 'arma', '1d6+Mod.Des/For', '+1 m', 0, 'Dano cortante.'),
+  it('Adaga Longa', 'arma', '1d8+Mod.Des/For', '+1,5 m', 0, 'Dano cortante.'),
+  it('Clava de Madeira', 'arma', '1d10+Mod.For', '+0,5 m em área', 0, 'Dano de impacto. Pré-requisito: 16 For; −2 em Fortitude.'),
+  it('Clava de Aço', 'arma', '1d12+Mod.For', '+1 m em área', 0, 'Dano de impacto. Pré-requisito: 18 For; −4 em Fortitude.'),
+  it('Lança de Ferro', 'arma', '1d8+Mod.Des', '+2 m', 0, 'Dano perfurante.'),
+  it('Lança de Prata', 'arma', '1d10+Mod.Des', '+2,5 m', 0, 'Dano perfurante. Pré-requisito: 18 Des; −6 em Reflexo.'),
+  it('Arco', 'arma', '1d8+Mod.For/Des', '+4,5 m', 0, 'Dano perfurante.'),
+  it('Machado Leve', 'arma', '1d10+Mod.For', '+1,5 m', 0, 'Dano cortante.'),
+  it('Machado Pesado', 'arma', '1d12+Mod.For', '+2 m', 0, 'Dano cortante, nega 2 de RD. Pré-requisito: 16 For e 16 Con; −6 em acerto e deslocamento.'),
+  it('Martelo de Aço', 'arma', '1d12+Fortitude', '+3 m', 0, 'Dano de impacto; soma Fortitude no dano no lugar do mod. For. Pré-requisito: 20 For ou Con; perde metade do deslocamento e fica atordoado.'),
+  it('Armadura de Couro', 'armadura', '', '', 2, '+2 em RD contra fogo.'),
+  it('Peitoral de Ferro', 'armadura', '', '', 3, '+1 em testes de Fortitude.'),
+  it('Armadura de Ferro', 'armadura', '', '', 5, '+2 em Fortitude. Pré-requisito: 16 Con; −3 m de deslocamento.'),
+  it('Malha de Aço', 'armadura', '', '', 4, '+3 em RD contra dano cortante. Pré-requisito: 14 Con; −2 em Reflexo.'),
+  it('Peitoral de Prata', 'armadura', '', '', 4, '+2 na RD contra danos físicos.'),
+  it('Armadura de Prata', 'armadura', '', '', 6, '+4 na RD contra danos físicos. Pré-requisito: 18 Con; −3 em Reflexo e −3 m de deslocamento.'),
+  it('Revestimento de Couro', 'armadura', '', '', 1, '+1 em Fortitude e +2 em RD contra fogo.'),
+  it('Escudo de Madeira Reforçada', 'escudo', '', '', 2, 'PV 20, +2 em RD contra perfurante. Pré-requisito: 16 For; −2 em ataques físicos e deslocamento. Erguer: ação bônus ou de movimento.'),
+  it('Escudo de Aço Padrão', 'escudo', '', '', 3, 'PV 50, +3 em RD contra perfurante. Pré-requisito: 18 For; −4 no acerto físico e deslocamento.'),
+  it('Escudo de Aço Pesado', 'escudo', '', '', 5, 'PV 80, +5 em RD contra perfurante. Pré-requisito: 22 For; −6 no acerto físico, −3 em Fortitude e deslocamento.'),
+  it('Pedra Mágica Verde (Cura)', 'equipamento', '', '', 0, 'Restaura 20 PV num raio de 0,5 m e pequenas partes do corpo. Uso único.'),
+  it('Pedra Mágica Azul (Comunicação)', 'equipamento', '', '', 0, 'Quem estiver num raio de 16 m escuta o que for dito na pedra. Mais pedras somam a distância.'),
+  it('Pedra Mágica Roxa (Barreira)', 'equipamento', '', '', 0, 'Barreira de 100 PV num raio de 8 m que impede magias totalmente mágicas dentro dela. Uso único.'),
+  it('Bola de Cristal', 'equipamento', '', '', 0, 'Localiza e vê pessoas a grandes distâncias e amplia magias de previsão.'),
+  it('Cetro Mágico', 'equipamento', '', '', 0, '+3 de CD e dobro do alcance das magias. +4 PE: +1 dado de dano e +5 de CD. Pré-requisito: Mago e 16 Sab.'),
+];
+export const TIPOS_ITEM = { arma: 'Arma', armadura: 'Armadura', escudo: 'Escudo', equipamento: 'Equipamento', outro: 'Outro' };

@@ -6,27 +6,62 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
+  pendencias, tipoEfetivo,
 } from '../rules';
+import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
 const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
-// Ao trocar raça/subtipo: aplica os bônus fixos de atributo e marca as perícias que a raça treina.
-function aplicaRaca(f) {
+const PASSOS = [
+  { aba: 'inicio', nome: 'Nome, raça e classe' },
+  { aba: 'atributos', nome: 'Atributos' },
+  { aba: 'pericias', nome: 'Perícias' },
+  { aba: 'caracteristicas', nome: 'Características' },
+  { aba: 'magias', nome: 'Magias' },
+];
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// Mantém em Características as habilidades base da raça (e da cor/classificação do demônio).
+function sincronizaBase(f) {
+  const ids = caracteristicasBase(f);
+  const atuais = f.caracteristicas || [];
+  const manter = atuais.filter((c) => !c.base || ids.includes(c.catalogo));
+  const faltam = ids
+    .filter((id) => !manter.some((c) => c.catalogo === id))
+    .map((id) => {
+      const x = porId(id);
+      return { id: uid(), catalogo: id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, base: true };
+    });
+  return [...faltam, ...manter];
+}
+
+// Ao trocar raça/cor/classificação: aplica os bônus fixos de atributo, troca as perícias que a raça treina
+// (tirando as da raça/cor anterior) e as características base.
+function aplicaRaca(prev, f) {
+  const antes = periciasGratisDaRaca(prev);
   const gratis = periciasGratisDaRaca(f);
   return {
     ...f,
     bonusRaca: bonusRacialSugerido(f),
-    pericias: f.pericias.map((p) => (gratis.includes(p.id) && !p.treinado ? { ...p, treinado: true } : p)),
+    pericias: f.pericias.map((p) => {
+      if (gratis.includes(p.id)) return p.treinado ? p : { ...p, treinado: true };
+      if (antes.includes(p.id) && p.treinado && !p.mestre) return { ...p, treinado: false };
+      return p;
+    }),
+    caracteristicas: sincronizaBase(f),
   };
 }
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+// Perícias que alguma cor de demônio treina.
+const GRATIS_CORES = [...new Set(Object.values(RACAS.demonio.subtipos).flatMap((s) => s.periciaGratis || []))];
 
 // Garante que fichas antigas tenham todos os campos novos.
 function normaliza(data) {
   const base = novaFicha();
-  return {
+  const f = {
     ...base,
     ...data,
+    criacaoCompleta: data.criacaoCompleta ?? Number(data.nivel) > 1,
+    itens: data.itens || [],
     atributos: { ...base.atributos, ...(data.atributos || {}) },
     bonusRaca: { ...base.bonusRaca, ...(data.bonusRaca || {}) },
     ajustes: { ...base.ajustes, ...(data.ajustes || {}) },
@@ -38,6 +73,17 @@ function normaliza(data) {
       return { ...p, opcoes: ref.opcoes, atributo: ref.opcoes.includes(p.atributo) ? p.atributo : ref.opcoes[0] };
     }),
   };
+  // Fichas antigas de demônio: tira treinos que vieram de outras cores.
+  if (f.raca === 'demonio' && !data.coresCorrigidas) {
+    const gratis = periciasGratisDaRaca(f);
+    f.pericias = f.pericias.map((p) => (GRATIS_CORES.includes(p.id) && !gratis.includes(p.id) && p.treinado && !p.mestre ? { ...p, treinado: false } : p));
+    f.coresCorrigidas = true;
+  }
+  if (!data.baseAplicada) {
+    f.caracteristicas = sincronizaBase(f);
+    f.baseAplicada = true;
+  }
+  return f;
 }
 
 /**
@@ -118,6 +164,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const treinadasEscolhidas = ficha.pericias.filter((p) => (p.treinado || p.mestre) && !gratis.includes(p.id)).length;
   const sugestao = bonusRacialSugerido(ficha);
   const escolha = raca?.subtipos?.[ficha.subtipo]?.escolha || raca?.escolha;
+  const criando = !ficha.criacaoCompleta;
+  const pend = pendencias(ficha, { nivel1: criando });
+  const irPara = (a) => a !== 'inicio' && setAba(a);
 
   const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(Number(f.limiteAtributo) || MAX_ATRIBUTO, v)) } }));
   const setPericia = (id, patch) => update((f) => ({ ...f, pericias: f.pericias.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
@@ -182,15 +231,23 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           <div className="field-row">
             <label>
               Raça
-              <select value={ficha.raca} onChange={(e) => update((f) => aplicaRaca({ ...f, raca: e.target.value, subtipo: Object.keys(RACAS[e.target.value].subtipos || {})[0] || '' }))}>
+              <select value={ficha.raca} onChange={(e) => update((f) => aplicaRaca(f, { ...f, raca: e.target.value, subtipo: Object.keys(RACAS[e.target.value].subtipos || {})[0] || '', classificacao: 'inferior' }))}>
                 {Object.entries(RACAS).map(([k, r]) => <option key={k} value={k}>{r.nome}</option>)}
               </select>
             </label>
             {raca?.subtipos && (
               <label>
                 {ficha.raca === 'demonio' ? 'Cor' : 'Tipo'}
-                <select value={ficha.subtipo} onChange={(e) => update((f) => aplicaRaca({ ...f, subtipo: e.target.value }))}>
+                <select value={ficha.subtipo} onChange={(e) => update((f) => aplicaRaca(f, { ...f, subtipo: e.target.value }))}>
                   {Object.entries(raca.subtipos).map(([k, s]) => <option key={k} value={k}>{s.nome}</option>)}
+                </select>
+              </label>
+            )}
+            {raca?.classificacoes && (
+              <label>
+                Classificação
+                <select value={ficha.classificacao || 'inferior'} onChange={(e) => update((f) => aplicaRaca(f, { ...f, classificacao: e.target.value }))}>
+                  {Object.entries(raca.classificacoes).map(([k, s]) => <option key={k} value={k}>{s.nome}</option>)}
                 </select>
               </label>
             )}
@@ -202,7 +259,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             </label>
             <label className="narrow">
               Nível
-              <input type="number" min={1} max={30} value={ficha.nivel} onChange={(e) => update({ nivel: Math.max(1, Number(e.target.value) || 1) })} />
+              <input type="number" min={1} max={30} value={ficha.nivel} disabled={criando} title={criando ? 'Termine o nível 1 para subir de nível' : undefined} onChange={(e) => update({ nivel: Math.max(1, Number(e.target.value) || 1) })} />
             </label>
             <label className="narrow">
               Desloc.
@@ -226,6 +283,47 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
       <div className="sheet-body">
       <div className="sheet-main">
+      {criando ? (
+        <section className="card creation">
+          <div className="section-head">
+            <div><span className="eyebrow">CRIAÇÃO DO PERSONAGEM</span><h3>Primeiro, monte o nível 1 inteiro</h3></div>
+            <span className="badge">{PASSOS.filter((p) => !pend.some((x) => x.aba === p.aba)).length} de {PASSOS.length}</span>
+          </div>
+          <ol className="steps">
+            {PASSOS.map((p, i) => {
+              const ok = !pend.some((x) => x.aba === p.aba);
+              return (
+                <li key={p.aba} className={(ok ? 'done' : '') + (aba === p.aba ? ' current' : '')}>
+                  <button type="button" onClick={() => irPara(p.aba)}>
+                    <span className="step-n">{ok ? '✓' : i + 1}</span>{p.nome}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {pend.length > 0 ? (
+            <ul className="todo small">
+              {pend.map((x) => <li key={x.texto}><button type="button" className="link-btn" onClick={() => irPara(x.aba)}>{x.texto}</button></li>)}
+            </ul>
+          ) : (
+            <p className="small">Tudo pronto no nível 1.</p>
+          )}
+          <div className="field-row">
+            <button className="btn primary" disabled={pend.length > 0} onClick={() => update({ criacaoCompleta: true })}>Concluir nível 1</button>
+            <span className="tiny muted">Depois disso você pode subir de nível.</span>
+          </div>
+        </section>
+      ) : (
+        pend.length > 0 && (
+          <section className="card upgrades" role="status">
+            <div className="card-title"><Icon name="star" className="accent" /><h3>Você possui upgrades para fazer</h3></div>
+            <ul className="todo small">
+              {pend.map((x) => <li key={x.texto}><button type="button" className="link-btn" onClick={() => irPara(x.aba)}>{x.texto}</button></li>)}
+            </ul>
+          </section>
+        )
+      )}
+
       {/* Status de combate */}
       <section className="card">
         <div className="bars">
@@ -233,7 +331,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           <Recurso nome="PE" cor="pe" atual={ficha.peAtual ?? d.peMax} max={d.peMax} pct={pePct} onChange={(v) => update({ peAtual: v })} />
         </div>
         <div className="stat-grid">
-          {[['CA', d.ca], ['RD', d.rd], ['CD', d.cd], ['Atenção', d.atencao], ['Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([k, v]) => (
+          {[['CA', d.caItens ? `${d.caTotal}` : d.ca], ['RD', d.rd], ['CD', d.cd], ['Atenção', d.atencao], ['Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([k, v]) => (
             <div key={k} className="stat"><span className="stat-label">{k}</span><span className="stat-val">{v}</span></div>
           ))}
           <button className="stat clickable" onClick={() => onRoll('Iniciativa', d20Expr(mod(valorAtributo(ficha, 'des')), modoRolagem))}>
@@ -245,7 +343,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
       {/* Abas */}
       <section className="card tabs-card">
       <div className="tabs sheet-tabs" role="tablist">
-        {[['pericias', 'Perícias', 'dice'], ['atributos', 'Atributos', 'person'], ['caracteristicas', 'Características', 'leaf'], ['magias', 'Magias', 'book'], ['ajustes', 'Ajustes', 'shield'], ['notas', 'Notas', 'heart']].map(([k, n, ic]) => (
+        {[['pericias', 'Perícias', 'dice'], ['atributos', 'Atributos', 'person'], ['caracteristicas', 'Características', 'leaf'], ['magias', 'Magias', 'book'], ['itens', 'Itens', 'shield'], ['ajustes', 'Ajustes', 'shield'], ['notas', 'Notas', 'heart']].map(([k, n, ic]) => (
           <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'tab active' : 'tab'} onClick={() => setAba(k)}><Icon name={ic} className="sm" />{n}</button>
         ))}
       </div>
@@ -287,7 +385,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             })}
           </div>
           <div className="field-row">
-            <button className="btn small" onClick={() => update((f) => aplicaRaca(f))}>Aplicar bônus fixo da raça</button>
+            <button className="btn small" onClick={() => update((f) => aplicaRaca(f, f))}>Aplicar bônus fixo da raça</button>
             {escolha && <span className="small muted">A escolher: {escolha}</span>}
           </div>
           {raca?.notas && <p className="small muted">{raca.notas}</p>}
@@ -403,22 +501,89 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <h3>Características</h3>
             <span className="badge">+{d.poder.bonusCarac} Espírito</span>
           </div>
+          <p className="small muted">
+            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua. Toda característica que começa com “Bênção” conta como Especial (+60).
+            Evoluções com o mesmo nome (v3, v6) contam uma vez só.
+          </p>
+          <CatalogoPicker ficha={ficha} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
           <ListaEditavel
             itens={ficha.caracteristicas}
             onChange={(caracteristicas) => update({ caracteristicas })}
-            novo={() => ({ id: uid(), nome: '', tipo: 'raca', descricao: '' })}
-            render={(c, set) => (
+            novo={() => ({ id: uid(), nome: '', tipo: 'unica', descricao: '' })}
+            render={(c, set) => {
+              const bencao = ehBencao(c.nome);
+              return (
+                <>
+                  <div className="field-row">
+                    <input placeholder="Nome" value={c.nome} list="lista-caracteristicas" onChange={(e) => {
+                      const nome = e.target.value;
+                      const x = CARACTERISTICAS.find((k) => k.nome.toLowerCase() === nome.trim().toLowerCase());
+                      set(x && !c.descricao ? { nome, catalogo: x.id, tipo: x.tipo, descricao: x.descricao } : { nome });
+                    }} />
+                    <select value={tipoEfetivo(c)} disabled={bencao} title={bencao ? 'Bênçãos sempre contam como Especial' : undefined} onChange={(e) => set({ tipo: e.target.value })}>
+                      {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k}>{t.nome} (+{t.bonus})</option>)}
+                    </select>
+                    {c.base && <span className="badge">Da raça</span>}
+                  </div>
+                  <textarea rows={2} placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+                  <label className="check tiny">
+                    <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
+                  </label>
+                </>
+              );
+            }}
+            textoAdd="+ Escrever característica"
+          />
+          <datalist id="lista-caracteristicas">
+            {CARACTERISTICAS.map((x) => <option key={x.id} value={x.nome} />)}
+          </datalist>
+        </div>
+      )}
+
+      {aba === 'itens' && (
+        <div className="tab-pane">
+          <div className="section-head">
+            <h3>Itens</h3>
+            {d.caItens > 0 && <span className="badge">+{d.caItens} CA equipada</span>}
+          </div>
+          <p className="small muted">Armas, armaduras, escudos e equipamentos. Armaduras e escudos marcados como equipados somam na CA.</p>
+          <div className="field-row">
+            <select value="" onChange={(e) => {
+              const x = ITENS[Number(e.target.value)];
+              if (x) update((f) => ({ ...f, itens: [...(f.itens || []), { id: uid(), ...x, qtd: 1, equipado: false }] }));
+            }} aria-label="Adicionar item do livro">
+              <option value="">Adicionar item do livro…</option>
+              {Object.entries(TIPOS_ITEM).map(([t, nome]) => {
+                const lista = ITENS.map((x, i) => [x, i]).filter(([x]) => x.tipo === t);
+                return lista.length ? <optgroup key={t} label={nome}>{lista.map(([x, i]) => <option key={i} value={i}>{x.nome}</option>)}</optgroup> : null;
+              })}
+            </select>
+          </div>
+          <ListaEditavel
+            itens={ficha.itens || []}
+            onChange={(itens) => update({ itens })}
+            novo={() => ({ id: uid(), nome: '', tipo: 'arma', dano: '', alcance: '', ca: 0, qtd: 1, equipado: false, notas: '' })}
+            render={(x, set) => (
               <>
                 <div className="field-row">
-                  <input placeholder="Nome" value={c.nome} onChange={(e) => set({ nome: e.target.value })} />
-                  <select value={c.tipo} onChange={(e) => set({ tipo: e.target.value })}>
-                    {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k}>{t.nome} (+{t.bonus})</option>)}
+                  <input placeholder="Nome do item" value={x.nome} onChange={(e) => set({ nome: e.target.value })} />
+                  <select value={x.tipo} onChange={(e) => set({ tipo: e.target.value })}>
+                    {Object.entries(TIPOS_ITEM).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                   </select>
+                  <label className="tiny">Qtd.<input className="mini num" type="number" min={0} value={x.qtd ?? 1} onChange={(e) => set({ qtd: Number(e.target.value) || 0 })} /></label>
                 </div>
-                <textarea rows={2} placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+                <div className="field-row">
+                  {x.tipo === 'arma' && <label className="tiny">Dano<input value={x.dano || ''} onChange={(e) => set({ dano: e.target.value })} placeholder="1d10+Mod.For" /></label>}
+                  {x.tipo === 'arma' && <label className="tiny">Alcance<input value={x.alcance || ''} onChange={(e) => set({ alcance: e.target.value })} /></label>}
+                  {(x.tipo === 'armadura' || x.tipo === 'escudo') && <label className="tiny">CA<input className="mini num" type="number" value={x.ca || 0} onChange={(e) => set({ ca: Number(e.target.value) || 0 })} /></label>}
+                  {(x.tipo === 'armadura' || x.tipo === 'escudo') && (
+                    <label className="check tiny"><input type="checkbox" checked={!!x.equipado} onChange={(e) => set({ equipado: e.target.checked })} /> Equipado</label>
+                  )}
+                </div>
+                <textarea rows={2} placeholder="Efeitos, pré-requisitos, aprimoramentos" value={x.notas || ''} onChange={(e) => set({ notas: e.target.value })} />
               </>
             )}
-            textoAdd="+ Característica"
+            textoAdd="+ Escrever item"
           />
         </div>
       )}
@@ -560,7 +725,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
       {aba === 'notas' && (
         <div className="tab-pane">
-          <h3>Notas, equipamentos e história</h3>
+          <h3>Notas e história</h3>
           <textarea rows={10} value={ficha.notas} onChange={(e) => update({ notas: e.target.value })} />
         </div>
       )}
@@ -598,8 +763,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
         {!compact && (
           <section className="card evolution">
-            <div className="card-title"><Icon name="book" className="accent" /><h3>Sua próxima evolução</h3></div>
-            <p className="small">No nível <b>{slots.proximoNivel}</b>, seu grimório ganha {slots.ganhoProximo === 2 ? 'mais dois espaços' : 'mais um espaço'} de magia{custoMaximoMagia(slots.proximoNivel) > custoMaximoMagia(d.nivel) ? ` e o custo máximo sobe para ${custoMaximoMagia(slots.proximoNivel)}` : ''}.</p>
+            <div className="card-title"><h3>Sua próxima evolução</h3></div>
+            <p className="small">No nível <b>{slots.proximoNivel}</b>, sua inata ganha {slots.ganhoProximo === 2 ? 'mais dois espaços' : 'mais um espaço'} de magia{custoMaximoMagia(slots.proximoNivel) > custoMaximoMagia(d.nivel) ? ` e o custo máximo sobe para ${custoMaximoMagia(slots.proximoNivel)}` : ''}.</p>
             <div className="bar"><div style={{ width: (d.nivel % 2 === 0 ? 0 : 50) + '%', background: 'var(--accent)' }} /></div>
           </section>
         )}
@@ -653,6 +818,44 @@ function ListaEditavel({ itens, onChange, novo, render, textoAdd }) {
         </div>
       ))}
       <button className="btn" onClick={() => onChange([...itens, novo()])}>{textoAdd}</button>
+    </div>
+  );
+}
+
+// Busca no catálogo de características do livro (as da raça da ficha aparecem primeiro).
+function CatalogoPicker({ ficha, onAdd }) {
+  const [busca, setBusca] = useState('');
+  const [todas, setTodas] = useState(false);
+  const [aberto, setAberto] = useState(false);
+  const tem = new Set((ficha.caracteristicas || []).map((c) => c.catalogo).filter(Boolean));
+  const q = busca.trim().toLowerCase();
+  const lista = CARACTERISTICAS.filter((x) => {
+    if (tem.has(x.id)) return false;
+    if (q) return (x.nome + ' ' + x.categoria + ' ' + x.descricao).toLowerCase().includes(q);
+    if (todas) return true;
+    if (x.raca) return x.raca === ficha.raca && (!x.subtipo || x.subtipo === ficha.subtipo);
+    return true;
+  });
+  if (!aberto) return <button className="btn" onClick={() => setAberto(true)}>Escolher do livro</button>;
+  return (
+    <div className="catalog">
+      <div className="field-row">
+        <input placeholder="Buscar característica (ex.: Bênção, Afinidade, Estilo)" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
+        <label className="check tiny"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Mostrar de todas as raças</label>
+        <button className="btn ghost small" onClick={() => setAberto(false)}>Fechar</button>
+      </div>
+      <div className="catalog-list">
+        {lista.length === 0 && <p className="small muted">Nada encontrado. Você pode escrever a sua logo abaixo.</p>}
+        {lista.map((x) => (
+          <div key={x.id} className="catalog-item">
+            <div>
+              <strong>{x.nome}</strong> <span className="tiny muted">{x.categoria} · {TIPOS_CARACTERISTICA[ehBencao(x.nome) ? 'especial' : x.tipo]?.nome}</span>
+              <p className="tiny">{x.descricao}</p>
+            </div>
+            <button className="btn small" onClick={() => onAdd(x)}>Adicionar</button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
