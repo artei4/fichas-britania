@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo,
+  pendencias, tipoEfetivo, efeitoDe,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -204,8 +204,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   }
 
   const pericias = soTreinadas ? ficha.pericias.filter((p) => p.treinado || p.mestre) : ficha.pericias;
-  const pvPct = Math.max(0, Math.min(100, ((ficha.pvAtual ?? d.pvMax) / (d.pvMax || 1)) * 100));
-  const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? d.peMax) / (d.peMax || 1)) * 100));
+  const cb = d.combate;
+  const pvPct = Math.max(0, Math.min(100, ((ficha.pvAtual ?? cb.pvMax) / (cb.pvMax || 1)) * 100));
+  const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? cb.peMax) / (cb.peMax || 1)) * 100));
+  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([, e]) => e?.ativavel);
+  const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
 
   return (
     <div className={'sheet' + (compact ? ' compact' : '')} style={varsDaRaca(ficha.raca)}>
@@ -327,17 +330,39 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
       {/* Status de combate */}
       <section className="card">
         <div className="bars">
-          <Recurso nome="PV" cor="hp" atual={ficha.pvAtual ?? d.pvMax} max={d.pvMax} pct={pvPct} onChange={(v) => update({ pvAtual: v })} />
-          <Recurso nome="PE" cor="pe" atual={ficha.peAtual ?? d.peMax} max={d.peMax} pct={pePct} onChange={(v) => update({ peAtual: v })} />
+          <Recurso nome="PV" cor="hp" atual={ficha.pvAtual ?? cb.pvMax} max={cb.pvMax} pct={pvPct} onChange={(v) => update({ pvAtual: v })} />
+          <Recurso nome="PE" cor="pe" atual={ficha.peAtual ?? cb.peMax} max={cb.peMax} pct={pePct} onChange={(v) => update({ peAtual: v })} />
         </div>
         <div className="stat-grid">
-          {[['CA', d.caItens ? `${d.caTotal}` : d.ca], ['RD', d.rd], ['CD', d.cd], ['Atenção', d.atencao], ['Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([k, v]) => (
-            <div key={k} className="stat"><span className="stat-label">{k}</span><span className="stat-val">{v}</span></div>
+          {[['CA', cb.ca, d.ca], ['RD', cb.rd, d.rd], ['CD', cb.cd, d.cd], ['Atenção', cb.atencao, d.atencao], ['Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([k, v, base]) => (
+            <div key={k} className={'stat' + (base !== undefined && v !== base ? ' buffed' : '')}>
+              <span className="stat-label">{k}</span><span className="stat-val">{v}</span>
+              {base !== undefined && v !== base && <span className="tiny muted">base {base}</span>}
+            </div>
           ))}
           <button className="stat clickable" onClick={() => onRoll('Iniciativa', d20Expr(mod(valorAtributo(ficha, 'des')), modoRolagem))}>
             <span className="stat-label">Iniciativa</span><span className="stat-val">🎲 {fmt(mod(valorAtributo(ficha, 'des')))}</span>
           </button>
         </div>
+        {(ativaveis.length > 0 || cb.notas.length > 0 || cb.acerto || cb.dano || cb.dados) && (
+          <div className="effects">
+            {ativaveis.length > 0 && (
+              <div className="effect-toggles">
+                {ativaveis.map(([c, e]) => (
+                  <ToggleEfeito key={c.id} c={c} e={e} d={d} onChange={(patch) => setCarac(c.id, patch)} />
+                ))}
+              </div>
+            )}
+            {(cb.acerto || cb.dano || cb.dados) ? (
+              <div className="effect-sums small">
+                {cb.acerto ? <span className="badge">Acerto {fmt(cb.acerto)}</span> : null}
+                {cb.dano ? <span className="badge">Dano {fmt(cb.dano)}</span> : null}
+                {cb.dados ? <span className="badge">+{cb.dados} dado(s) de dano</span> : null}
+              </div>
+            ) : null}
+            {cb.notas.length > 0 && <ul className="effect-notes tiny">{cb.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+          </div>
+        )}
       </section>
 
       {/* Abas */}
@@ -416,7 +441,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           {gratis.length > 0 && <p className="tiny muted">A raça dá treino em: {gratis.map((g) => ficha.pericias.find((p) => p.id === g)?.nome || g).join(', ')} (não conta no limite da classe).</p>}
           <div className="skills">
             {pericias.map((p) => {
-              const b = bonusPericia(ficha, p);
+              const b = bonusPericia(ficha, p) + (d.combate.pericias[p.id] || 0);
               return (
                 <div key={p.id} className={'skill' + (p.mestre ? ' master' : p.treinado ? ' trained' : '')}>
                   <button className="skill-roll" onClick={() => roll(p.nome + (p.especializacao ? ` (${p.especializacao})` : ''), b)} aria-label={'Rolar ' + p.nome}>
@@ -524,7 +549,18 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k}>{t.nome} (+{t.bonus})</option>)}
                     </select>
                     {c.base && <span className="badge">Da raça</span>}
+                    {efeitoDe(c) && <span className="badge accent" title="Os números desta característica entram sozinhos na ficha">Efeito automático</span>}
                   </div>
+                  {efeitoDe(c)?.opcoes && (
+                    <label className="tiny">
+                      Escolha
+                      <select value={c.opcao || ''} onChange={(e) => set({ opcao: e.target.value })}>
+                        <option value="">—</option>
+                        {Object.entries(efeitoDe(c).opcoes).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={set} />}
                   <textarea rows={2} placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
@@ -669,7 +705,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       className="btn small"
                       onClick={() => {
                         const custo = (Number(m.custo) || 0) * 2;
-                        const atual = ficha.peAtual ?? d.peMax;
+                        const atual = ficha.peAtual ?? cb.peMax;
                         if (atual < custo) return setAviso(`PE insuficiente para ${m.nome || 'esta magia'} (precisa de ${custo}).`);
                         update({ peAtual: atual - custo });
                         if (m.dano) onRoll(m.nome || 'Magia', m.dano);
@@ -856,6 +892,28 @@ function CatalogoPicker({ ficha, onAdd }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Liga/desliga um efeito ativável (e o valor dele, como PE reduzidos ou acertos acumulados).
+function ToggleEfeito({ c, e, d, onChange }) {
+  const base = { pvMax: d.pvMax, peMax: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd };
+  const a = e.ativavel;
+  const max = a.max?.(base);
+  const valor = c.valor ?? a.padrao?.(base) ?? 0;
+  return (
+    <div className={'effect-toggle' + (c.ativo ? ' on' : '')}>
+      <label className="check small">
+        <input type="checkbox" checked={!!c.ativo} onChange={(ev) => onChange({ ativo: ev.target.checked })} />
+        <strong>{c.nome}</strong> <span className="tiny muted">{a.rotulo}</span>
+      </label>
+      {a.valor && (
+        <label className="tiny">
+          {a.valor}
+          <input className="mini num" type="number" min={0} max={max} value={valor} onChange={(ev) => onChange({ valor: Math.max(0, Math.min(max ?? 999, Number(ev.target.value) || 0)) })} />
+        </label>
+      )}
     </div>
   );
 }

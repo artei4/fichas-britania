@@ -1,4 +1,5 @@
-import { ehBencao } from './catalogo';
+import { ehBencao, CARACTERISTICAS } from './catalogo';
+import { EFEITOS, VAZIO, soma } from './efeitos';
 
 // Regras do sistema de Britânia, tiradas do livro de regras do grupo.
 // Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
@@ -173,8 +174,58 @@ export function bonusRacialSugerido(ficha) {
   return out;
 }
 
-export function valorAtributo(ficha, a) {
+function valorBruto(ficha, a) {
   return (Number(ficha.atributos?.[a]) || 0) + (Number(ficha.bonusRaca?.[a]) || 0);
+}
+export function valorAtributo(ficha, a) {
+  return valorBruto(ficha, a) + (efeitosPassivos(ficha).atributos[a] || 0);
+}
+
+// ---------- Efeitos das características ----------
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const ID_POR_NOME = Object.fromEntries(CARACTERISTICAS.map((x) => [semAcento(x.nome), x.id]));
+export function efeitoDe(c) {
+  const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
+  return id ? EFEITOS[id] : null;
+}
+function ctxEfeitos(ficha) {
+  const nivel = Math.max(1, Number(ficha.nivel) || 1);
+  const M = (a) => mod(valorBruto(ficha, a));
+  const c = CLASSES[ficha.classe] || CLASSES.lutador;
+  const r = RACAS[ficha.raca] || {};
+  const sub = r.subtipos?.[ficha.subtipo] || {};
+  return {
+    nivel, M,
+    peClasse: c.pePorNivel, vidaBase: c.vidaBase,
+    vidaNivel: (r.vida || 0) + (sub.vida || 0) + M('con'),
+    racaVida: (r.vida || 0) + (sub.vida || 0), racaPe: (r.pe || 0) + (sub.pe || 0),
+  };
+}
+const cachePassivos = new WeakMap();
+// Efeitos passivos (sempre valem e entram no Nível de Poder).
+export function efeitosPassivos(ficha) {
+  if (cachePassivos.has(ficha)) return cachePassivos.get(ficha);
+  const total = VAZIO();
+  const ctx = ctxEfeitos(ficha);
+  for (const c of ficha.caracteristicas || []) {
+    const e = efeitoDe(c);
+    if (e && !e.ativavel) soma(total, e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao }));
+  }
+  cachePassivos.set(ficha, total);
+  return total;
+}
+// Efeitos ativados (só nos valores de combate).
+function efeitosAtivos(ficha, base) {
+  const total = VAZIO();
+  const ctx = ctxEfeitos(ficha);
+  for (const c of ficha.caracteristicas || []) {
+    const e = efeitoDe(c);
+    if (e?.ativavel && c.ativo) {
+      const valor = c.valor ?? e.ativavel.padrao?.(base);
+      soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao, base }));
+    }
+  }
+  return total;
 }
 
 export function pontosGastos(ficha) {
@@ -186,12 +237,13 @@ export function pontosGastos(ficha) {
 export function bonusPericia(ficha, p) {
   const m = mod(valorAtributo(ficha, p.atributo));
   const outros = Number(p.outros) || 0;
+  const ef = efeitosPassivos(ficha).pericias[p.id] || 0;
   if (p.mestre) {
     const desde = Number(p.nivelMestre ?? ficha.nivel) || 0;
-    return 2 * m + 8 + Math.max(0, (Number(ficha.nivel) || 1) - desde) + outros;
+    return 2 * m + 8 + Math.max(0, (Number(ficha.nivel) || 1) - desde) + outros + ef;
   }
-  if (p.treinado) return m + 5 + outros;
-  return m + outros;
+  if (p.treinado) return m + 5 + outros + ef;
+  return m + outros + ef;
 }
 
 export function periciaPorId(ficha, id) {
@@ -270,6 +322,10 @@ export function derivados(ficha) {
   if (ficha.classe === 'desbravador' && ficha.desbravadorInt) cd += M('int');
   cd += Number(aj.cd) || 0;
 
+  // Efeitos passivos das características
+  const ep = efeitosPassivos(ficha);
+  pv += ep.pv; pe += ep.pe; ca += ep.ca; rd += ep.rd; cd += ep.cd;
+
   const man = ficha.manual || {};
   const pick = (k, val) => (man[k] !== null && man[k] !== undefined && man[k] !== '' ? Number(man[k]) : val);
 
@@ -284,8 +340,27 @@ export function derivados(ficha) {
     cd: pick('cd', cd),
     sugerido: { pv, pe, rd, ca, cd },
   };
-  out.atencao = 10 + bonusPericia(ficha, periciaPorId(ficha, 'percepcao') || { atributo: 'sab' });
+  out.atencao = 10 + bonusPericia(ficha, periciaPorId(ficha, 'percepcao') || { atributo: 'sab' }) + ep.atencao;
   out.poder = calculoPoder(ficha, out);
+  // Valores de combate: base + itens equipados + efeitos ativados (não mudam o Nível de Poder).
+  const base = {
+    pvMax: out.pvMax, peMax: out.peMax, ca: out.ca, rd: out.rd, cd: out.cd,
+    pericia: (id) => bonusPericia(ficha, periciaPorId(ficha, id) || { atributo: 'con' }),
+  };
+  const ea = efeitosAtivos(ficha, base);
+  out.combate = {
+    pvMax: out.pvMax + ea.pv,
+    peMax: Math.max(0, out.peMax + ea.pe),
+    ca: out.caTotal + ea.ca,
+    rd: out.rd + ea.rd,
+    cd: out.cd + ea.cd,
+    atencao: out.atencao + ea.atencao + (ea.pericias.percepcao || 0),
+    pericias: ea.pericias,
+    acerto: ep.acerto + ea.acerto,
+    dano: ep.dano + ea.dano,
+    dados: ep.dados + ea.dados,
+    notas: [...ep.notas, ...ea.notas],
+  };
   return out;
 }
 

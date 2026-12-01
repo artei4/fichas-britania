@@ -382,3 +382,15 @@ details > summary { cursor: pointer; color: var(--dark); }
 /* Limpar rolagens */
 .roll-tools { display: flex; gap: .5rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-bottom: .5rem; }
 input:disabled { opacity: .6; cursor: not-allowed; }
+
+/* Efeitos das características */
+.effects { margin-top: .9rem; display: flex; flex-direction: column; gap: .6rem; }
+.effect-toggles { display: flex; flex-wrap: wrap; gap: .5rem; }
+.effect-toggle { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; border: 1px solid var(--line2); border-radius: 10px; padding: .4rem .7rem; background: var(--panel2); }
+.effect-toggle.on { border-color: var(--accent); background: color-mix(in srgb, var(--pale) 70%, var(--panel)); }
+.effect-toggle label { display: inline-flex; align-items: center; gap: .4rem; margin: 0; }
+.effect-sums { display: flex; gap: .4rem; flex-wrap: wrap; }
+.effect-notes { margin: 0; padding-left: 1.1rem; color: var(--muted); }
+.stat.buffed { border-color: var(--accent); }
+.stat.buffed .stat-val { color: var(--accent); }
+.badge.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }

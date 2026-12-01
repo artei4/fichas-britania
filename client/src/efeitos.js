@@ -1,0 +1,149 @@
+// Efeitos das características que entram nos cálculos da ficha.
+// - Passivos: valem sempre que a característica está na ficha (e entram no Nível de Poder).
+// - Ativáveis: só valem com "Ativar" ligado; mudam os valores de combate, não o Nível de Poder.
+//
+// Cada efeito recebe ctx = { nivel, M(attr), valor, opcao, base } e devolve modificadores:
+//   pv, pe, ca, rd, cd, atencao, atributos: {for: n}, pericias: {id: n},
+//   acerto, dano (fixo), dados (dados de dano extras), notas: [texto]
+// `base` (só nos ativáveis) traz os valores já calculados: pvMax, peMax, ca, rd, cd e pericia(id).
+
+const metade = (n) => Math.floor(n / 2);
+
+export const EFEITOS = {
+  // ---------- Bênçãos ----------
+  'bencao-arma-viva': {
+    ativavel: { rotulo: 'Ativar', valor: 'PE reduzidos', padrao: (b) => Math.max(0, b.peMax - 1), max: (b) => Math.max(0, b.peMax - 1) },
+    efeito: ({ nivel, valor, base }) => {
+      const x = Math.max(0, Math.min(Number(valor) || 0, base.peMax - 1));
+      const k = Math.floor(x / 3);
+      return {
+        pe: -x, pv: x, ca: metade(x),
+        acerto: 4 * k, dados: k,
+        cd: nivel >= 5 ? 2 * k : 0, rd: nivel >= 5 ? k : 0,
+        notas: [`Arma Viva: −${x} PE, +${x} PV, +${metade(x)} CA${k ? `, +${k} dado(s) de dano e +${4 * k} de acerto` : ''}${nivel >= 5 && k ? `, +${2 * k} CD e +${k} RD` : ''}.`],
+      };
+    },
+  },
+  'bencao-protecao-espiritos': {
+    efeito: ({ nivel }) => ({
+      notas: [`Proteção dos Espíritos: ataques parcialmente mágicos −(¼ do dano + ${2 * nivel}); totalmente mágicos −(metade do dano + ${nivel}).`],
+    }),
+  },
+
+  // ---------- Gigante ----------
+  'pele-ferro': {
+    ativavel: { rotulo: 'Metal Pesado (4 PE, 1 PE/turno)' },
+    efeito: ({ nivel, base }) => ({
+      rd: base.rd,
+      pericias: { fortitude: base.pericia('fortitude') + nivel },
+      notas: ['Metal Pesado: RD e bônus de Fortitude dobrados, + nível em Fortitude.'],
+    }),
+  },
+  'danca-terra': danca(1, (n) => metade(n), false),
+  'danca-terra-v3': danca(2, (n) => n, false),
+  'danca-terra-v6': danca(4, (n, M) => n + M('car'), true),
+
+  // ---------- Humano ----------
+  'treino-focado': {
+    opcoes: { mana: 'Mana', resistencia: 'Resistência' },
+    efeito: ({ nivel, opcao, peClasse, vidaBase, vidaNivel }) => {
+      if (opcao === 'mana') {
+        const n6 = nivel >= 6;
+        return {
+          pe: peClasse * nivel + (n6 ? peClasse * nivel : 0),
+          pericias: n6 ? { feiticaria: 4 } : {},
+          cd: n6 ? 4 : 0,
+          notas: n6 ? ['Treino Focado (Mana): +4 em Feitiçaria e na CD das magias.'] : [],
+        };
+      }
+      if (opcao === 'resistencia') {
+        const n6 = nivel >= 6;
+        return {
+          pv: vidaBase + (n6 ? metade(vidaNivel) * nivel : 0),
+          pericias: n6 ? { fortitude: 4, reflexo: 4, vontade: 4 } : {},
+        };
+      }
+      return { notas: ['Treino Focado: escolha Mana ou Resistência na característica.'] };
+    },
+  },
+  'mente-disciplinada-v10': { efeito: () => ({ cd: 3 }) },
+  'flexibilidade-sobre-humana': { efeito: ({ nivel }) => ({ atributos: { des: 2 }, pericias: { reflexo: nivel, atletismo: nivel } }) },
+
+  // ---------- Fada ----------
+  'ler-mentes': { efeito: () => ({ pericias: { intuicao: 2, percepcao: 2 }, notas: ['Ler Mentes: vantagem em Intuição e Percepção.'] }) },
+  'santa-floresta-v6': { efeito: () => ({ atributos: { sab: 2 } }) },
+  'conexao-natureza-v6': {
+    ativavel: { rotulo: 'Em floresta/pântano' },
+    efeito: () => ({ notas: ['Conexão com a Natureza: +1 ação bônus por turno; magias da Natureza custam 1 PE a menos.'] }),
+  },
+
+  // ---------- Deusa ----------
+  'guerreiro-luz-v8': { efeito: ({ nivel, racaVida, racaPe }) => ({ pv: racaVida * nivel, pe: racaPe }) },
+  'corpo-divino': { efeito: () => ({ notas: ['Corpo Divino: +2 em testes de Constituição.'] }) },
+  'agilidade-divina': { efeito: () => ({ notas: ['Agilidade Divina: +3 em testes de Destreza; vantagem no acerto com armas de Destreza.'] }) },
+  'vontade-inabalavel': { efeito: () => ({ pericias: { vontade: 2 } }) },
+  'usuario-luz': { efeito: () => ({ notas: ['Usuário da Luz: +2 nos testes de magias da Luz.'] }) },
+
+  // ---------- Vampiro ----------
+  'filhos-noite': {
+    ativavel: { rotulo: 'É noite' },
+    efeito: ({ nivel, M }) => ({ rd: nivel, notas: [`Filhos da Noite: regeneração de ${2 * nivel + M('con')} (ação bônus) e movimento livre.`] }),
+  },
+
+  // ---------- Demônio ----------
+  'instinto-veloz': { efeito: () => ({ pericias: { reflexo: 2 } }) },
+  'corpo-demoniaco': { efeito: () => ({ notas: ['Corpo Demoníaco: +2 de RD contra ataques físicos (já somado na RD).'] }) },
+  'precisao-demoniaca': { efeito: () => ({ notas: ['Precisão Demoníaca: +2 no acerto uma vez por turno (ou vantagem em outro teste).'] }) },
+  'poder-combate': { efeito: () => ({ notas: ['Poder de Combate: +2 de dano físico uma vez por turno; +2 no acerto com Força.'] }) },
+  'potencial-demoniaco': { efeito: () => ({ notas: ['Potencial Demoníaco: +2 nos testes de um atributo, uma vez por combate.'] }) },
+  gigantificacao: {
+    ativavel: { rotulo: 'Gigante (3 m)' },
+    efeito: ({ M }) => ({ notas: [`Gigantificação: ${Math.max(1, M('con'))}d8 de vida temporária; alcance e deslocamento maiores.`] }),
+  },
+  'fortificacao-demoniaca': {
+    ativavel: { rotulo: 'Em combate', valor: 'Turnos' },
+    efeito: ({ nivel, valor }) => ({ rd: Math.min(2 * (Number(valor) || 0), 2 * nivel) }),
+  },
+  'presenca-inabalavel': { efeito: ({ nivel }) => ({ pericias: { fortitude: metade(nivel) } }) },
+  'perfeicao-tecnica': { efeito: ({ nivel }) => ({ pericias: { vontade: metade(nivel), intimidacao: metade(nivel) }, acerto: 3 * nivel, dano: 3 * nivel }) },
+  'feiticaria-superior': { efeito: ({ nivel }) => ({ pericias: { feiticaria: metade(nivel) }, cd: metade(nivel) }) },
+  'poder-destrutivo': { efeito: () => ({ notas: ['Poder Destrutivo: +4 de dano ao acertar golpes físicos.'] }) },
+  titanificacao: {
+    ativavel: { rotulo: 'Titã (5 m)' },
+    efeito: ({ nivel, M }) => {
+      const x = Math.max(1, M('con'));
+      return { ca: x, dano: x, notas: [`Titanificação: ${x}d12 + ${nivel} de vida temporária; +${x} de CA e de dano em golpes totalmente físicos.`] };
+    },
+  },
+  'branco-superior': { efeito: () => ({ notas: ['O Branco Superior: +10 PE e +12 PV (já somados).'] }) },
+
+  // ---------- Estilos de combate ----------
+  'estilo-veloz': { efeito: ({ nivel }) => ({ pericias: { reflexo: metade(nivel) } }) },
+  'estilo-certeiro': { efeito: ({ nivel }) => ({ pericias: { percepcao: metade(nivel) }, notas: [`Estilo Certeiro: alcance da arma +50% e +${nivel} em Pontaria.`] }) },
+  'estilo-furtivo': { efeito: ({ nivel, M }) => ({ atencao: M('des'), notas: [`Estilo Furtivo: dois ataques furtivos por turno, +${nivel} neles.`] }) },
+  'estilo-destruidor': { efeito: ({ nivel, M }) => ({ dano: M('for'), notas: [`Estilo Destruidor: nega ${nivel} de RD.`] }) },
+  'estilo-defensivo': { efeito: () => ({ notas: ['Estilo Defensivo: dobro de RD contra um tipo de dano físico; escudos e armaduras sem penalidade.'] }) },
+};
+
+// Dança da Terra: acumula a cada acerto.
+function danca(porAcerto, limite, comDefesa) {
+  return {
+    ativavel: { rotulo: 'Acumulando', valor: 'Acertos' },
+    efeito: ({ nivel, valor, M }) => {
+      const n = Math.max(0, Math.min(Number(valor) || 0, limite(nivel, M)));
+      const b = n * porAcerto;
+      return { acerto: b, dano: b, rd: b, ca: comDefesa ? b : 0, notas: n ? [`Dança da Terra: ${n} acúmulo(s), +${b} em acerto, dano e RD${comDefesa ? ' e defesa' : ''}.`] : [] };
+    },
+  };
+}
+
+export const VAZIO = () => ({ pv: 0, pe: 0, ca: 0, rd: 0, cd: 0, atencao: 0, atributos: {}, pericias: {}, acerto: 0, dano: 0, dados: 0, notas: [] });
+
+export function soma(a, b) {
+  if (!b) return a;
+  for (const k of ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'dados']) a[k] += Number(b[k]) || 0;
+  for (const k in b.atributos || {}) a.atributos[k] = (a.atributos[k] || 0) + b.atributos[k];
+  for (const k in b.pericias || {}) a.pericias[k] = (a.pericias[k] || 0) + b.pericias[k];
+  if (b.notas) a.notas.push(...b.notas);
+  return a;
+}
