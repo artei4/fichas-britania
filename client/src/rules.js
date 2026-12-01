@@ -217,11 +217,11 @@ export function derivados(ficha) {
   if (ficha.classe === 'lutador') pv += nivel + (nivel >= 4 ? M('con') * nivel : 0);
   pv += Number(aj.pv) || 0;
 
-  // PE — PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
+  // PE — 6 de base (todo ser) + PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
   let pePorNivel = c.pePorNivel;
   if (ficha.classe === 'mesclado') pePorNivel += Math.floor(mental / 2);
   if (ficha.classe === 'mago') pePorNivel += mental;
-  let pe = pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + (r.pePorNivel || 0) * nivel;
+  let pe = PE_BASE + pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + (r.pePorNivel || 0) * nivel;
   if (r.peSomaMental) pe += mental + (nivel >= 6 ? 2 * nivel : 0);
   pe += Number(aj.pe) || 0;
 
@@ -266,6 +266,8 @@ export function derivados(ficha) {
 
 // Cálculo de Poder (livro):
 // Força = (PV + pontos de Con e For + CA base + Fortitude) × Nível
+export const PE_BASE = 6;
+
 // Magia = (PE + pontos de Int e Sab + soma do custo das Magias + Feitiçaria) × Nível
 // Espírito = CD base + (pontos de Des e Car + nº de perícias treinadas + RD base + Vontade) × Nível
 //            + bônus fixos das Características (fora da multiplicação)

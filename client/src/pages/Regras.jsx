@@ -16,6 +16,7 @@ export default function Regras() {
         <h3>Cálculo de Poder</h3>
         <ul>
           <li>Força = (PV + pontos de Con e For + CA base + Fortitude) × Nível</li>
+          <li>PE = 6 de base (todo ser) + PE da raça + PE por nível da classe</li>
           <li>Magia = (PE + pontos de Int e Sab + soma do custo das Magias + Feitiçaria) × Nível</li>
           <li>Espírito = CD base + (pontos de Des e Car + nº de perícias treinadas + RD base + Vontade) × Nível + bônus das Características</li>
           <li>Mestre em uma perícia conta como duas no cálculo.</li>
