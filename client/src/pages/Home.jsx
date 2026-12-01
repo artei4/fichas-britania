@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, getSocket } from '../api';
 import { CLASSES, RACAS, derivados, novaFicha } from '../rules';
+import { Icon, varsDaRaca } from '../theme';
 
 export default function Home() {
   const nav = useNavigate();
@@ -102,8 +103,8 @@ export default function Home() {
 
       <section>
         <div className="section-head">
-          <h2>Meus personagens</h2>
-          <button className="btn primary" onClick={criarFicha}>+ Nova ficha</button>
+          <div><span className="eyebrow">SUAS LENDAS</span><h2>Meus personagens</h2></div>
+          <button className="btn primary" onClick={criarFicha}><Icon name="plus" className="sm" />Nova ficha</button>
         </div>
         {chars.length === 0 && <p className="muted">Você ainda não tem fichas. Crie a primeira!</p>}
         <div className="grid-cards">
@@ -111,8 +112,8 @@ export default function Home() {
             const d = derivados(c.data);
             const sub = RACAS[c.data.raca]?.subtipos?.[c.data.subtipo]?.nome;
             return (
-              <Link key={c.id} to={'/ficha/' + c.id} className="card char-card">
-                {c.data.retrato ? <img src={c.data.retrato} alt="" className="avatar" /> : <div className="avatar ph">{c.name[0]}</div>}
+              <Link key={c.id} to={'/ficha/' + c.id} className="card char-card" style={varsDaRaca(c.data.raca)}>
+                {c.data.retrato ? <img src={c.data.retrato} alt="" className="avatar" /> : <div className="avatar ph"><Icon name="person" /></div>}
                 <div>
                   <strong>{c.name}</strong>
                   <div className="muted small">
@@ -128,7 +129,7 @@ export default function Home() {
 
       <section>
         <div className="section-head">
-          <h2>Mesas que eu mestro</h2>
+          <div><span className="eyebrow">COMO MESTRE</span><h2>Mesas que eu mestro</h2></div>
           <button className="btn" onClick={() => setShowForm(!showForm)}>{showForm ? 'Cancelar' : '+ Criar mesa'}</button>
         </div>
         {showForm && (
@@ -170,6 +171,7 @@ export default function Home() {
 
       {participo.length > 0 && (
         <section>
+          <span className="eyebrow">COMO JOGADOR</span>
           <h2>Mesas em que jogo</h2>
           <div className="list">
             {participo.map((t) => (
@@ -185,6 +187,7 @@ export default function Home() {
       )}
 
       <section>
+        <span className="eyebrow">AVENTURAS ABERTAS</span>
         <h2>Encontrar mesas</h2>
         {outras.length === 0 && <p className="muted">Nenhuma outra mesa por enquanto.</p>}
         <div className="list">

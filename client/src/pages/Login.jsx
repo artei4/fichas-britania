@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../App';
+import { Emblem, Scenery } from '../theme';
 
 export default function Login() {
   const { setUser } = useAuth();
@@ -27,8 +28,13 @@ export default function Login() {
   return (
     <div className="auth-wrap">
       <div className="card auth-card">
-        <h1>Fichas de Britânia</h1>
-        <p className="muted">Crie suas fichas do sistema Nanatsu e jogue nas mesas com seu grupo.</p>
+        <div className="auth-hero">
+          <Scenery motif="forest" />
+          <Emblem size="lg" />
+          <h1>Fichas de Britânia</h1>
+          <p className="brand-tag dark">CADA PERSONAGEM, UMA LENDA</p>
+        </div>
+        <p className="muted small center">Crie suas fichas do sistema Nanatsu e jogue nas mesas com seu grupo.</p>
         <div className="tabs">
           <button className={mode === 'login' ? 'tab active' : 'tab'} onClick={() => setMode('login')}>Entrar</button>
           <button className={mode === 'register' ? 'tab active' : 'tab'} onClick={() => setMode('register')}>Criar conta</button>

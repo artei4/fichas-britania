@@ -6,6 +6,7 @@ import Home from './pages/Home';
 import Sheet from './pages/Sheet';
 import Table from './pages/Table';
 import Regras from './pages/Regras';
+import { Emblem, Icon } from './theme';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -34,16 +35,24 @@ export default function App() {
   return (
     <AuthCtx.Provider value={{ user, setUser }}>
       <header className="topbar">
-        <Link to="/" className="brand">
-          <span className="brand-mark">✦</span> Fichas de Britânia
-        </Link>
-        {user && (
-          <nav className="topnav">
-            <Link to="/regras">Regras</Link>
-            <span className="who">{user.username}</span>
-            <button className="btn ghost small" onClick={logout}>Sair</button>
-          </nav>
-        )}
+        <div className="topbar-in">
+          <Link to="/" className="brand">
+            <Emblem />
+            <span>
+              <span className="brand-title">Fichas de Britânia</span>
+              <span className="brand-tag">CADA PERSONAGEM, UMA LENDA</span>
+            </span>
+          </Link>
+          {user && (
+            <nav className="topnav">
+              <Link to="/"><Icon name="book" className="sm" /><span className="hide-sm">Minhas fichas</span></Link>
+              <Link to="/regras"><Icon name="shield" className="sm" /><span className="hide-sm">Regras</span></Link>
+              <span className="divider" />
+              <span className="user-badge" title={user.username}>{user.username[0]?.toUpperCase()}</span>
+              <button className="btn ghost small on-dark" onClick={logout}>Sair</button>
+            </nav>
+          )}
+        </div>
       </header>
       <main className="page">
         {!user ? (
@@ -58,6 +67,10 @@ export default function App() {
           </Routes>
         )}
       </main>
+      <footer className="footer">
+        <span className="footer-brand"><Emblem size="sm" /> Fichas de Britânia</span>
+        <span className="tiny">Sistema Nanatsu · Britânia</span>
+      </footer>
     </AuthCtx.Provider>
   );
 }

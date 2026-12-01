@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, getSocket, uploadImage } from '../api';
+import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
 import { d20Expr } from '../dice';
 import {
   ATRIBUTOS, CLASSES, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
@@ -43,7 +44,7 @@ function normaliza(data) {
  * Editor completo da ficha. `onRoll(label, expr)` é chamado nas rolagens;
  * na página da mesa ele manda a rolagem para todos, fora dela rola localmente.
  */
-export default function SheetEditor({ charId, onRoll, compact = false, onLoaded }) {
+export default function SheetEditor({ charId, onRoll, compact = false, onLoaded, onRaca }) {
   const [ficha, setFicha] = useState(null);
   const [meta, setMeta] = useState(null);
   const [status, setStatus] = useState('');
@@ -80,6 +81,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
   }, [charId]);
 
   const d = useMemo(() => (ficha ? derivados(ficha) : null), [ficha]);
+  useEffect(() => {
+    if (ficha?.raca) onRaca?.(ficha.raca);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ficha?.raca]);
 
   function update(patch) {
     setFicha((f) => {
@@ -105,6 +110,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
   if (!ficha || !d) return <div className="loading">Carregando ficha…</div>;
 
   const raca = RACAS[ficha.raca];
+  const tema = TEMAS_RACA[ficha.raca];
   const gastos = pontosGastos(ficha);
   const limite = limitePericiasTreinadas(ficha);
   const gratis = periciasGratisDaRaca(ficha);
@@ -152,15 +158,26 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
   const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? d.peMax) / (d.peMax || 1)) * 100));
 
   return (
-    <div className={'sheet' + (compact ? ' compact' : '')}>
-      {/* Cabeçalho */}
-      <section className="card sheet-head">
-        <label className="portrait" title="Trocar retrato">
-          {ficha.retrato ? <img src={ficha.retrato} alt="Retrato" /> : <span>+ Retrato</span>}
-          <input type="file" accept="image/*" onChange={trocarRetrato} hidden />
-        </label>
+    <div className={'sheet' + (compact ? ' compact' : '')} style={varsDaRaca(ficha.raca)}>
+      {/* Cabeçalho com o cenário da raça */}
+      <section className="sheet-hero">
+        {!compact && <Scenery motif={tema?.motif} />}
+        <div className="hero-top">
+          <span className="eyebrow">FICHA DE PERSONAGEM</span>
+          <span className="pill">{status || (meta?.is_owner ? 'Sua ficha' : 'Ficha do jogador')}</span>
+        </div>
+        <div className="sheet-head">
+        <div className="portrait-wrap">
+          <label className="portrait" title="Trocar retrato">
+            {ficha.retrato ? <img src={ficha.retrato} alt="Retrato" /> : <span className="portrait-ph"><Icon name="person" className="big" /><span>Seu personagem</span></span>}
+            <span className="portrait-cam"><Icon name="camera" className="sm" /></span>
+            <input type="file" accept="image/*" onChange={trocarRetrato} hidden />
+          </label>
+          <span className="level-badge">NV. {d.nivel}</span>
+        </div>
         <div className="head-fields">
           <input className="name-input" value={ficha.nome} placeholder="Nome do personagem" onChange={(e) => update({ nome: e.target.value })} aria-label="Nome do personagem" />
+          <p className="hero-sub">{tema?.title || ''} · {RACAS[ficha.raca]?.nome}{raca?.subtipos?.[ficha.subtipo] ? ` (${raca.subtipos[ficha.subtipo].nome})` : ''} · {CLASSES[ficha.classe]?.nome}</p>
           <div className="field-row">
             <label>
               Raça
@@ -202,10 +219,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
             </div>
           )}
           {meta && !meta.is_owner && <div className="small muted">Ficha de {meta.owner_name} (você edita como mestre).</div>}
-          <div className="small muted save-status">{status}</div>
+        </div>
         </div>
       </section>
 
+      <div className="sheet-body">
+      <div className="sheet-main">
       {/* Status de combate */}
       <section className="card">
         <div className="bars">
@@ -222,42 +241,16 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
         </div>
       </section>
 
-      {/* Poder */}
-      <section className="card power">
-        <h3>Cálculo de Poder</h3>
-        <div className="power-grid">
-          <div><span className="stat-label">Força</span><strong>{d.poder.forca.toLocaleString('pt-BR')}</strong></div>
-          <div><span className="stat-label">Magia</span><strong>{d.poder.magia.toLocaleString('pt-BR')}</strong></div>
-          <div><span className="stat-label">Espírito</span><strong>{d.poder.espirito.toLocaleString('pt-BR')}</strong></div>
-          <div className="total"><span className="stat-label">Poder Total</span><strong>{d.poder.total.toLocaleString('pt-BR')}</strong></div>
-        </div>
-        <details>
-          <summary>Como foi calculado</summary>
-          <ul className="small">
-            <li>Força = (PV {d.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }))}) × Nv {d.nivel}</li>
-            <li>Magia = (PE {d.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }))}) × Nv {d.nivel}</li>
-            <li>Espírito = CD {d.cd} + (Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }))}) × Nv {d.nivel} + características {d.poder.bonusCarac}</li>
-            <li>Ser mestre numa perícia conta como duas treinadas.</li>
-          </ul>
-        </details>
-        <div className="compare">
-          <label>
-            Comparar com o poder de um oponente
-            <input type="number" inputMode="numeric" value={comparar} onChange={(e) => setComparar(e.target.value)} placeholder="Poder total do oponente" />
-          </label>
-          {comparar && <div className="small">{comparaPoder(d.poder.total, Number(comparar))}</div>}
-        </div>
-      </section>
-
       {/* Abas */}
+      <section className="card tabs-card">
       <div className="tabs sheet-tabs" role="tablist">
-        {[['pericias', 'Perícias'], ['atributos', 'Atributos'], ['caracteristicas', 'Características'], ['magias', 'Magias'], ['ajustes', 'Ajustes'], ['notas', 'Notas']].map(([k, n]) => (
-          <button key={k} role="tab" className={aba === k ? 'tab active' : 'tab'} onClick={() => setAba(k)}>{n}</button>
+        {[['pericias', 'Perícias', 'dice'], ['atributos', 'Atributos', 'person'], ['caracteristicas', 'Características', 'leaf'], ['magias', 'Magias', 'book'], ['ajustes', 'Ajustes', 'shield'], ['notas', 'Notas', 'heart']].map(([k, n, ic]) => (
+          <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'tab active' : 'tab'} onClick={() => setAba(k)}><Icon name={ic} className="sm" />{n}</button>
         ))}
       </div>
 
       {aba === 'atributos' && (
-        <section className="card">
+        <div className="tab-pane">
           <div className="section-head">
             <h3>Atributos</h3>
             <span className={gastos > PONTOS_INICIAIS ? 'badge warn' : 'badge'}>{gastos} / {PONTOS_INICIAIS} pontos</span>
@@ -297,11 +290,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
             {escolha && <span className="small muted">A escolher: {escolha}</span>}
           </div>
           {raca?.notas && <p className="small muted">{raca.notas}</p>}
-        </section>
+        </div>
       )}
 
       {aba === 'pericias' && (
-        <section className="card">
+        <div className="tab-pane">
           <div className="section-head">
             <h3>Perícias</h3>
             <span className={treinadasEscolhidas > limite ? 'badge warn' : 'badge'} title="Perícias treinadas escolhidas pela classe e raça">
@@ -400,11 +393,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
           <p className="tiny muted">
             Sem treino: mod. do atributo. Treinado: +5. Mestre (3 treinos + 18 ou mais em 1d20; 17 deixa “no caminho” e o próximo teste precisa de 17+): +8, dobro do mod. e + nível desde que virou mestre.
           </p>
-        </section>
+        </div>
       )}
 
       {aba === 'caracteristicas' && (
-        <section className="card">
+        <div className="tab-pane">
           <div className="section-head">
             <h3>Características</h3>
             <span className="badge">+{d.poder.bonusCarac} Espírito</span>
@@ -426,11 +419,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
             )}
             textoAdd="+ Característica"
           />
-        </section>
+        </div>
       )}
 
       {aba === 'magias' && (
-        <section className="card">
+        <div className="tab-pane">
           <div className="section-head">
             <h3>Magias</h3>
             <span className="badge">Custo máximo {custoMaximoMagia(d.nivel)}</span>
@@ -477,11 +470,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
             )}
             textoAdd="+ Magia"
           />
-        </section>
+        </div>
       )}
 
       {aba === 'ajustes' && (
-        <section className="card">
+        <div className="tab-pane">
           <h3>Ajustes dos status</h3>
           <p className="small muted">
             O site calcula cada valor pela classe e raça. Use “bônus” para somar algo (RD de raça ou classe, itens,
@@ -513,15 +506,57 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded 
               </div>
             ))}
           </div>
-        </section>
+        </div>
       )}
 
       {aba === 'notas' && (
-        <section className="card">
+        <div className="tab-pane">
           <h3>Notas, equipamentos e história</h3>
           <textarea rows={10} value={ficha.notas} onChange={(e) => update({ notas: e.target.value })} />
-        </section>
+        </div>
       )}
+      </section>
+      </div>
+      <aside className="sheet-aside">
+      {/* Poder */}
+      <section className="card power">
+        <div className="card-title"><Icon name="star" className="accent" /><h3>Níveis de poder</h3></div>
+        <div className="power-list">
+          {[['Nível de poder total', d.poder.total, 'star'], ['Nível de força', d.poder.forca, 'shield'], ['Nível de magia', d.poder.magia, 'book'], ['Nível de espírito', d.poder.espirito, 'leaf']].map(([n, v, ic], i) => (
+            <div key={n} className={'power-row' + (i === 0 ? ' total' : '')}>
+              <span className="power-ic"><Icon name={ic} className="sm" /></span>
+              <div><span className="power-name">{n}:</span><strong>{v.toLocaleString('pt-BR')}</strong></div>
+            </div>
+          ))}
+        </div>
+        <details>
+          <summary>Como foi calculado</summary>
+          <ul className="small">
+            <li>Força = (PV {d.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }))}) × Nv {d.nivel}</li>
+            <li>Magia = (PE {d.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }))}) × Nv {d.nivel}</li>
+            <li>Espírito = CD {d.cd} + (Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }))}) × Nv {d.nivel} + características {d.poder.bonusCarac}</li>
+            <li>Ser mestre numa perícia conta como duas treinadas.</li>
+          </ul>
+        </details>
+        <div className="compare">
+          <label>
+            Comparar com o poder de um oponente
+            <input type="number" inputMode="numeric" value={comparar} onChange={(e) => setComparar(e.target.value)} placeholder="Poder total do oponente" />
+          </label>
+          {comparar && <div className="small">{comparaPoder(d.poder.total, Number(comparar))}</div>}
+        </div>
+      </section>
+
+        {tema && (
+          <section className="card race-card">
+            <span className="eyebrow">RAÇA</span>
+            <h3>{tema.nome}</h3>
+            <p className="small">{tema.desc}</p>
+            {raca?.notas && <p className="tiny">{raca.notas}</p>}
+          </section>
+        )}
+      </aside>
+      </div>
     </div>
   );
 }
