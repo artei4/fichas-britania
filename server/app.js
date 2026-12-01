@@ -3,6 +3,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const cookieParser = require('cookie-parser');
 const multer = require('multer');
 const { Server } = require('socket.io');
@@ -11,6 +12,7 @@ const { COOKIE, setSessionCookie, requireAuth, userFromToken, parseCookieHeader 
 const { rollExpression } = require('./dice');
 const { saveImage, removeImage, isOurImage, UPLOADS, BLOB } = require('./storage');
 const presence = require('./presence');
+const { sendMail, resetEmail } = require('./mailer');
 
 const SOCKET_PATH = '/api/socket.io';
 
@@ -38,27 +40,95 @@ const uploadImage = (field) => (req, res, next) =>
   });
 
 // ---------- Autenticação ----------
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
 app.post('/api/auth/register', async (req, res) => {
   const username = String(req.body.username || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!/^[\p{L}\p{N}_. -]{3,30}$/u.test(username))
     return res.status(400).json({ error: 'Nome de usuário deve ter de 3 a 30 caracteres (letras, números, espaço, _ . -).' });
+  if (!EMAIL_RE.test(email) || email.length > 254) return res.status(400).json({ error: 'Digite um e-mail válido.' });
   if (password.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
   if (await db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', [username]))
     return res.status(409).json({ error: 'Esse nome de usuário já existe.' });
-  const id = await insert('INSERT INTO users (username, password_hash) VALUES (?, ?)', [username, bcrypt.hashSync(password, 10)]);
+  if (await db.get('SELECT 1 AS x FROM users WHERE lower(email) = ?', [email]))
+    return res.status(409).json({ error: 'Já existe uma conta com esse e-mail.' });
+  const id = await insert('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)', [username, email, bcrypt.hashSync(password, 10)]);
   const user = { id, username };
   setSessionCookie(res, user);
   res.json({ user });
 });
 
+// Entra com o nome de usuário ou com o e-mail.
 app.post('/api/auth/login', async (req, res) => {
-  const row = await db.get('SELECT * FROM users WHERE lower(username) = lower(?)', [String(req.body.username || '').trim()]);
+  const login = String(req.body.username || '').trim();
+  const row = await db.get('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)', [login, login]);
   if (!row || !bcrypt.compareSync(String(req.body.password || ''), row.password_hash))
-    return res.status(401).json({ error: 'Usuário ou senha incorretos.' });
+    return res.status(401).json({ error: 'Usuário, e-mail ou senha incorretos.' });
   const user = { id: row.id, username: row.username };
   setSessionCookie(res, user);
   res.json({ user });
+});
+
+// Esqueci minha senha: manda um link de uso único (1 hora) para o e-mail da conta.
+// A resposta é sempre a mesma, para não revelar quais e-mails têm conta.
+const sha256 = (t) => crypto.createHash('sha256').update(t).digest('hex');
+function appUrl(req) {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const proto = req.headers['x-forwarded-proto'] || (process.env.VERCEL ? 'https' : 'http');
+  return `${proto}://${host}`;
+}
+
+app.post('/api/auth/forgot', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const ok = { ok: true, message: 'Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha. Confira também a caixa de spam.' };
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Digite um e-mail válido.' });
+  const user = await db.get('SELECT id, username, email FROM users WHERE lower(email) = ?', [email]);
+  if (!user) return res.json(ok);
+  // No máximo um e-mail por minuto para a mesma conta.
+  const recent = await db.get('SELECT expires_at FROM password_resets WHERE user_id = ? ORDER BY id DESC LIMIT 1', [user.id]);
+  if (recent && new Date(recent.expires_at).getTime() - 3600_000 + 60_000 > Date.now()) return res.json(ok);
+  const token = crypto.randomBytes(32).toString('hex');
+  const expires = new Date(Date.now() + 3600_000).toISOString();
+  await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0', [user.id]);
+  await insert('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)', [user.id, sha256(token), expires]);
+  const link = `${appUrl(req)}/redefinir-senha?token=${token}`;
+  try {
+    await sendMail({ to: user.email, ...resetEmail(user.username, link) });
+  } catch (e) {
+    console.error('Falha ao enviar e-mail:', e.message);
+    return res.status(502).json({ error: 'Não foi possível enviar o e-mail agora. Tente de novo em alguns minutos.' });
+  }
+  res.json(ok);
+});
+
+app.post('/api/auth/reset', async (req, res) => {
+  const token = String(req.body.token || '');
+  const password = String(req.body.password || '');
+  if (password.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
+  const r = await db.get('SELECT * FROM password_resets WHERE token_hash = ? AND used = 0', [sha256(token)]);
+  if (!r || new Date(r.expires_at).getTime() < Date.now())
+    return res.status(400).json({ error: 'Este link expirou ou já foi usado. Peça um novo em "Esqueci minha senha".' });
+  await db.run('UPDATE password_resets SET used = 1 WHERE id = ?', [r.id]);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(password, 10), r.user_id]);
+  const user = await db.get('SELECT id, username FROM users WHERE id = ?', [r.user_id]);
+  setSessionCookie(res, user);
+  res.json({ user });
+});
+
+// Conta: ver e trocar o e-mail (para contas antigas que não tinham e-mail).
+app.get('/api/account', requireAuth, async (req, res) => {
+  res.json(await db.get('SELECT id, username, email FROM users WHERE id = ?', [req.user.id]));
+});
+app.put('/api/account/email', requireAuth, async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Digite um e-mail válido.' });
+  const other = await db.get('SELECT id FROM users WHERE lower(email) = ? AND id <> ?', [email, req.user.id]);
+  if (other) return res.status(409).json({ error: 'Já existe uma conta com esse e-mail.' });
+  await db.run('UPDATE users SET email = ? WHERE id = ?', [email, req.user.id]);
+  res.json({ ok: true, email });
 });
 
 app.post('/api/auth/logout', (_req, res) => {

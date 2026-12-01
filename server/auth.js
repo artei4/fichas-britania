@@ -13,7 +13,7 @@ function loadSecret() {
   return fs.readFileSync(f, 'utf8').trim();
 }
 const SECRET = loadSecret();
-const COOKIE = 'nanatsu_sess';
+const COOKIE = 'britania_sess';
 
 async function userFromToken(token) {
   if (!token) return null;

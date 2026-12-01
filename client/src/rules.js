@@ -1,4 +1,4 @@
-// Regras do sistema Nanatsu (Britânia), tiradas do livro "Atualização do Livro de NANATSU".
+// Regras do sistema de Britânia, tiradas do livro de regras do grupo.
 // Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
 
 export const ATRIBUTOS = [
@@ -300,6 +300,37 @@ export function comparaPoder(meu, outro) {
 // Nível de custo máximo de magia: 3 no nível 1, +1 a cada 3 níveis (4 no nível 4, 5 no 7...).
 export function custoMaximoMagia(nivel) {
   return 3 + Math.floor((Math.max(1, nivel) - 1) / 3);
+}
+
+// Slots de Magia Derivada (livro + regra do Arthur):
+// - 3 magias no nível 1; cada nível par dá +1 slot (Fadas: +2 por nível par a partir do nível 6).
+// - Demônio Branco: no máximo 1 Magia Derivada.
+// - Em vez de criar magia nova, o slot pode ser sacrificado para melhorar uma magia existente (contamos em "melhorias").
+// - Magias de raça/base (ex.: Chamas Negras do Demônio Vermelho) não ocupam slot.
+export const SLOTS_INICIAIS = 3;
+export function slotsMagia(ficha) {
+  const nivel = Math.max(1, Number(ficha.nivel) || 1);
+  let porNivel = 0;
+  let racial = 0;
+  for (let l = 2; l <= nivel; l += 2) {
+    porNivel += 1;
+    if (ficha.raca === 'fada' && l >= 6) racial += 1;
+  }
+  const ajuste = Number(ficha.ajustes?.slots) || 0;
+  let total = SLOTS_INICIAIS + porNivel + racial + ajuste;
+  const branco = ficha.raca === 'demonio' && ficha.subtipo === 'branco';
+  if (branco) total = Math.min(total, 1);
+  const melhorias = Math.max(0, Number(ficha.slotsMelhoria) || 0);
+  const magias = (ficha.magias || []).filter((m) => !m.racial).length;
+  const proximoNivel = nivel % 2 === 0 ? nivel + 2 : nivel + 1;
+  const ganhoProximo = ficha.raca === 'fada' && proximoNivel >= 6 ? 2 : 1;
+  return { total, porNivel, racial, ajuste, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
+}
+
+// Custo máximo de uma magia NOVA criada num slot: máximo − 1 (Magos podem criar já no máximo).
+export function custoMaximoNovaMagia(ficha) {
+  const max = custoMaximoMagia(Number(ficha.nivel) || 1);
+  return ficha.classe === 'mago' ? max : max - 1;
 }
 
 export const fmt = (n) => (n >= 0 ? '+' + n : String(n));

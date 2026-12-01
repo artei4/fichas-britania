@@ -1,6 +1,6 @@
 # Fichas de Britânia
 
-Site para criar fichas do RPG **Nanatsu (Britânia)** e jogar em mesas com mapa e tokens. Funciona no celular e no computador.
+Site para criar fichas do RPG de **Britânia** e jogar em mesas com mapa e tokens. Funciona no celular e no computador.
 
 ## O que tem
 - Login por usuário (mestre e jogador usam a mesma conta).

@@ -1,7 +1,7 @@
 {
   "name": "fichas-britania",
   "version": "1.0.0",
-  "description": "Fichas e mesas para o RPG Nanatsu (Britânia)",
+  "description": "Fichas e mesas para o RPG de Britânia",
   "main": "server/index.js",
   "scripts": {
     "install:client": "npm --prefix client install",
@@ -17,6 +17,7 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
     "socket.io": "^4.8.4"

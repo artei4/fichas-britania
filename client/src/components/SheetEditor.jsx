@@ -3,9 +3,9 @@ import { api, getSocket, uploadImage } from '../api';
 import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
 import { d20Expr } from '../dice';
 import {
-  ATRIBUTOS, CLASSES, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
+  ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
-  mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
+  mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
 } from '../rules';
 
 const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
@@ -111,6 +111,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
   const raca = RACAS[ficha.raca];
   const tema = TEMAS_RACA[ficha.raca];
+  const slots = slotsMagia(ficha);
   const gastos = pontosGastos(ficha);
   const limite = limitePericiasTreinadas(ficha);
   const gratis = periciasGratisDaRaca(ficha);
@@ -425,51 +426,99 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
       {aba === 'magias' && (
         <div className="tab-pane">
           <div className="section-head">
-            <h3>Magias</h3>
-            <span className="badge">Custo máximo {custoMaximoMagia(d.nivel)}</span>
+            <div><span className="eyebrow">SEU GRIMÓRIO</span><h3>Magias &amp; encantamentos</h3></div>
+            <span className={slots.livres < 0 ? 'badge warn' : 'badge'}>{slots.usados} de {slots.total} slots ocupados</span>
           </div>
-          <p className="tiny muted">Cada nível de custo vale 2 PE. A soma dos níveis de custo entra no Poder de Magia.</p>
+          <div className="slots-box">
+            <div className="slots-head">
+              <strong>Espaços de magia</strong>
+              <span className="small muted">{Math.max(0, slots.livres)} disponíveis</span>
+            </div>
+            <div className="slots">
+              {Array.from({ length: Math.max(slots.total, slots.usados) }, (_, i) => {
+                const magia = ficha.magias.filter((m) => !m.racial)[i];
+                const melhoria = !magia && i < slots.usados;
+                const excesso = i >= slots.total;
+                return (
+                  <span key={i} title={magia ? magia.nome || 'Magia' : melhoria ? 'Usado para melhorar uma magia' : 'Slot disponível'}
+                    className={'slot' + (magia ? ' on' : '') + (melhoria ? ' up' : '') + (excesso ? ' over' : '')}>
+                    <Icon name={magia ? 'star' : melhoria ? 'arrow' : 'plus'} className="sm" />
+                  </span>
+                );
+              })}
+            </div>
+            <p className="tiny muted">
+              {slots.branco ? 'Demônio Branco: no máximo 1 Magia Derivada.' : `${SLOTS_INICIAIS} iniciais + ${slots.porNivel} por nível par${slots.racial ? ` + ${slots.racial} da raça` : ''}${slots.ajuste ? ` ${fmt(slots.ajuste)} de ajuste` : ''}`}
+              {' · '}No nível {slots.proximoNivel} você ganha {slots.ganhoProximo === 2 ? 'mais 2 slots' : 'mais 1 slot'}.
+            </p>
+            <div className="field-row small">
+              <span>Slots usados para melhorar magias:</span>
+              <div className="stepper">
+                <button type="button" onClick={() => update({ slotsMelhoria: Math.max(0, (ficha.slotsMelhoria || 0) - 1) })} aria-label="Menos melhorias">−</button>
+                <span>{ficha.slotsMelhoria || 0}</span>
+                <button type="button" onClick={() => update({ slotsMelhoria: (ficha.slotsMelhoria || 0) + 1 })} aria-label="Mais melhorias">+</button>
+              </div>
+            </div>
+            {slots.livres < 0 && <p className="small warn-text">Há {-slots.livres} slot(s) a mais do que o permitido. Nada foi apagado.</p>}
+          </div>
+          <p className="tiny muted">
+            Custo máximo agora: <b>{custoMaximoMagia(d.nivel)}</b> ({custoMaximoMagia(d.nivel) * 2} PE). Magia nova num slot: até custo <b>{custoMaximoNovaMagia(ficha)}</b>
+            {ficha.classe === 'mago' ? ' (Magos já criam no máximo)' : ' (máximo − 1)'}. Dá para passar do máximo usando mais de uma ação ou colocando uma restrição.
+          </p>
           <ListaEditavel
             itens={ficha.magias}
             onChange={(magias) => update({ magias })}
-            novo={() => ({ id: uid(), nome: '', custo: 1, acao: 'Comum', dano: '', descricao: '' })}
-            render={(m, set) => (
-              <>
-                <div className="field-row">
-                  <input placeholder="Nome da magia" value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
-                  <label className="narrow">
-                    Custo
-                    <input type="number" min={0} value={m.custo} onChange={(e) => set({ custo: Number(e.target.value) || 0 })} />
-                  </label>
-                  <label>
-                    Ação
-                    <select value={m.acao} onChange={(e) => set({ acao: e.target.value })}>
-                      {ACOES.map((a) => <option key={a}>{a}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    Dano/efeito
-                    <input placeholder="ex: 2d8+3" value={m.dano || ''} onChange={(e) => set({ dano: e.target.value })} />
-                  </label>
-                </div>
-                <textarea rows={2} placeholder="Descrição" value={m.descricao} onChange={(e) => set({ descricao: e.target.value })} />
-                <div className="field-row">
-                  <span className="small muted">{(Number(m.custo) || 0) * 2} PE</span>
-                  <button
-                    className="btn small"
-                    onClick={() => {
-                      const custo = (Number(m.custo) || 0) * 2;
-                      update({ peAtual: Math.max(0, (ficha.peAtual ?? d.peMax) - custo) });
-                      if (m.dano) onRoll(m.nome || 'Magia', m.dano);
-                    }}
-                  >
-                    Usar (gasta PE{m.dano ? ' e rola' : ''})
-                  </button>
-                </div>
-              </>
-            )}
-            textoAdd="+ Magia"
+            novo={() => ({ id: uid(), nome: '', custo: 1, acao: 'Comum', dano: '', descricao: '', racial: false, extra: false })}
+            render={(m, set) => {
+              const max = custoMaximoMagia(d.nivel);
+              const acima = (Number(m.custo) || 0) > max && !m.extra;
+              return (
+                <>
+                  <div className="field-row">
+                    <input placeholder="Nome da magia" value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+                    <label className="narrow">
+                      Custo
+                      <input type="number" min={0} value={m.custo} onChange={(e) => set({ custo: Number(e.target.value) || 0 })} />
+                    </label>
+                    <label>
+                      Ação
+                      <select value={m.acao} onChange={(e) => set({ acao: e.target.value })}>
+                        {ACOES.map((a) => <option key={a}>{a}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      Dano/efeito
+                      <input placeholder="ex: 2d8+3" value={m.dano || ''} onChange={(e) => set({ dano: e.target.value })} />
+                    </label>
+                  </div>
+                  <textarea rows={2} placeholder="Descrição" value={m.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+                  <div className="field-row small">
+                    <label className="check"><input type="checkbox" checked={!!m.racial} onChange={(e) => set({ racial: e.target.checked })} /> Magia de raça (não ocupa slot)</label>
+                    <label className="check"><input type="checkbox" checked={!!m.extra} onChange={(e) => set({ extra: e.target.checked })} /> Acima do máximo por ação extra/restrição</label>
+                  </div>
+                  {acima && <p className="small warn-text">Custo {m.custo} passa do máximo atual ({max}). Marque a opção acima se for por ação extra ou restrição.</p>}
+                  <div className="field-row">
+                    <span className="small muted">{(Number(m.custo) || 0) * 2} PE</span>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => {
+                        const custo = (Number(m.custo) || 0) * 2;
+                        const atual = ficha.peAtual ?? d.peMax;
+                        if (atual < custo) return setAviso(`PE insuficiente para ${m.nome || 'esta magia'} (precisa de ${custo}).`);
+                        update({ peAtual: atual - custo });
+                        if (m.dano) onRoll(m.nome || 'Magia', m.dano);
+                      }}
+                    >
+                      <Icon name="star" className="sm" />Usar (−{(Number(m.custo) || 0) * 2} PE{m.dano ? ' e rola' : ''})
+                    </button>
+                  </div>
+                </>
+              );
+            }}
+            textoAdd={slots.livres > 0 ? '+ Magia' : '+ Magia (sem slots livres)'}
           />
+          {aviso && <div className="info" onClick={() => setAviso('')}>{aviso}</div>}
         </div>
       )}
 
@@ -547,6 +596,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         </div>
       </section>
 
+        {!compact && (
+          <section className="card evolution">
+            <div className="card-title"><Icon name="book" className="accent" /><h3>Sua próxima evolução</h3></div>
+            <p className="small">No nível <b>{slots.proximoNivel}</b>, seu grimório ganha {slots.ganhoProximo === 2 ? 'mais dois espaços' : 'mais um espaço'} de magia{custoMaximoMagia(slots.proximoNivel) > custoMaximoMagia(d.nivel) ? ` e o custo máximo sobe para ${custoMaximoMagia(slots.proximoNivel)}` : ''}.</p>
+            <div className="bar"><div style={{ width: (d.nivel % 2 === 0 ? 0 : 50) + '%', background: 'var(--accent)' }} /></div>
+          </section>
+        )}
         {tema && (
           <section className="card race-card">
             <span className="eyebrow">RAÇA</span>

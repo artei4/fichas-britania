@@ -22,7 +22,7 @@ function attachAdapter(io) {
     .catch((e) => console.error('Falha ao conectar no Redis:', e.message));
 }
 
-const key = (uid) => 'nanatsu:online:' + uid;
+const key = (uid) => 'britania:online:' + uid;
 
 async function connect(uid) {
   local.set(uid, (local.get(uid) || 0) + 1);

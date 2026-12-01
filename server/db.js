@@ -1,6 +1,6 @@
 // Banco de dados com duas opções:
 // - DATABASE_URL definida (Vercel + Neon Postgres): usa Postgres.
-// - Sem DATABASE_URL (rodando no computador): usa SQLite nativo do Node 22+, em data/nanatsu.db.
+// - Sem DATABASE_URL (rodando no computador): usa SQLite nativo do Node 22+, em data/britania.db.
 // As consultas usam "?" como marcador; para o Postgres ele vira $1, $2...
 const path = require('path');
 const fs = require('fs');
@@ -13,6 +13,14 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS characters (
@@ -64,6 +72,12 @@ CREATE TABLE IF NOT EXISTS rolls (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );`;
 
+// Alterações em bancos já existentes.
+const MIGRATIONS = [
+  'ALTER TABLE users ADD COLUMN email TEXT',
+  'CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email))',
+];
+
 const SCHEMA_PG =
   SCHEMA_SQLITE.replace(/INTEGER PRIMARY KEY AUTOINCREMENT/g, 'SERIAL PRIMARY KEY')
     .replace(/ COLLATE NOCASE/g, '')
@@ -88,7 +102,14 @@ if (PG) {
     return row;
   };
   let ready = null;
-  const init = () => (ready ||= pool.query(SCHEMA_PG).catch((e) => { ready = null; throw e; }));
+  const init = () =>
+    (ready ||= (async () => {
+      await pool.query(SCHEMA_PG);
+      for (const m of MIGRATIONS) await pool.query(m.replace('ADD COLUMN', 'ADD COLUMN IF NOT EXISTS'));
+    })().catch((e) => {
+      ready = null;
+      throw e;
+    }));
   impl = {
     async all(sql, params = []) {
       await init();
@@ -106,8 +127,15 @@ if (PG) {
 } else {
   fs.mkdirSync(path.join(DATA_DIR, 'uploads'), { recursive: true });
   const { DatabaseSync } = require('node:sqlite');
-  const db = new DatabaseSync(path.join(DATA_DIR, 'nanatsu.db'));
+  const db = new DatabaseSync(path.join(DATA_DIR, 'britania.db'));
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;' + SCHEMA_SQLITE);
+  for (const m of MIGRATIONS) {
+    try {
+      db.exec(m);
+    } catch {
+      /* coluna já existe */
+    }
+  }
   impl = {
     async all(sql, params = []) {
       return db.prepare(sql).all(...params);
