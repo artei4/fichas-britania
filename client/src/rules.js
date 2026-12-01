@@ -406,10 +406,27 @@ export function calculoPoder(ficha, d) {
   }
   const bonusCarac = Object.values(porNome).reduce((s, b) => s + b, 0);
 
-  const forca = (d.pvMax + v('con') + v('for') + d.ca + per('fortitude')) * nivel;
-  const magia = (d.peMax + v('int') + v('sab') + custoMagias + per('feiticaria')) * nivel;
-  const espirito = d.cd + (v('des') + v('car') + treinadas + d.rd + per('vontade')) * nivel + bonusCarac;
-  return { forca, magia, espirito, total: forca + magia + espirito, treinadas, custoMagias, bonusCarac };
+  // Ajustes pessoais do cálculo (características caseiras do mestre).
+  const pc = ficha.poderCustom || {};
+  const valorFonte = (f) => {
+    if (!f) return 0;
+    if (f.startsWith('attr:')) return v(f.slice(5));
+    if (f.startsWith('per:')) return per(f.slice(4));
+    return { pv: d.pvMax, pe: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd, nivel }[f] ?? 0;
+  };
+  const extra = { forca: { dentro: 0, fora: 0 }, magia: { dentro: 0, fora: 0 }, espirito: { dentro: 0, fora: 0 } };
+  for (const x of pc.extras || []) {
+    const alvo = extra[x.nivel];
+    if (!alvo) continue;
+    const val = x.fonte === 'fixo' ? Number(x.valor) || 0 : valorFonte(x.fonte) * (Number(x.vezes) || 1);
+    alvo[x.dentro ? 'dentro' : 'fora'] += val;
+  }
+  const cdDentro = !!pc.cdDentro;
+
+  const forca = (d.pvMax + v('con') + v('for') + d.ca + per('fortitude') + extra.forca.dentro) * nivel + extra.forca.fora;
+  const magia = (d.peMax + v('int') + v('sab') + custoMagias + per('feiticaria') + extra.magia.dentro) * nivel + extra.magia.fora;
+  const espirito = (cdDentro ? 0 : d.cd) + (v('des') + v('car') + treinadas + d.rd + per('vontade') + (cdDentro ? d.cd : 0) + extra.espirito.dentro) * nivel + bonusCarac + extra.espirito.fora;
+  return { forca, magia, espirito, total: forca + magia + espirito, treinadas, custoMagias, bonusCarac, extra, cdDentro };
 }
 
 // Comparação de poder entre dois totais (Bônus de Poder / Bônus de Poder Avançado)

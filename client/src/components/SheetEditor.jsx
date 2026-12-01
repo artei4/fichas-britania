@@ -781,6 +781,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               </div>
             ))}
           </div>
+          <AjustesPoder ficha={ficha} d={d} update={update} />
         </div>
       )}
 
@@ -807,9 +808,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         <details>
           <summary>Como foi calculado</summary>
           <ul className="small">
-            <li>Força = (PV {d.calc.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.calc.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }) + (d.calc.periciasExtra.fortitude || 0))}) × Nv {d.nivel}</li>
-            <li>Magia = (PE {d.calc.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }) + (d.calc.periciasExtra.feiticaria || 0))}) × Nv {d.nivel}</li>
-            <li>Espírito = CD {d.calc.cd} + (Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.calc.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }) + (d.calc.periciasExtra.vontade || 0))}) × Nv {d.nivel} + características {d.poder.bonusCarac}</li>
+            <li>Força = (PV {d.calc.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.calc.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }) + (d.calc.periciasExtra.fortitude || 0))}{d.poder.extra.forca.dentro ? ` + ajustes ${d.poder.extra.forca.dentro}` : ''}) × Nv {d.nivel}{d.poder.extra.forca.fora ? ` + ajustes ${d.poder.extra.forca.fora}` : ''}</li>
+            <li>Magia = (PE {d.calc.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }) + (d.calc.periciasExtra.feiticaria || 0))}{d.poder.extra.magia.dentro ? ` + ajustes ${d.poder.extra.magia.dentro}` : ''}) × Nv {d.nivel}{d.poder.extra.magia.fora ? ` + ajustes ${d.poder.extra.magia.fora}` : ''}</li>
+            <li>Espírito = {d.poder.cdDentro ? '' : `CD ${d.calc.cd} + `}(Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.calc.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }) + (d.calc.periciasExtra.vontade || 0))}{d.poder.cdDentro ? ` + CD ${d.calc.cd}` : ''}{d.poder.extra.espirito.dentro ? ` + ajustes ${d.poder.extra.espirito.dentro}` : ''}) × Nv {d.nivel} + características {d.poder.bonusCarac}{d.poder.extra.espirito.fora ? ` + ajustes ${d.poder.extra.espirito.fora}` : ''}</li>
             <li>Ser mestre numa perícia conta como duas treinadas.</li>
           </ul>
         </details>
@@ -988,6 +989,66 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
         <span>Dano final: <b>{r.final}</b></span>
         <button className="btn primary small" disabled={!r.final} onClick={() => { onAplicar(r.final); setDano(''); }}>Tirar {r.final} dos PV</button>
       </div>
+    </div>
+  );
+}
+
+// Ajustes pessoais do cálculo do Nível de Poder (para características caseiras do mestre).
+const NIVEIS_PODER = { forca: 'Força', magia: 'Magia', espirito: 'Espírito' };
+function AjustesPoder({ ficha, d, update }) {
+  const pc = ficha.poderCustom || {};
+  const extras = pc.extras || [];
+  const setPc = (patch) => update((f) => ({ ...f, poderCustom: { ...(f.poderCustom || {}), ...patch } }));
+  const setExtras = (lista) => setPc({ extras: lista });
+  const fontes = [
+    ['pv', 'PV máx.'], ['pe', 'PE máx.'], ['ca', 'CA base'], ['rd', 'RD'], ['cd', 'CD'], ['nivel', 'Nível'],
+    ...ATRIBUTOS.map((a) => ['attr:' + a.id, 'Pontos de ' + a.nome]),
+    ...ficha.pericias.map((p) => ['per:' + p.id, 'Perícia ' + p.nome]),
+    ['fixo', 'Valor fixo'],
+  ];
+  return (
+    <div className="power-custom">
+      <h3>Ajustes do Nível de Poder</h3>
+      <p className="small muted">Para características que mudam a conta do poder (por exemplo, uma criada pelo seu mestre). “Dentro” é multiplicado pelo nível; “fora” soma direto.</p>
+      <label className="check small">
+        <input type="checkbox" checked={!!pc.cdDentro} onChange={(e) => setPc({ cdDentro: e.target.checked })} /> Somar a CD dentro do multiplicador do Nível de Espírito
+      </label>
+      <div className="stack">
+        {extras.map((x, i) => {
+          const set = (patch) => setExtras(extras.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+          return (
+            <div key={i} className="list-item">
+              <div className="field-row">
+                <label className="tiny">Somar
+                  <select value={x.fonte} onChange={(e) => set({ fonte: e.target.value })}>
+                    {fontes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                  </select>
+                </label>
+                {x.fonte === 'fixo' ? (
+                  <label className="tiny">Valor<input className="mini num" type="number" value={x.valor ?? 0} onChange={(e) => set({ valor: Number(e.target.value) || 0 })} /></label>
+                ) : (
+                  <label className="tiny">Vezes<input className="mini num" type="number" value={x.vezes ?? 1} onChange={(e) => set({ vezes: Number(e.target.value) || 1 })} /></label>
+                )}
+                <label className="tiny">no Nível de
+                  <select value={x.nivel} onChange={(e) => set({ nivel: e.target.value })}>
+                    {Object.entries(NIVEIS_PODER).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                  </select>
+                </label>
+                <label className="tiny">
+                  <select value={x.dentro ? 'dentro' : 'fora'} onChange={(e) => set({ dentro: e.target.value === 'dentro' })}>
+                    <option value="dentro">dentro do multiplicador</option>
+                    <option value="fora">fora do multiplicador</option>
+                  </select>
+                </label>
+              </div>
+              <input placeholder="Motivo (ex.: característica do mestre)" value={x.motivo || ''} onChange={(e) => set({ motivo: e.target.value })} />
+              <button className="icon-btn remove" onClick={() => setExtras(extras.filter((_, j) => j !== i))} aria-label="Remover">✕</button>
+            </div>
+          );
+        })}
+        <button className="btn" onClick={() => setExtras([...extras, { fonte: 'per:vontade', vezes: 1, nivel: 'espirito', dentro: true, motivo: '' }])}>+ Somar algo no poder</button>
+      </div>
+      <p className="tiny muted">Poder agora: Força {d.poder.forca} · Magia {d.poder.magia} · Espírito {d.poder.espirito} · Total {d.poder.total}</p>
     </div>
   );
 }
