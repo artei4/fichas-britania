@@ -1,0 +1,453 @@
+// Aplicação (API + tempo real). Usada tanto no computador (server/index.js) quanto na Vercel (api/index.js).
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+const cookieParser = require('cookie-parser');
+const multer = require('multer');
+const { Server } = require('socket.io');
+const { db, insert } = require('./db');
+const { COOKIE, setSessionCookie, requireAuth, userFromToken, parseCookieHeader } = require('./auth');
+const { rollExpression } = require('./dice');
+const { saveImage, removeImage, isOurImage, UPLOADS, BLOB } = require('./storage');
+const presence = require('./presence');
+
+const SOCKET_PATH = '/api/socket.io';
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { path: SOCKET_PATH, transports: ['websocket'] });
+presence.attachAdapter(io);
+
+app.use(express.json({ limit: '2mb' }));
+app.use(cookieParser());
+if (!BLOB) app.use('/uploads', express.static(UPLOADS, { maxAge: '7d' }));
+
+// Imagens ficam na memória e depois vão para o disco ou para o Vercel Blob.
+// Limite de 4 MB por causa do limite de corpo de requisição das funções da Vercel (4,5 MB).
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => cb(null, /^image\/(png|jpe?g|webp|gif)$/.test(file.mimetype)),
+});
+const uploadImage = (field) => (req, res, next) =>
+  upload.single(field)(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Imagem muito grande (máximo 4 MB).' });
+    if (err) return next(err);
+    next();
+  });
+
+// ---------- Autenticação ----------
+app.post('/api/auth/register', async (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  if (!/^[\p{L}\p{N}_. -]{3,30}$/u.test(username))
+    return res.status(400).json({ error: 'Nome de usuário deve ter de 3 a 30 caracteres (letras, números, espaço, _ . -).' });
+  if (password.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
+  if (await db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', [username]))
+    return res.status(409).json({ error: 'Esse nome de usuário já existe.' });
+  const id = await insert('INSERT INTO users (username, password_hash) VALUES (?, ?)', [username, bcrypt.hashSync(password, 10)]);
+  const user = { id, username };
+  setSessionCookie(res, user);
+  res.json({ user });
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const row = await db.get('SELECT * FROM users WHERE lower(username) = lower(?)', [String(req.body.username || '').trim()]);
+  if (!row || !bcrypt.compareSync(String(req.body.password || ''), row.password_hash))
+    return res.status(401).json({ error: 'Usuário ou senha incorretos.' });
+  const user = { id: row.id, username: row.username };
+  setSessionCookie(res, user);
+  res.json({ user });
+});
+
+app.post('/api/auth/logout', (_req, res) => {
+  res.clearCookie(COOKIE);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', async (req, res) => {
+  res.json({ user: await userFromToken(req.cookies[COOKIE]) });
+});
+
+// ---------- Fichas ----------
+const charRow = (r) => r && { id: r.id, user_id: r.user_id, name: r.name, data: JSON.parse(r.data), updated_at: r.updated_at };
+const getChar = (id) => db.get('SELECT * FROM characters WHERE id = ?', [id]);
+
+// Pode ver/editar: o dono, ou o mestre de uma mesa em que o personagem está.
+async function canAccessChar(userId, charId) {
+  const c = await getChar(charId);
+  if (!c) return { c: null };
+  if (c.user_id === userId) return { c, owner: true };
+  const asMaster = await db.get(
+    `SELECT 1 AS x FROM table_members m JOIN tables t ON t.id = m.table_id
+     WHERE m.character_id = ? AND m.status = 'member' AND t.master_id = ?`,
+    [charId, userId]
+  );
+  return { c, owner: false, master: !!asMaster };
+}
+
+app.get('/api/characters', requireAuth, async (req, res) => {
+  const rows = await db.all('SELECT * FROM characters WHERE user_id = ? ORDER BY updated_at DESC', [req.user.id]);
+  res.json(rows.map(charRow));
+});
+
+app.get('/api/characters/search', requireAuth, async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.json([]);
+  const rows = await db.all(
+    `SELECT c.id, c.name, u.id AS user_id, u.username FROM characters c JOIN users u ON u.id = c.user_id
+     WHERE lower(c.name) LIKE lower(?) ORDER BY c.name LIMIT 20`,
+    ['%' + q.replace(/[%_]/g, '') + '%']
+  );
+  const online = await presence.onlineMany(rows.map((r) => r.user_id));
+  res.json(rows.map((r) => ({ ...r, online: online.has(r.user_id) })));
+});
+
+app.post('/api/characters', requireAuth, async (req, res) => {
+  const data = req.body.data || {};
+  const id = await insert('INSERT INTO characters (user_id, name, data) VALUES (?, ?, ?)', [
+    req.user.id, String(data.nome || 'Novo personagem').slice(0, 80), JSON.stringify(data),
+  ]);
+  res.json(charRow(await getChar(id)));
+});
+
+app.get('/api/characters/:id', requireAuth, async (req, res) => {
+  const { c, owner, master } = await canAccessChar(req.user.id, Number(req.params.id));
+  if (!c) return res.status(404).json({ error: 'Ficha não encontrada.' });
+  if (!owner && !master) return res.status(403).json({ error: 'Sem acesso a esta ficha.' });
+  const u = await db.get('SELECT username FROM users WHERE id = ?', [c.user_id]);
+  res.json({ ...charRow(c), owner_name: u?.username, can_edit: true, is_owner: owner });
+});
+
+app.put('/api/characters/:id', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const { c, owner, master } = await canAccessChar(req.user.id, id);
+  if (!c) return res.status(404).json({ error: 'Ficha não encontrada.' });
+  if (!owner && !master) return res.status(403).json({ error: 'Sem acesso a esta ficha.' });
+  const data = req.body.data || {};
+  await db.run('UPDATE characters SET name = ?, data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
+    String(data.nome || 'Sem nome').slice(0, 80), JSON.stringify(data), id,
+  ]);
+  const mesas = await db.all("SELECT table_id FROM table_members WHERE character_id = ? AND status = 'member'", [id]);
+  mesas.forEach((m) => io.to('table:' + m.table_id).emit('character:updated', { id }));
+  res.json(charRow(await getChar(id)));
+});
+
+app.delete('/api/characters/:id', requireAuth, async (req, res) => {
+  const r = await db.run('DELETE FROM characters WHERE id = ? AND user_id = ?', [Number(req.params.id), req.user.id]);
+  if (!r.changes) return res.status(404).json({ error: 'Ficha não encontrada.' });
+  res.json({ ok: true });
+});
+
+app.post('/api/upload', requireAuth, uploadImage('image'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Envie uma imagem PNG, JPG, WEBP ou GIF.' });
+  res.json({ path: await saveImage(req.file) });
+});
+
+// ---------- Mesas ----------
+const getTable = (id) => db.get('SELECT * FROM tables WHERE id = ?', [id]);
+const membership = (tid, uid) => db.get('SELECT * FROM table_members WHERE table_id = ? AND user_id = ?', [tid, uid]);
+const isMember = async (t, uid) => t.master_id === uid || (await membership(t.id, uid))?.status === 'member';
+const notifyTable = (tid) => io.to('table:' + tid).emit('table:changed');
+const notifyUser = (uid) => io.to('user:' + uid).emit('lobby:changed');
+
+app.get('/api/tables', requireAuth, async (req, res) => {
+  const uid = req.user.id;
+  const rows = await db.all(
+    `SELECT t.id, t.name, t.description, t.mode, t.master_id, u.username AS master_name,
+       (SELECT COUNT(*) FROM table_members m WHERE m.table_id = t.id AND m.status = 'member') AS players,
+       (SELECT status FROM table_members m WHERE m.table_id = t.id AND m.user_id = ?) AS my_status,
+       (SELECT COUNT(*) FROM table_members m WHERE m.table_id = t.id AND m.status = 'pending') AS pending
+     FROM tables t JOIN users u ON u.id = t.master_id ORDER BY t.created_at DESC, t.id DESC`,
+    [uid]
+  );
+  const online = await presence.onlineMany(rows.map((r) => r.master_id));
+  res.json(rows.map((r) => ({ ...r, is_master: r.master_id === uid, master_online: online.has(r.master_id) })));
+});
+
+app.post('/api/tables', requireAuth, async (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: 'Dê um nome para a mesa.' });
+  const id = await insert('INSERT INTO tables (name, description, master_id, mode) VALUES (?, ?, ?, ?)', [
+    name, String(req.body.description || '').slice(0, 500), req.user.id, req.body.mode === 'fechada' ? 'fechada' : 'livre',
+  ]);
+  res.json(await getTable(id));
+});
+
+app.get('/api/tables/:id', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t) return res.status(404).json({ error: 'Mesa não encontrada.' });
+  const uid = req.user.id;
+  const master = await db.get('SELECT id, username FROM users WHERE id = ?', [t.master_id]);
+  const mine = await membership(t.id, uid);
+  const base = { ...t, master_name: master.username, is_master: t.master_id === uid, my_status: mine?.status || null };
+  if (!(await isMember(t, uid))) return res.json({ ...base, members: [], tokens: [], rolls: [] });
+  const rows = await db.all(
+    `SELECT m.user_id, m.status, m.character_id, u.username, c.name AS character_name, c.data AS character_data
+     FROM table_members m JOIN users u ON u.id = m.user_id LEFT JOIN characters c ON c.id = m.character_id
+     WHERE m.table_id = ? ORDER BY m.created_at`,
+    [t.id]
+  );
+  const online = await presence.onlineMany([t.master_id, ...rows.map((m) => m.user_id)]);
+  const members = rows
+    .filter((m) => base.is_master || m.status === 'member')
+    .map((m) => {
+      const d = m.character_data ? JSON.parse(m.character_data) : null;
+      return {
+        user_id: m.user_id, status: m.status, character_id: m.character_id, username: m.username,
+        character_name: m.character_name, online: online.has(m.user_id),
+        resumo: d && { pvAtual: d.pvAtual, peAtual: d.peAtual, raca: d.raca, classe: d.classe, nivel: d.nivel, retrato: d.retrato },
+      };
+    });
+  const tokens = await db.all('SELECT * FROM tokens WHERE table_id = ? ORDER BY id', [t.id]);
+  const rolls = (await db.all('SELECT * FROM rolls WHERE table_id = ? ORDER BY id DESC LIMIT 60', [t.id])).reverse();
+  res.json({ ...base, master_online: online.has(t.master_id), members, tokens, rolls });
+});
+
+app.patch('/api/tables/:id', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode alterar a mesa.' });
+  const b = req.body;
+  const name = b.name !== undefined ? String(b.name).trim().slice(0, 80) || t.name : t.name;
+  const description = b.description !== undefined ? String(b.description).slice(0, 500) : t.description;
+  const mode = b.mode === 'fechada' || b.mode === 'livre' ? b.mode : t.mode;
+  const grid = b.grid_size !== undefined ? Math.max(10, Math.min(400, Number(b.grid_size) || 50)) : t.grid_size;
+  const show = b.show_grid !== undefined ? (b.show_grid ? 1 : 0) : t.show_grid;
+  await db.run('UPDATE tables SET name=?, description=?, mode=?, grid_size=?, show_grid=? WHERE id=?', [name, description, mode, grid, show, t.id]);
+  notifyTable(t.id);
+  res.json(await getTable(t.id));
+});
+
+app.delete('/api/tables/:id', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode apagar a mesa.' });
+  await removeImage(t.map_path);
+  const toks = await db.all('SELECT image_path FROM tokens WHERE table_id = ? AND character_id IS NULL', [t.id]);
+  await Promise.all(toks.map((k) => removeImage(k.image_path)));
+  await db.run('DELETE FROM tables WHERE id = ?', [t.id]);
+  io.to('table:' + t.id).emit('table:deleted');
+  res.json({ ok: true });
+});
+
+async function ownCharacter(uid, cid) {
+  if (!cid) return null;
+  return (await db.get('SELECT id FROM characters WHERE id = ? AND user_id = ?', [Number(cid), uid])) ? Number(cid) : undefined;
+}
+
+app.post('/api/tables/:id/join', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t) return res.status(404).json({ error: 'Mesa não encontrada.' });
+  const uid = req.user.id;
+  if (t.master_id === uid) return res.status(400).json({ error: 'Você é o mestre desta mesa.' });
+  const cid = await ownCharacter(uid, req.body.characterId);
+  if (cid === undefined) return res.status(400).json({ error: 'Personagem inválido.' });
+  const m = await membership(t.id, uid);
+  if (m?.status === 'member') return res.json({ status: 'member' });
+  const status = t.mode === 'livre' || m?.status === 'invited' ? 'member' : 'pending';
+  await db.run(
+    `INSERT INTO table_members (table_id, user_id, character_id, status) VALUES (?, ?, ?, ?)
+     ON CONFLICT (table_id, user_id) DO UPDATE SET status = excluded.status,
+       character_id = COALESCE(excluded.character_id, table_members.character_id)`,
+    [t.id, uid, cid, status]
+  );
+  notifyTable(t.id);
+  notifyUser(t.master_id);
+  res.json({ status });
+});
+
+app.post('/api/tables/:id/leave', requireAuth, async (req, res) => {
+  const tid = Number(req.params.id);
+  await db.run('DELETE FROM table_members WHERE table_id = ? AND user_id = ?', [tid, req.user.id]);
+  notifyTable(tid);
+  res.json({ ok: true });
+});
+
+app.post('/api/tables/:id/character', requireAuth, async (req, res) => {
+  const tid = Number(req.params.id);
+  const cid = await ownCharacter(req.user.id, req.body.characterId);
+  if (cid === undefined) return res.status(400).json({ error: 'Personagem inválido.' });
+  await db.run('UPDATE table_members SET character_id = ? WHERE table_id = ? AND user_id = ?', [cid, tid, req.user.id]);
+  notifyTable(tid);
+  res.json({ ok: true });
+});
+
+// Mestre convida pelo nome do personagem (ou pelo id da busca).
+app.post('/api/tables/:id/invite', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode convidar.' });
+  let c;
+  if (req.body.characterId) c = await db.get('SELECT id, user_id, name FROM characters WHERE id = ?', [Number(req.body.characterId)]);
+  else {
+    const found = await db.all('SELECT id, user_id, name FROM characters WHERE lower(name) = lower(?)', [String(req.body.characterName || '').trim()]);
+    if (found.length > 1) return res.status(409).json({ error: 'Há mais de um personagem com esse nome. Escolha na lista de busca.' });
+    c = found[0];
+  }
+  if (!c) return res.status(404).json({ error: 'Nenhum personagem com esse nome.' });
+  if (c.user_id === t.master_id) return res.status(400).json({ error: 'Esse personagem é seu.' });
+  const m = await membership(t.id, c.user_id);
+  const status = m?.status === 'member' || m?.status === 'pending' ? 'member' : 'invited';
+  await db.run(
+    `INSERT INTO table_members (table_id, user_id, character_id, status) VALUES (?, ?, ?, ?)
+     ON CONFLICT (table_id, user_id) DO UPDATE SET status = excluded.status, character_id = excluded.character_id`,
+    [t.id, c.user_id, c.id, status]
+  );
+  notifyTable(t.id);
+  notifyUser(c.user_id);
+  res.json({ status, character: c.name });
+});
+
+app.post('/api/tables/:id/members/:uid/:action', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode fazer isso.' });
+  const uid = Number(req.params.uid);
+  if (req.params.action === 'approve')
+    await db.run("UPDATE table_members SET status = 'member' WHERE table_id = ? AND user_id = ? AND status = 'pending'", [t.id, uid]);
+  else if (req.params.action === 'remove') await db.run('DELETE FROM table_members WHERE table_id = ? AND user_id = ?', [t.id, uid]);
+  else return res.status(400).json({ error: 'Ação inválida.' });
+  notifyTable(t.id);
+  notifyUser(uid);
+  io.to('user:' + uid).emit('table:membership', { tableId: t.id });
+  res.json({ ok: true });
+});
+
+app.post('/api/tables/:id/decline', requireAuth, async (req, res) => {
+  const tid = Number(req.params.id);
+  await db.run("DELETE FROM table_members WHERE table_id = ? AND user_id = ? AND status = 'invited'", [tid, req.user.id]);
+  notifyTable(tid);
+  res.json({ ok: true });
+});
+
+// ---------- Mapa ----------
+app.post('/api/tables/:id/map', requireAuth, uploadImage('image'), async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode trocar o mapa.' });
+  if (!req.file) return res.status(400).json({ error: 'Envie uma imagem PNG, JPG, WEBP ou GIF.' });
+  const url = await saveImage(req.file);
+  await removeImage(t.map_path);
+  await db.run('UPDATE tables SET map_path = ? WHERE id = ?', [url, t.id]);
+  notifyTable(t.id);
+  res.json({ map_path: url });
+});
+
+// ---------- Tokens ----------
+const getToken = (id) => db.get('SELECT * FROM tokens WHERE id = ?', [id]);
+const canMoveToken = async (tok, uid) => tok.owner_id === uid || (await getTable(tok.table_id))?.master_id === uid;
+
+app.post('/api/tables/:id/tokens', requireAuth, uploadImage('image'), async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || !(await isMember(t, req.user.id))) return res.status(403).json({ error: 'Você não está nesta mesa.' });
+  let cid = req.body.characterId ? Number(req.body.characterId) : null;
+  if (cid && t.master_id !== req.user.id && !(await ownCharacter(req.user.id, cid))) cid = null;
+  const image = req.file ? await saveImage(req.file) : isOurImage(req.body.imagePath) ? req.body.imagePath : null;
+  const id = await insert(
+    'INSERT INTO tokens (table_id, owner_id, character_id, label, color, image_path, x, y, size) VALUES (?,?,?,?,?,?,?,?,?)',
+    [
+      t.id, req.user.id, cid,
+      String(req.body.label || 'Token').slice(0, 40),
+      /^#[0-9a-f]{6}$/i.test(req.body.color) ? req.body.color : '#c0392b',
+      image,
+      Number(req.body.x) || t.grid_size * 2.5, Number(req.body.y) || t.grid_size * 2.5,
+      Math.max(0.5, Math.min(6, Number(req.body.size) || 1)),
+    ]
+  );
+  notifyTable(t.id);
+  res.json(await getToken(id));
+});
+
+app.patch('/api/tokens/:id', requireAuth, async (req, res) => {
+  const tok = await getToken(Number(req.params.id));
+  if (!tok || !(await canMoveToken(tok, req.user.id))) return res.status(403).json({ error: 'Sem permissão para este token.' });
+  const label = req.body.label !== undefined ? String(req.body.label).slice(0, 40) : tok.label;
+  const color = /^#[0-9a-f]{6}$/i.test(req.body.color || '') ? req.body.color : tok.color;
+  const size = req.body.size !== undefined ? Math.max(0.5, Math.min(6, Number(req.body.size) || 1)) : tok.size;
+  await db.run('UPDATE tokens SET label=?, color=?, size=? WHERE id=?', [label, color, size, tok.id]);
+  notifyTable(tok.table_id);
+  res.json(await getToken(tok.id));
+});
+
+app.delete('/api/tokens/:id', requireAuth, async (req, res) => {
+  const tok = await getToken(Number(req.params.id));
+  if (!tok || !(await canMoveToken(tok, req.user.id))) return res.status(403).json({ error: 'Sem permissão para este token.' });
+  // Só apaga a imagem se nenhum outro token ou ficha usa o mesmo arquivo.
+  if (tok.image_path) {
+    const outros = await db.get('SELECT COUNT(*) AS n FROM tokens WHERE image_path = ? AND id <> ?', [tok.image_path, tok.id]);
+    const ficha = await db.get('SELECT 1 AS x FROM characters WHERE data LIKE ?', ['%' + tok.image_path + '%']);
+    if (!Number(outros.n) && !ficha) await removeImage(tok.image_path);
+  }
+  await db.run('DELETE FROM tokens WHERE id = ?', [tok.id]);
+  notifyTable(tok.table_id);
+  res.json({ ok: true });
+});
+
+// Erros inesperados viram JSON
+app.use('/api', (err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Erro no servidor. Tente de novo.' });
+});
+
+// ---------- Tempo real ----------
+io.use(async (socket, next) => {
+  const user = await userFromToken(parseCookieHeader(socket.handshake.headers.cookie)[COOKIE]);
+  if (!user) return next(new Error('unauthorized'));
+  socket.user = user;
+  next();
+});
+
+io.on('connection', (socket) => {
+  const uid = socket.user.id;
+  presence.connect(uid);
+  socket.join('user:' + uid);
+
+  socket.on('table:join', async (tid, ack) => {
+    const t = await getTable(Number(tid));
+    if (!t || !(await isMember(t, uid))) return ack?.({ ok: false });
+    [...socket.rooms].filter((r) => r.startsWith('table:')).forEach((r) => socket.leave(r));
+    socket.join('table:' + t.id);
+    socket.to('table:' + t.id).emit('table:changed');
+    ack?.({ ok: true });
+  });
+
+  socket.on('token:move', async ({ id, x, y }) => {
+    const tok = await getToken(Number(id));
+    if (!tok || !socket.rooms.has('table:' + tok.table_id) || !(await canMoveToken(tok, uid))) return;
+    const nx = Math.round(Number(x) || 0), ny = Math.round(Number(y) || 0);
+    socket.to('table:' + tok.table_id).emit('token:moved', { id: tok.id, x: nx, y: ny });
+    await db.run('UPDATE tokens SET x = ?, y = ? WHERE id = ?', [nx, ny, tok.id]);
+  });
+
+  // Rolagens são feitas no servidor para todos verem o mesmo resultado.
+  socket.on('roll', async ({ tableId, label, expr, who, secret }, ack) => {
+    const t = await getTable(Number(tableId));
+    if (!t || !socket.rooms.has('table:' + t.id) || !(await isMember(t, uid))) return ack?.({ error: 'Fora da mesa.' });
+    const result = rollExpression(String(expr || '1d20'));
+    if (result.error) return ack?.({ error: result.error });
+    const row = {
+      table_id: t.id, user_id: uid,
+      who: String(who || socket.user.username).slice(0, 60),
+      label: String(label || expr).slice(0, 80),
+      detail: result.detail, total: result.total,
+    };
+    const done = { ok: true, total: result.total, detail: result.detail };
+    if (secret) {
+      const msg = { ...row, id: 'secret-' + Date.now(), secret: true, created_at: new Date().toISOString() };
+      io.to('user:' + t.master_id).emit('roll', msg);
+      if (uid !== t.master_id) socket.emit('roll', msg);
+      return ack?.(done);
+    }
+    const id = await insert('INSERT INTO rolls (table_id, user_id, who, label, detail, total) VALUES (?,?,?,?,?,?)', [
+      row.table_id, row.user_id, row.who, row.label, row.detail, row.total,
+    ]);
+    io.to('table:' + t.id).emit('roll', { ...row, id, created_at: new Date().toISOString() });
+    ack?.(done);
+  });
+
+  socket.on('disconnect', () => presence.disconnect(uid));
+});
+
+// Site estático (no computador; na Vercel quem serve é a própria CDN).
+const DIST = path.join(__dirname, '..', 'client', 'dist');
+app.use(express.static(DIST));
+app.get(/^\/(?!api|uploads).*/, (_req, res) => res.sendFile(path.join(DIST, 'index.html')));
+
+module.exports = { app, server, io };

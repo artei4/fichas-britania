@@ -11,8 +11,19 @@ Site para criar fichas do RPG **Nanatsu (Britânia)** e jogar em mesas com mapa 
 - Mapa: o mestre envia a imagem, cada jogador coloca e arrasta o próprio token, tudo ao vivo.
 - Rolagens pela ficha (perícias, atributos, magias) ou livres (`2d6+3`, `2d20kh1+5`), visíveis para a mesa, com opção secreta.
 
+## Publicar na Vercel
+1. Importe este repositório na Vercel (Add New → Project). Não precisa mudar nada no build: o `vercel.json` já define tudo.
+2. Na aba **Storage** do projeto, crie e conecte:
+   - **Neon** (Postgres): cria a variável `DATABASE_URL`. As tabelas são criadas sozinhas no primeiro acesso.
+   - **Blob**: escolha acesso **público** ao criar; cria `BLOB_READ_WRITE_TOKEN` (mapas, tokens e retratos).
+   - **Upstash for Redis** (Marketplace): cria `REDIS_URL`/`KV_URL`, usado para o tempo real funcionar entre várias instâncias.
+3. Em **Settings → Environment Variables**, crie `SESSION_SECRET` com um texto longo e aleatório (ex.: `openssl rand -hex 32`).
+4. Faça um novo deploy (Deployments → Redeploy) para ele pegar as variáveis.
+
+Limites: imagens de até 4 MB (limite das funções da Vercel). A conexão em tempo real reconecta sozinha quando a função reinicia.
+
 ## Rodar no computador
-Precisa do Node.js 22.13 ou mais novo.
+Precisa do Node.js 22.13 ou mais novo. Sem as variáveis acima, usa SQLite e a pasta `data/`.
 
 ```bash
 npm install
@@ -20,10 +31,6 @@ npm run install:client
 npm run build
 npm start          # abre em http://localhost:3000
 ```
-
-Os dados ficam na pasta `data/` (banco SQLite e imagens enviadas). Para outros jogadores acessarem,
-o site precisa estar num servidor (Render, Railway, Fly.io, VPS…) com a pasta `data/` persistente.
-Variáveis opcionais: `PORT`, `DATA_DIR`, `SESSION_SECRET`, `NODE_ENV=production` (exige HTTPS para o cookie).
 
 ## Desenvolvimento
 `npm run dev` (servidor) e `npm --prefix client run dev` (site com recarga automática em http://localhost:5173).

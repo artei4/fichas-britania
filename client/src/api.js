@@ -26,7 +26,8 @@ export async function uploadImage(file) {
 
 let socket = null;
 export function getSocket() {
-  if (!socket) socket = io({ withCredentials: true });
+  // Só WebSocket (exigido pela Vercel); o caminho fica dentro de /api.
+  if (!socket) socket = io({ path: '/api/socket.io', transports: ['websocket'], withCredentials: true });
   return socket;
 }
 export function closeSocket() {
