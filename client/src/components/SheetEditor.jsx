@@ -15,7 +15,6 @@ const PASSOS = [
   { aba: 'inicio', nome: 'Nome, raça e classe' },
   { aba: 'atributos', nome: 'Atributos' },
   { aba: 'pericias', nome: 'Perícias' },
-  { aba: 'caracteristicas', nome: 'Características' },
   { aba: 'magias', nome: 'Magias' },
 ];
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -61,6 +60,7 @@ function normaliza(data) {
     ...base,
     ...data,
     criacaoCompleta: data.criacaoCompleta ?? Number(data.nivel) > 1,
+    classificacao: data.classificacao === 'supremo' ? 'superior' : data.classificacao || 'inferior',
     itens: data.itens || [],
     atributos: { ...base.atributos, ...(data.atributos || {}) },
     bonusRaca: { ...base.bonusRaca, ...(data.bonusRaca || {}) },

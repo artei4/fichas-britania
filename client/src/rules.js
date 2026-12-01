@@ -96,11 +96,10 @@ export const RACAS = {
   demonio: {
     nome: 'Demônio', vida: 0, pe: 0, pvPorNivel: 10, pePorNivel: 6, bonus: {}, periciaGratis: ['intimidacao'],
     notas: 'Afinidade das Trevas. Treino base em Intimidação. Superior: +15 PV e +8 PE por nível.',
-    // Classificação do demônio. Supremo: o livro ainda não define os bônus (????); por ora usa os do Superior.
+    // Classificação do demônio (Supremo fica de fora por enquanto, pedido do Arthur).
     classificacoes: {
       inferior: { nome: 'Inferior', pvPorNivel: 10, pePorNivel: 6 },
       superior: { nome: 'Superior', pvPorNivel: 15, pePorNivel: 8 },
-      supremo: { nome: 'Supremo', pvPorNivel: 15, pePorNivel: 8 },
     },
     subtipos: {
       vermelho: { nome: 'Vermelho', bonus: { con: 4, for: 2 }, rd: 2, periciaGratis: ['fortitude'] },
@@ -387,7 +386,6 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
   const limite = limitePericiasTreinadas(ficha);
   if (escolhidas < limite) out.push({ aba: 'pericias', texto: `Escolha ${limite - escolhidas} perícia(s) treinada(s).` });
   const carac = ficha.caracteristicas || [];
-  if (!carac.some((c) => tipoEfetivo(c) === 'unica' && c.nome?.trim())) out.push({ aba: 'caracteristicas', texto: 'Escolha a sua Característica Única.' });
   const s = slotsMagia(ficha);
   if (s.livres > 0) out.push({ aba: 'magias', texto: `Você tem ${s.livres} espaço(s) de magia para usar.` });
   if (nivel1) return out;
