@@ -107,8 +107,9 @@ export const EFEITOS = {
   'poder-combate': { efeito: () => ({ notas: ['Poder de Combate: +2 de dano físico uma vez por turno; +2 no acerto com Força.'] }) },
   'potencial-demoniaco': { efeito: () => ({ notas: ['Potencial Demoníaco: +2 nos testes de um atributo, uma vez por combate.'] }) },
   gigantificacao: {
-    ativavel: { rotulo: 'Gigante (3 m)' },
-    efeito: ({ M }) => ({ notas: [`Gigantificação: ${Math.max(1, M('con'))}d8 de vida temporária; alcance e deslocamento maiores.`] }),
+    // Ao ativar, rola Xd8 (X = bônus de Con) e guarda o resultado como vida temporária.
+    ativavel: { rotulo: 'Gigante (3 m)', rolar: ({ M }) => `${Math.max(1, M('con'))}d8`, valor: 'Vida temporária' },
+    efeito: ({ valor }) => ({ pv: Number(valor) || 0, notas: [`Gigantificação: +${Number(valor) || 0} de vida temporária; alcance e deslocamento maiores.`] }),
   },
   'fortificacao-demoniaca': {
     ativavel: { rotulo: 'Em combate', valor: 'Turnos' },
@@ -119,10 +120,12 @@ export const EFEITOS = {
   'feiticaria-superior': { efeito: ({ nivel }) => ({ pericias: { feiticaria: metade(nivel) }, cd: metade(nivel) }) },
   'poder-destrutivo': { efeito: () => ({ notas: ['Poder Destrutivo: +4 de dano ao acertar golpes físicos.'] }) },
   titanificacao: {
-    ativavel: { rotulo: 'Titã (5 m)' },
-    efeito: ({ nivel, M }) => {
+    // Ao ativar, rola Xd12 + nível (X = bônus de Con) como vida temporária; +X de CA e de dano.
+    ativavel: { rotulo: 'Titã (5 m)', rolar: ({ nivel, M }) => `${Math.max(1, M('con'))}d12+${nivel}`, valor: 'Vida temporária' },
+    efeito: ({ valor, M }) => {
       const x = Math.max(1, M('con'));
-      return { ca: x, dano: x, notas: [`Titanificação: ${x}d12 + ${nivel} de vida temporária; +${x} de CA e de dano em golpes totalmente físicos.`] };
+      const v = Number(valor) || 0;
+      return { pv: v, ca: x, dano: x, notas: [`Titanificação: +${v} de vida temporária; +${x} de CA e de dano em golpes totalmente físicos.`] };
     },
   },
   'branco-superior': { efeito: () => ({ notas: ['O Branco Superior: +10 PE e +12 PV (já somados).'] }) },

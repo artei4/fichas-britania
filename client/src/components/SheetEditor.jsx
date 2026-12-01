@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -209,6 +209,30 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? cb.peMax) / (cb.peMax || 1)) * 100));
   const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([, e]) => e?.ativavel);
   const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+  // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
+  async function alternaEfeito(c, e, patch) {
+    const a = e.ativavel;
+    if (a?.rolar && 'ativo' in patch) {
+      if (patch.ativo) {
+        const r = await onRoll(`${c.nome}: vida temporária`, a.rolar(ctxEfeitos(ficha)));
+        const v = Number(r?.total) || 0;
+        update((f) => ({
+          ...f,
+          pvAtual: (f.pvAtual ?? cb.pvMax) + v,
+          caracteristicas: f.caracteristicas.map((x) => (x.id === c.id ? { ...x, ativo: true, valor: v } : x)),
+        }));
+      } else {
+        const v = Number(c.valor) || 0;
+        update((f) => ({
+          ...f,
+          pvAtual: Math.max(0, Math.min((f.pvAtual ?? cb.pvMax) , cb.pvMax - v)),
+          caracteristicas: f.caracteristicas.map((x) => (x.id === c.id ? { ...x, ativo: false, valor: 0 } : x)),
+        }));
+      }
+      return;
+    }
+    if (c.id) setCarac(c.id, patch);
+  }
 
   return (
     <div className={'sheet' + (compact ? ' compact' : '')} style={varsDaRaca(ficha.raca)}>
@@ -349,7 +373,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {ativaveis.length > 0 && (
               <div className="effect-toggles">
                 {ativaveis.map(([c, e]) => (
-                  <ToggleEfeito key={c.id} c={c} e={e} d={d} onChange={(patch) => setCarac(c.id, patch)} />
+                  <ToggleEfeito key={c.id} c={c} e={e} d={d} onChange={(patch) => alternaEfeito(c, e, patch)} />
                 ))}
               </div>
             )}
@@ -561,7 +585,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       </select>
                     </label>
                   )}
-                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={set} />}
+                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
@@ -783,9 +807,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         <details>
           <summary>Como foi calculado</summary>
           <ul className="small">
-            <li>Força = (PV {d.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }))}) × Nv {d.nivel}</li>
-            <li>Magia = (PE {d.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }))}) × Nv {d.nivel}</li>
-            <li>Espírito = CD {d.cd} + (Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }))}) × Nv {d.nivel} + características {d.poder.bonusCarac}</li>
+            <li>Força = (PV {d.calc.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.calc.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }) + (d.calc.periciasExtra.fortitude || 0))}) × Nv {d.nivel}</li>
+            <li>Magia = (PE {d.calc.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }) + (d.calc.periciasExtra.feiticaria || 0))}) × Nv {d.nivel}</li>
+            <li>Espírito = CD {d.calc.cd} + (Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.calc.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }) + (d.calc.periciasExtra.vontade || 0))}) × Nv {d.nivel} + características {d.poder.bonusCarac}</li>
             <li>Ser mestre numa perícia conta como duas treinadas.</li>
           </ul>
         </details>

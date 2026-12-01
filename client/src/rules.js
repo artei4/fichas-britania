@@ -341,7 +341,6 @@ export function derivados(ficha) {
     sugerido: { pv, pe, rd, ca, cd },
   };
   out.atencao = 10 + bonusPericia(ficha, periciaPorId(ficha, 'percepcao') || { atributo: 'sab' }) + ep.atencao;
-  out.poder = calculoPoder(ficha, out);
   // Valores de combate: base + itens equipados + efeitos ativados (não mudam o Nível de Poder).
   const base = {
     pvMax: out.pvMax, peMax: out.peMax, ca: out.ca, rd: out.rd, cd: out.cd,
@@ -361,6 +360,17 @@ export function derivados(ficha) {
     dados: ep.dados + ea.dados,
     notas: [...ep.notas, ...ea.notas],
   };
+  // O Nível de Poder usa os valores com os efeitos ativados (sem itens na CA, que entra como CA base).
+  out.calc = {
+    nivel,
+    pvMax: out.pvMax + ea.pv,
+    peMax: Math.max(0, out.peMax + ea.pe),
+    ca: out.ca + ea.ca,
+    rd: out.rd + ea.rd,
+    cd: out.cd + ea.cd,
+    periciasExtra: ea.pericias,
+  };
+  out.poder = calculoPoder(ficha, out.calc);
   return out;
 }
 
@@ -377,7 +387,7 @@ export function calculoPoder(ficha, d) {
   const v = (a) => valorAtributo(ficha, a);
   const per = (id) => {
     const p = periciaPorId(ficha, id);
-    return p ? bonusPericia(ficha, p) : 0;
+    return (p ? bonusPericia(ficha, p) : 0) + (d.periciasExtra?.[id] || 0);
   };
   const treinadas = (ficha.pericias || []).reduce((s, p) => s + (p.mestre ? 2 : p.treinado ? 1 : 0), 0);
   const custoMagias = (ficha.magias || []).reduce((s, m) => s + (Number(m.custo) || 0), 0);
