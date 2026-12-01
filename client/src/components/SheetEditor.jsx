@@ -379,7 +379,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             )}
             {(cb.acerto || cb.dano || cb.dados) ? (
               <div className="effect-sums small">
-                {cb.acerto ? <span className="badge">Acerto {fmt(cb.acerto)}</span> : null}
+                {cb.acerto ? <span className="badge">Luta (acerto) {fmt(cb.acerto)}</span> : null}
                 {cb.dano ? <span className="badge">Dano {fmt(cb.dano)}</span> : null}
                 {cb.dados ? <span className="badge">+{cb.dados} dado(s) de dano</span> : null}
               </div>

@@ -201,6 +201,11 @@ export function ctxEfeitos(ficha) {
     racaVida: (r.vida || 0) + (sub.vida || 0), racaPe: (r.pe || 0) + (sub.pe || 0),
   };
 }
+// Regra do Arthur: "acerto" é a perícia Luta.
+function acertoEmLuta(t) {
+  if (t.acerto) t.pericias.luta = (t.pericias.luta || 0) + t.acerto;
+  return t;
+}
 const cachePassivos = new WeakMap();
 // Efeitos passivos (sempre valem e entram no Nível de Poder).
 export function efeitosPassivos(ficha) {
@@ -211,6 +216,7 @@ export function efeitosPassivos(ficha) {
     const e = efeitoDe(c);
     if (e && !e.ativavel) soma(total, e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao }));
   }
+  acertoEmLuta(total);
   cachePassivos.set(ficha, total);
   return total;
 }
@@ -225,7 +231,7 @@ function efeitosAtivos(ficha, base) {
       soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao, base }));
     }
   }
-  return total;
+  return acertoEmLuta(total);
 }
 
 export function pontosGastos(ficha) {

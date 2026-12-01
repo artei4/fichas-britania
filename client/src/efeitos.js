@@ -20,7 +20,7 @@ export const EFEITOS = {
         pe: -x, pv: x, ca: metade(x),
         acerto: 4 * k, dados: k,
         cd: nivel >= 5 ? 2 * k : 0, rd: nivel >= 5 ? k : 0,
-        notas: [`Arma Viva: −${x} PE, +${x} PV, +${metade(x)} CA${k ? `, +${k} dado(s) de dano e +${4 * k} de acerto` : ''}${nivel >= 5 && k ? `, +${2 * k} CD e +${k} RD` : ''}.`],
+        notas: [`Arma Viva: −${x} PE, +${x} PV, +${metade(x)} CA${k ? `, +${k} dado(s) de dano e +${4 * k} em Luta (acerto)` : ''}${nivel >= 5 && k ? `, +${2 * k} CD e +${k} RD` : ''}.`],
       };
     },
   },
