@@ -4,9 +4,12 @@ const fs = require('fs');
 const path = require('path');
 const { db, DATA_DIR } = require('./db');
 
-// Segredo da sessão: SESSION_SECRET (obrigatório na Vercel) ou um arquivo gerado localmente.
+// Segredo da sessão: SESSION_SECRET, ou derivado do endereço secreto do banco
+// (que já existe na Vercel), ou um arquivo gerado localmente.
 function loadSecret() {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (dbUrl) return crypto.createHmac('sha256', 'britania-sessao').update(dbUrl).digest('hex');
   if (process.env.VERCEL) throw new Error('Defina a variável SESSION_SECRET no projeto da Vercel.');
   const f = path.join(DATA_DIR, 'secret.key');
   if (!fs.existsSync(f)) fs.writeFileSync(f, crypto.randomBytes(48).toString('hex'), { mode: 0o600 });

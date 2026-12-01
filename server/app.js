@@ -452,6 +452,7 @@ app.delete('/api/tokens/:id', requireAuth, async (req, res) => {
 
 // Erros inesperados viram JSON
 app.use('/api', (err, _req, res, _next) => {
+  if (err.status === 400) return res.status(400).json({ error: err.message });
   console.error(err);
   res.status(500).json({ error: 'Erro no servidor. Tente de novo.' });
 });

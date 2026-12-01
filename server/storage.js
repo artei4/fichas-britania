@@ -18,6 +18,11 @@ async function saveImage(file) {
     const r = await put('uploads/' + name, file.buffer, { access: 'public', contentType: file.mimetype });
     return r.url;
   }
+  if (process.env.VERCEL) {
+    const e = new Error('Para enviar imagens, conecte um Vercel Blob (público) ao projeto e faça Redeploy.');
+    e.status = 400;
+    throw e;
+  }
   await fs.promises.writeFile(path.join(UPLOADS, name), file.buffer);
   return '/uploads/' + name;
 }
