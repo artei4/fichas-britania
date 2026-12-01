@@ -10,7 +10,7 @@ const { Server } = require('socket.io');
 const { db, insert } = require('./db');
 const { COOKIE, setSessionCookie, requireAuth, userFromToken, parseCookieHeader } = require('./auth');
 const { rollExpression } = require('./dice');
-const { saveImage, removeImage, isOurImage, UPLOADS, BLOB } = require('./storage');
+const { saveImage, removeImage, readImage, isOurImage, UPLOADS, BLOB } = require('./storage');
 const presence = require('./presence');
 const { sendMail, resetEmail } = require('./mailer');
 
@@ -24,6 +24,21 @@ presence.attachAdapter(io);
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 if (!BLOB) app.use('/uploads', express.static(UPLOADS, { maxAge: '7d' }));
+
+// Imagens da loja privada do Vercel Blob, entregues pelo próprio site (só para quem está logado).
+app.get(/^\/api\/img\/(uploads\/[a-f0-9]+\.[a-z]+)$/, requireAuth, async (req, res, next) => {
+  try {
+    const r = await readImage(req.params[0]);
+    if (!r) return res.status(404).end();
+    res.set('Content-Type', r.blob.contentType || 'application/octet-stream');
+    res.set('Cache-Control', 'private, max-age=604800, immutable');
+    res.set('X-Content-Type-Options', 'nosniff');
+    const { Readable } = require('stream');
+    Readable.fromWeb(r.stream).pipe(res);
+  } catch (e) {
+    next(e);
+  }
+});
 
 // Imagens ficam na memória e depois vão para o disco ou para o Vercel Blob.
 // Limite de 4 MB por causa do limite de corpo de requisição das funções da Vercel (4,5 MB).

@@ -15,7 +15,7 @@ Site para criar fichas do RPG de **Britânia** e jogar em mesas com mapa e token
 1. Importe este repositório na Vercel (Add New → Project). Deixe o **Root Directory vazio** (a raiz do repositório, não `client`) e o Framework Preset como **Other**. O `vercel.json` já define instalação, build e rotas.
 2. Na aba **Storage** do projeto, crie e conecte:
    - **Neon** (Postgres): cria a variável `DATABASE_URL`. As tabelas são criadas sozinhas no primeiro acesso.
-   - **Blob**: escolha acesso **público** ao criar; cria `BLOB_READ_WRITE_TOKEN` (mapas, tokens e retratos).
+   - **Blob**: pode ser privado (padrão) ou público; ao conectar, cria `BLOB_STORE_ID` ou `BLOB_READ_WRITE_TOKEN` (mapas, tokens e retratos). Imagens de loja privada são entregues pelo próprio site, só para quem está logado.
    - **Upstash for Redis** (Marketplace): cria `REDIS_URL`/`KV_URL`, usado para o tempo real funcionar entre várias instâncias.
 3. Em **Settings → Environment Variables**, crie `SESSION_SECRET` com um texto longo e aleatório (ex.: `openssl rand -hex 32`).
 4. Faça um novo deploy (Deployments → Redeploy) para ele pegar as variáveis.
