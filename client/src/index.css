@@ -394,3 +394,9 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .stat.buffed { border-color: var(--accent); }
 .stat.buffed .stat-val { color: var(--accent); }
 .badge.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* Calculador de dano */
+.calc-open { margin-top: .8rem; }
+.dmg-calc { margin-top: .9rem; border: 1px solid var(--line2); border-radius: 10px; padding: .8rem; background: var(--panel2); display: flex; flex-direction: column; gap: .5rem; }
+.dmg-calc .num { width: 6rem; }
+.dmg-steps { margin: 0; padding-left: 1.1rem; color: var(--muted); }
+.dmg-final { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: 1.05rem; }

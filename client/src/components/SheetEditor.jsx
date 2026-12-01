@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -363,6 +363,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {cb.notas.length > 0 && <ul className="effect-notes tiny">{cb.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </div>
         )}
+        <CalculadoraDano ficha={ficha} d={d} onAplicar={(v) => update((f) => ({ ...f, pvAtual: (f.pvAtual ?? cb.pvMax) - v }))} />
       </section>
 
       {/* Abas */}
@@ -914,6 +915,55 @@ function ToggleEfeito({ c, e, d, onChange }) {
           <input className="mini num" type="number" min={0} max={max} value={valor} onChange={(ev) => onChange({ valor: Math.max(0, Math.min(max ?? 999, Number(ev.target.value) || 0)) })} />
         </label>
       )}
+    </div>
+  );
+}
+
+// Bloco para digitar o dano recebido e ver quanto sobra depois das reduções.
+function CalculadoraDano({ ficha, d, onAplicar }) {
+  const [aberto, setAberto] = useState(false);
+  const [dano, setDano] = useState('');
+  const [tipo, setTipo] = useState('fisico');
+  const [rdNegada, setRdNegada] = useState('');
+  const [extra, setExtra] = useState('');
+  const [defensivo, setDefensivo] = useState(false);
+  const [resistencia, setResistencia] = useState(false);
+  const [semRd, setSemRd] = useState(false);
+  const temDefensivo = ficha.caracteristicas.some((c) => efeitoDe(c)?.dobraRd);
+  const temResist = ficha.caracteristicas.some((c) => efeitoDe(c)?.resistencia);
+  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd });
+  if (!aberto) return <button className="btn ghost small calc-open" onClick={() => setAberto(true)}>Calcular dano recebido</button>;
+  return (
+    <div className="dmg-calc">
+      <div className="section-head">
+        <strong>Dano recebido</strong>
+        <button className="btn ghost small" onClick={() => setAberto(false)}>Fechar</button>
+      </div>
+      <div className="field-row">
+        <label className="tiny">Dano<input className="num" type="number" inputMode="numeric" min={0} value={dano} onChange={(e) => setDano(e.target.value)} placeholder="0" autoFocus /></label>
+        <label className="tiny">Tipo
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="fisico">Físico</option>
+            <option value="parcial">Parcialmente mágico</option>
+            <option value="magico">Totalmente mágico</option>
+          </select>
+        </label>
+        <label className="tiny">RD negada<input className="mini num" type="number" min={0} value={rdNegada} onChange={(e) => setRdNegada(e.target.value)} placeholder="0" /></label>
+        <label className="tiny">Outras reduções<input className="mini num" type="number" min={0} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="0" /></label>
+      </div>
+      <div className="field-row">
+        <label className="check tiny"><input type="checkbox" checked={semRd} onChange={(e) => setSemRd(e.target.checked)} /> O ataque ignora RD (ex.: queimadura)</label>
+        {temDefensivo && <label className="check tiny"><input type="checkbox" checked={defensivo} onChange={(e) => setDefensivo(e.target.checked)} /> Dano do tipo do Estilo Defensivo</label>}
+        {temResist && <label className="check tiny"><input type="checkbox" checked={resistencia} onChange={(e) => setResistencia(e.target.checked)} /> Dano da afinidade que você resiste</label>}
+      </div>
+      <ul className="tiny dmg-steps">
+        <li>Dano: {Math.max(0, Number(dano) || 0)}</li>
+        {r.passos.map((p, i) => <li key={i}>− {p.valor} ({p.texto})</li>)}
+      </ul>
+      <div className="dmg-final">
+        <span>Dano final: <b>{r.final}</b></span>
+        <button className="btn primary small" disabled={!r.final} onClick={() => { onAplicar(r.final); setDano(''); }}>Tirar {r.final} dos PV</button>
+      </div>
     </div>
   );
 }

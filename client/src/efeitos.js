@@ -25,6 +25,9 @@ export const EFEITOS = {
     },
   },
   'bencao-protecao-espiritos': {
+    // Redução no calculador de dano.
+    reducao: ({ nivel }, dano, tipo) =>
+      tipo === 'parcial' ? Math.floor(dano / 4) + 2 * nivel : tipo === 'magico' ? Math.floor(dano / 2) + nivel : 0,
     efeito: ({ nivel }) => ({
       notas: [`Proteção dos Espíritos: ataques parcialmente mágicos −(¼ do dano + ${2 * nivel}); totalmente mágicos −(metade do dano + ${nivel}).`],
     }),
@@ -48,9 +51,10 @@ export const EFEITOS = {
     opcoes: { mana: 'Mana', resistencia: 'Resistência' },
     efeito: ({ nivel, opcao, peClasse, vidaBase, vidaNivel }) => {
       if (opcao === 'mana') {
+        // Regra do Arthur: soma o PE da classe mais uma vez; no nível 6 soma duas vezes (ex.: Lutador 4 → 8).
         const n6 = nivel >= 6;
         return {
-          pe: peClasse * nivel + (n6 ? peClasse * nivel : 0),
+          pe: n6 ? 2 * peClasse : peClasse,
           pericias: n6 ? { feiticaria: 4 } : {},
           cd: n6 ? 4 : 0,
           notas: n6 ? ['Treino Focado (Mana): +4 em Feitiçaria e na CD das magias.'] : [],
@@ -68,6 +72,12 @@ export const EFEITOS = {
   },
   'mente-disciplinada-v10': { efeito: () => ({ cd: 3 }) },
   'flexibilidade-sobre-humana': { efeito: ({ nivel }) => ({ atributos: { des: 2 }, pericias: { reflexo: nivel, atletismo: nivel } }) },
+
+  'conexao-espiritual-v8': {
+    // Resistência à afinidade escolhida: soma Sab/Int + nível na RD contra ela.
+    resistencia: ({ nivel, M }) => Math.max(M('sab'), M('int')) + nivel,
+    efeito: () => ({ notas: ['Conexão Espiritual: resistência a uma afinidade (use no calculador de dano).'] }),
+  },
 
   // ---------- Fada ----------
   'ler-mentes': { efeito: () => ({ pericias: { intuicao: 2, percepcao: 2 }, notas: ['Ler Mentes: vantagem em Intuição e Percepção.'] }) },
@@ -122,7 +132,7 @@ export const EFEITOS = {
   'estilo-certeiro': { efeito: ({ nivel }) => ({ pericias: { percepcao: metade(nivel) }, notas: [`Estilo Certeiro: alcance da arma +50% e +${nivel} em Pontaria.`] }) },
   'estilo-furtivo': { efeito: ({ nivel, M }) => ({ atencao: M('des'), notas: [`Estilo Furtivo: dois ataques furtivos por turno, +${nivel} neles.`] }) },
   'estilo-destruidor': { efeito: ({ nivel, M }) => ({ dano: M('for'), notas: [`Estilo Destruidor: nega ${nivel} de RD.`] }) },
-  'estilo-defensivo': { efeito: () => ({ notas: ['Estilo Defensivo: dobro de RD contra um tipo de dano físico; escudos e armaduras sem penalidade.'] }) },
+  'estilo-defensivo': { dobraRd: true, efeito: () => ({ notas: ['Estilo Defensivo: dobro de RD contra um tipo de dano físico; escudos e armaduras sem penalidade.'] }) },
 };
 
 // Dança da Terra: acumula a cada acerto.

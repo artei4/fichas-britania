@@ -188,7 +188,7 @@ export function efeitoDe(c) {
   const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
   return id ? EFEITOS[id] : null;
 }
-function ctxEfeitos(ficha) {
+export function ctxEfeitos(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
   const M = (a) => mod(valorBruto(ficha, a));
   const c = CLASSES[ficha.classe] || CLASSES.lutador;
@@ -474,4 +474,39 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
     out.push({ aba: 'caracteristicas', texto: 'Escolha o seu Estilo de Combate (nível 4).' });
   }
   return out;
+}
+
+// ---------- Calculador de dano recebido ----------
+// tipo: 'fisico' | 'parcial' (parcialmente mágico) | 'magico' (totalmente mágico)
+// opts: { rdNegada, extra, defensivo (dano do tipo do Estilo Defensivo), resistencia (contra a afinidade resistida), semRd }
+export function calculaDano(ficha, d, dano, tipo, opts = {}) {
+  const passos = [];
+  let restante = Math.max(0, Number(dano) || 0);
+  const ctx = ctxEfeitos(ficha);
+  for (const c of ficha.caracteristicas || []) {
+    const e = efeitoDe(c);
+    if (e?.reducao) {
+      const r = Math.min(restante, e.reducao(ctx, restante, tipo));
+      if (r > 0) { passos.push({ texto: c.nome, valor: r }); restante -= r; }
+    }
+  }
+  if (!opts.semRd) {
+    let rd = Math.max(0, d.combate.rd - Math.max(0, Number(opts.rdNegada) || 0));
+    const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
+    if (defensivo) rd *= 2;
+    const r = Math.min(restante, rd);
+    if (r > 0) { passos.push({ texto: 'RD' + (defensivo ? ' (dobrada pelo Estilo Defensivo)' : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+  }
+  if (opts.resistencia) {
+    for (const c of ficha.caracteristicas || []) {
+      const e = efeitoDe(c);
+      if (e?.resistencia) {
+        const r = Math.min(restante, e.resistencia(ctx));
+        if (r > 0) { passos.push({ texto: c.nome, valor: r }); restante -= r; }
+      }
+    }
+  }
+  const extra = Math.min(restante, Math.max(0, Number(opts.extra) || 0));
+  if (extra > 0) { passos.push({ texto: 'Outras reduções', valor: extra }); restante -= extra; }
+  return { final: restante, passos };
 }
