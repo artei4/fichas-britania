@@ -966,10 +966,11 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
   const [busca, setBusca] = useState('');
   const [todas, setTodas] = useState(false);
   const [aberto, setAberto] = useState(false);
+  const [tipos, setTipos] = useState({});
   const tem = new Set((ficha.caracteristicas || []).map((c) => c.catalogo).filter(Boolean));
   const q = busca.trim().toLowerCase();
   const lista = catalogo.filter((x) => {
-    if (tem.has(x.id)) return false;
+    if (tem.has(x.id) && !x.repetivel) return false;
     if (q) return (x.nome + ' ' + x.categoria + ' ' + x.descricao).toLowerCase().includes(q);
     if (todas) return true;
     if (x.raca) return x.raca === ficha.raca && (!x.subtipo || x.subtipo === ficha.subtipo);
@@ -991,7 +992,20 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
               <strong>{x.nome}</strong> <span className="tiny muted">{x.categoria} · {TIPOS_CARACTERISTICA[ehBencao(x.nome) ? 'especial' : x.tipo]?.nome}</span>
               <p className="tiny">{x.descricao}</p>
             </div>
-            <button className="btn small" onClick={() => onAdd(x)}>Adicionar</button>
+            {x.pedeTipo ? (
+              <form className="field-row" onSubmit={(e) => {
+                e.preventDefault();
+                const t = (tipos[x.id] || '').trim();
+                if (!t) return;
+                onAdd({ ...x, nome: `${x.nome} a ${t}` });
+                setTipos({ ...tipos, [x.id]: '' });
+              }}>
+                <input style={{ width: 150 }} aria-label={x.pedeTipo} placeholder={x.pedeTipo + ' (ex.: Fogo)'} value={tipos[x.id] || ''} onChange={(e) => setTipos({ ...tipos, [x.id]: e.target.value })} />
+                <button className="btn small" disabled={!(tipos[x.id] || '').trim()}>Adicionar</button>
+              </form>
+            ) : (
+              <button className="btn small" onClick={() => onAdd(x)}>Adicionar</button>
+            )}
           </div>
         ))}
       </div>

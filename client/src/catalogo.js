@@ -101,7 +101,7 @@ export const CARACTERISTICAS = [
   c('afinidade-vento', 'Afinidade de Vento', 'extra', 'Afinidade Mágica', 'Alcance aumentado pela metade e 1d6 + mod. Int/Sab de dano em alvos próximos ao principal (até metade do nível).'),
   c('afinidade-terra', 'Afinidade da Terra', 'extra', 'Afinidade Mágica', 'Nega RD igual a metade do bônus mental mais forte (totalmente mágicas) ou ao bônus inteiro (parcialmente mágicas). Custam 1 PE a menos.', { racaBase: ['gigante'] }),
   c('afinidade-gelo', 'Afinidade do Gelo', 'extra', 'Afinidade Mágica', 'Magias dessa afinidade podem causar a condição Congelado.'),
-  c('resistencia', 'Resistência', 'extra', 'Resistência', 'Reduz com mais facilidade um tipo de dano. Escreva qual tipo.'),
+  c('resistencia', 'Resistência', 'extra', 'Resistência', 'Contra um tipo de dano: corta o dano pela metade (para baixo) e dobra a RD. Pode ser escolhida mais de uma vez, uma para cada tipo de dano.', { repetivel: true, pedeTipo: 'Tipo de dano' }),
   // ---------- Características da Magia (Especiais) ----------
   c('tipo-destruicao', 'Tipo Destruição', 'magica', 'Característica da Magia', 'Poder mágico com propriedades destrutivas, como trovão, chama ou uma força sombria.'),
   c('tipo-mudanca', 'Tipo de Mudança', 'magica', 'Característica da Magia', 'Modifica as propriedades da matéria ou da magia (peso, dureza, água em gelo...).'),
