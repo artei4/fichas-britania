@@ -1,5 +1,5 @@
-import { ehBencao, CARACTERISTICAS } from './catalogo';
-import { EFEITOS, VAZIO, soma } from './efeitos';
+import { ehBencao, CARACTERISTICAS } from './catalogo.js';
+import { EFEITOS, VAZIO, soma } from './efeitos.js';
 
 // Regras do sistema de Britânia, tiradas do livro de regras do grupo.
 // Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
@@ -350,6 +350,10 @@ export function derivados(ficha) {
   // Valores de combate: base + itens equipados + efeitos ativados (não mudam o Nível de Poder).
   const base = {
     pvMax: out.pvMax, peMax: out.peMax, ca: out.ca, rd: out.rd, cd: out.cd,
+    // PE máximo que a ficha teria no nível 4 (para efeitos que só contam o PE ganho do nível 5 em diante).
+    get pe4() {
+      return nivel >= 5 ? derivados({ ...ficha, nivel: 4, caracteristicas: (ficha.caracteristicas || []).map((c) => ({ ...c, ativo: false })) }).peMax : out.peMax;
+    },
     pericia: (id) => bonusPericia(ficha, periciaPorId(ficha, id) || { atributo: 'con' }),
   };
   const ea = efeitosAtivos(ficha, base);

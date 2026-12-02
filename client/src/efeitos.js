@@ -16,11 +16,15 @@ export const EFEITOS = {
     efeito: ({ nivel, valor, base }) => {
       const x = Math.max(0, Math.min(Number(valor) || 0, base.peMax - 1));
       const k = Math.floor(x / 3);
+      // Nv5 (regra do Arthur): o bônus de CD/RD só conta o PE reduzido que veio do nível 5 em diante,
+      // ou seja, a parte do PE máximo acima do que a ficha tinha no nível 4.
+      const pe5 = nivel >= 5 ? Math.max(0, base.peMax - base.pe4) : 0;
+      const k5 = Math.floor(Math.min(x, pe5) / 3);
       return {
         pe: -x, pv: x, ca: metade(x),
         acerto: 4 * k, dados: k,
-        cd: nivel >= 5 ? 2 * k : 0, rd: nivel >= 5 ? k : 0,
-        notas: [`Arma Viva: −${x} PE, +${x} PV, +${metade(x)} CA${k ? `, +${k} dado(s) de dano e +${4 * k} em Luta (acerto)` : ''}${nivel >= 5 && k ? `, +${2 * k} CD e +${k} RD` : ''}.`],
+        cd: 2 * k5, rd: k5,
+        notas: [`Arma Viva: −${x} PE, +${x} PV, +${metade(x)} CA${k ? `, +${k} dado(s) de dano e +${4 * k} em Luta (acerto)` : ''}${k5 ? `, +${2 * k5} CD e +${k5} RD (conta ${Math.min(x, pe5)} PE do nível 5 em diante)` : ''}.`],
       };
     },
   },
