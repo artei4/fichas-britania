@@ -135,7 +135,7 @@ export default function Home() {
       {compartilhadas.length > 0 && (
         <section>
           <div className="section-head">
-            <div><span className="eyebrow">SÓ PARA VER</span><h2>Compartilhadas comigo</h2></div>
+            <div><span className="eyebrow">DE OUTROS JOGADORES</span><h2>Compartilhadas comigo</h2></div>
           </div>
           <div className="grid-cards">
             {compartilhadas.map((c) => {
@@ -147,6 +147,7 @@ export default function Home() {
                     <strong>{c.name}</strong>
                     <div className="muted small">de {c.owner_name} · {RACAS[c.data.raca]?.nome} · {CLASSES[c.data.classe]?.nome} · Nv {d.nivel}</div>
                     <div className="small">Poder total <strong>{d.poder.total.toLocaleString('pt-BR')}</strong></div>
+                    <span className="badge">{c.pode_editar ? 'Você pode editar' : 'Só para ver'}</span>
                   </div>
                 </Link>
               );

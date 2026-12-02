@@ -64,6 +64,7 @@ export default function Sheet() {
 function Compartilhar({ id, onClose }) {
   const [lista, setLista] = useState(null);
   const [nome, setNome] = useState('');
+  const [podeEditar, setPodeEditar] = useState(false);
   const [error, setError] = useState('');
   const [copiado, setCopiado] = useState(false);
   const carrega = () => api(`/characters/${id}/shares`).then(setLista).catch((e) => setError(e.message));
@@ -76,12 +77,17 @@ function Compartilhar({ id, onClose }) {
     e.preventDefault();
     setError('');
     try {
-      await api(`/characters/${id}/shares`, { method: 'POST', body: { username: nome.trim() } });
+      await api(`/characters/${id}/shares`, { method: 'POST', body: { username: nome.trim(), podeEditar } });
       setNome('');
+      setPodeEditar(false);
       carrega();
     } catch (err) {
       setError(err.message);
     }
+  }
+  async function mudaEdicao(u, valor) {
+    await api(`/characters/${id}/shares`, { method: 'POST', body: { username: u.username, podeEditar: valor } });
+    carrega();
   }
   async function tirar(u) {
     await api(`/characters/${id}/shares/${u.id}`, { method: 'DELETE' });
@@ -102,9 +108,10 @@ function Compartilhar({ id, onClose }) {
         <h3>Compartilhar ficha</h3>
         <button className="btn ghost small" onClick={onClose}>Fechar</button>
       </div>
-      <p className="small muted">Digite o nome de usuário do mestre ou de outro jogador. Ele vê a ficha em “Compartilhadas comigo”, mas não pode editar.</p>
+      <p className="small muted">Digite o nome de usuário do mestre ou de outro jogador. A pessoa vê a ficha em “Compartilhadas comigo”. Marque “Pode editar” se ela também puder mudar a ficha.</p>
       <form className="field-row" onSubmit={adicionar}>
         <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <label className="check small"><input type="checkbox" checked={podeEditar} onChange={(e) => setPodeEditar(e.target.checked)} /> Pode editar</label>
         <button className="btn primary small" disabled={!nome.trim()}>Compartilhar</button>
       </form>
       {error && <div className="error">{error}</div>}
@@ -113,6 +120,7 @@ function Compartilhar({ id, onClose }) {
           {lista.map((u) => (
             <li key={u.id} className="field-row" style={{ justifyContent: 'space-between' }}>
               <strong>{u.username}</strong>
+              <label className="check small"><input type="checkbox" checked={!!Number(u.pode_editar)} onChange={(e) => mudaEdicao(u, e.target.checked)} /> Pode editar</label>
               <button type="button" className="btn ghost small" onClick={() => tirar(u)}>Parar de compartilhar</button>
             </li>
           ))}

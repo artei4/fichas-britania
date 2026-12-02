@@ -205,19 +205,19 @@ async function canAccessChar(userId, charId) {
      WHERE m.character_id = ? AND m.status = 'member' AND t.master_id = ?`,
     [charId, userId]
   );
-  const shared = await db.get('SELECT 1 AS x FROM character_shares WHERE character_id = ? AND user_id = ?', [charId, userId]);
-  return { c, owner: false, master: !!asMaster, shared: !!shared };
+  const shared = await db.get('SELECT pode_editar FROM character_shares WHERE character_id = ? AND user_id = ?', [charId, userId]);
+  return { c, owner: false, master: !!asMaster, shared: !!shared, sharedEdit: !!Number(shared?.pode_editar) };
 }
 
 // ---------- Compartilhar fichas (só para ver) ----------
 app.get('/api/characters/shared', requireAuth, async (req, res) => {
   const rows = await db.all(
-    `SELECT c.*, u.username AS owner_name FROM character_shares s
+    `SELECT c.*, u.username AS owner_name, s.pode_editar FROM character_shares s
      JOIN characters c ON c.id = s.character_id JOIN users u ON u.id = c.user_id
      WHERE s.user_id = ? ORDER BY c.updated_at DESC`,
     [req.user.id]
   );
-  res.json(rows.map((r) => ({ ...charRow(r), owner_name: r.owner_name })));
+  res.json(rows.map((r) => ({ ...charRow(r), owner_name: r.owner_name, pode_editar: !!Number(r.pode_editar) })));
 });
 const donoDaFicha = async (req, res) => {
   const c = await getChar(Number(req.params.id));
@@ -230,7 +230,7 @@ const donoDaFicha = async (req, res) => {
 app.get('/api/characters/:id/shares', requireAuth, async (req, res) => {
   const c = await donoDaFicha(req, res);
   if (!c) return;
-  res.json(await db.all('SELECT u.id, u.username FROM character_shares s JOIN users u ON u.id = s.user_id WHERE s.character_id = ? ORDER BY lower(u.username)', [c.id]));
+  res.json(await db.all('SELECT u.id, u.username, s.pode_editar FROM character_shares s JOIN users u ON u.id = s.user_id WHERE s.character_id = ? ORDER BY lower(u.username)', [c.id]));
 });
 app.post('/api/characters/:id/shares', requireAuth, async (req, res) => {
   const c = await donoDaFicha(req, res);
@@ -239,8 +239,10 @@ app.post('/api/characters/:id/shares', requireAuth, async (req, res) => {
   const u = await db.get('SELECT id, username FROM users WHERE lower(username) = ?', [nome]);
   if (!u) return res.status(404).json({ error: 'Não achei nenhuma conta com esse nome de usuário.' });
   if (u.id === req.user.id) return res.status(400).json({ error: 'Essa ficha já é sua.' });
+  const editar = req.body.podeEditar ? 1 : 0;
   const ja = await db.get('SELECT 1 AS x FROM character_shares WHERE character_id = ? AND user_id = ?', [c.id, u.id]);
-  if (!ja) await db.run('INSERT INTO character_shares (character_id, user_id) VALUES (?, ?)', [c.id, u.id]);
+  if (ja) await db.run('UPDATE character_shares SET pode_editar = ? WHERE character_id = ? AND user_id = ?', [editar, c.id, u.id]);
+  else await db.run('INSERT INTO character_shares (character_id, user_id, pode_editar) VALUES (?, ?, ?)', [c.id, u.id, editar]);
   io.to('user:' + u.id).emit('lobby:changed');
   res.json({ ok: true, id: u.id, username: u.username });
 });
@@ -278,18 +280,18 @@ app.post('/api/characters', requireAuth, async (req, res) => {
 });
 
 app.get('/api/characters/:id', requireAuth, async (req, res) => {
-  const { c, owner, master, shared } = await canAccessChar(req.user.id, Number(req.params.id));
+  const { c, owner, master, shared, sharedEdit } = await canAccessChar(req.user.id, Number(req.params.id));
   if (!c) return res.status(404).json({ error: 'Ficha não encontrada.' });
   if (!owner && !master && !shared) return res.status(403).json({ error: 'Sem acesso a esta ficha.' });
   const u = await db.get('SELECT username FROM users WHERE id = ?', [c.user_id]);
-  res.json({ ...charRow(c), owner_name: u?.username, can_edit: !!(owner || master), is_owner: !!owner });
+  res.json({ ...charRow(c), owner_name: u?.username, can_edit: !!(owner || master || sharedEdit), is_owner: !!owner });
 });
 
 app.put('/api/characters/:id', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
-  const { c, owner, master } = await canAccessChar(req.user.id, id);
+  const { c, owner, master, sharedEdit } = await canAccessChar(req.user.id, id);
   if (!c) return res.status(404).json({ error: 'Ficha não encontrada.' });
-  if (!owner && !master) return res.status(403).json({ error: 'Sem acesso a esta ficha.' });
+  if (!owner && !master && !sharedEdit) return res.status(403).json({ error: 'Sem permissão para editar esta ficha.' });
   const data = req.body.data || {};
   await db.run('UPDATE characters SET name = ?, data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
     String(data.nome || 'Sem nome').slice(0, 80), JSON.stringify(data), id,

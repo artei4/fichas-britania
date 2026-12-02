@@ -83,6 +83,7 @@ const MIGRATIONS = [
   'ALTER TABLE users ADD COLUMN email TEXT',
   'CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email))',
   'ALTER TABLE users ADD COLUMN ve_bencaos INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE character_shares ADD COLUMN pode_editar INTEGER NOT NULL DEFAULT 0',
 ];
 
 const SCHEMA_PG =

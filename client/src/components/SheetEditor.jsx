@@ -370,7 +370,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               ))}
             </div>
           )}
-          {meta && !meta.is_owner && <div className="small muted">{somenteLeitura ? `Ficha de ${meta.owner_name}, compartilhada com você (só para ver).` : `Ficha de ${meta.owner_name} (você edita como mestre).`}</div>}
+          {meta && !meta.is_owner && <div className="small muted">{somenteLeitura ? `Ficha de ${meta.owner_name}, compartilhada com você (só para ver).` : `Ficha de ${meta.owner_name} (você pode editar).`}</div>}
         </div>
         </div>
       </section>
