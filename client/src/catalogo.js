@@ -23,7 +23,7 @@ export const CARACTERISTICAS = [
   c('afinidade-espiritual', 'Afinidade Espiritual', 'raca', 'Espírito', 'Afinidade com o elemento do seu espírito: magias dessa afinidade custam metade (arredondado para cima).', { raca: 'espirito' }),
   c('conexao-espiritual-v8', 'Conexão Espiritual v8', 'raca', 'Espírito', 'Duas magias têm o limite de gasto de PE e os efeitos aumentados. Escolha uma afinidade para ter resistência: soma Sab/Int + nível na RD contra ela.', { raca: 'espirito' }),
   // ---------- Dragônico ----------
-  c('bafos', 'Bafos', 'raca', 'Dragônico', 'Começa com 1 bafo elemental (Fogo, Gelo, Raio, Vento, Água) e aprende outro a cada 5 níveis. Dano 1d12 + Sab/Int + efeito do elemento. A cada 2 níveis o bafo recebe uma melhora.', { raca: 'dragonico' }),
+  c('bafos', 'Bafos', 'raca', 'Dragônico', 'Capacidade de soltar bafos sem precisar de afinidade. Começa com 1 bafo elemental (Fogo, Gelo, Raio, Vento, Água) e aprende outro a cada 5 níveis. Cada bafo fica na aba Magias (não ocupa slot, mas soma no Nível de Magia). Dano 1d12 + Sab/Int + efeito do elemento. A cada 2 níveis o bafo recebe uma melhora.', { raca: 'dragonico' }),
   c('formas', 'Formas', 'raca', 'Dragônico', 'Humanoide: RD = metade do nível, voo 9 m, metade dos bafos, −40% nos dados dos bafos, mistura bafos e magias, soma metade do nível em Feitiçaria. Bestial: RD = nível, 18 m de deslocamento, +40% nos dados dos bafos, metade do nível em Fortitude e Luta; mais fácil de acertar e precisa de teste de Feitiçaria para magias.', { raca: 'dragonico' }),
   // ---------- Fada ----------
   c('ler-mentes', 'Ler Mentes', 'raca', 'Fada', 'Lê a mente das pessoas: vantagem e +2 em testes de Intuição e Percepção.', { raca: 'fada' }),

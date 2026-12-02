@@ -55,6 +55,16 @@ function aplicaRaca(prev, f) {
 // Perícias que alguma cor de demônio treina.
 const GRATIS_CORES = [...new Set(Object.values(RACAS.demonio.subtipos).flatMap((s) => s.periciaGratis || []))];
 
+// Bafos do Dragônico: só a capacidade "Bafos" é característica; cada bafo com elemento é uma magia da raça.
+const ehBafoEspecifico = (c) => !c.base && c.catalogo !== 'bafos' && /^bafo\s+\S/i.test((c.nome || '').trim());
+const ELEMENTOS_BAFO = {
+  Fogo: 'O alvo faz Fortitude contra sua CD; se falhar, leva 1d4 de dano de fogo em todos os turnos dele.',
+  Gelo: 'O alvo faz Fortitude quando tentar se mexer; se falhar, uma parte do corpo congela e ele perde metade do alcance e do deslocamento.',
+  Raio: 'O alvo faz Fortitude contra sua CD; se falhar, fica atordoado (−2 em todos os testes) até você atacá-lo de novo.',
+  Vento: 'Perfura a defesa: o alvo ignora RD igual ao seu nível + Sab/Int.',
+  'Água': 'Sai como um jato d’água e destrói a proteção do oponente: +1d6 de dano.',
+};
+
 // Garante que fichas antigas tenham todos os campos novos.
 function normaliza(data) {
   const base = novaFicha();
@@ -84,6 +94,12 @@ function normaliza(data) {
   if (!data.baseAplicada) {
     f.caracteristicas = sincronizaBase(f);
     f.baseAplicada = true;
+  }
+  // Bafos de um elemento (ex.: "Bafo de Fogo") escritos como característica vão para as Magias.
+  const bafos = (f.caracteristicas || []).filter(ehBafoEspecifico);
+  if (bafos.length) {
+    f.caracteristicas = f.caracteristicas.filter((c) => !ehBafoEspecifico(c));
+    f.magias = [...(f.magias || []), ...bafos.map((c) => ({ id: uid(), nome: c.nome.trim(), custo: 1, acao: 'Comum', dano: '1d12', descricao: c.descricao || '', racial: true, bafo: true, extra: false }))];
   }
   return f;
 }
@@ -620,7 +636,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <span className="badge">+{d.poder.bonusCarac} Espírito</span>
           </div>
           <p className="small muted">
-            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.
+            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.{ficha.raca === 'dragonico' && ' Cada bafo com elemento (ex.: Bafo de Fogo) fica na aba Magias.'}
             Evoluções com o mesmo nome (v3, v6) contam uma vez só.
           </p>
           <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
@@ -734,6 +750,28 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               <textarea rows={3} placeholder="O que a sua inata faz, antes das magias derivadas" value={ficha.inata?.efeito || ''} onChange={(e) => update((f) => ({ ...f, inata: { ...(f.inata || {}), efeito: e.target.value } }))} />
             </label>
           </div>
+          {ficha.raca === 'dragonico' && (() => {
+            const meus = ficha.magias.filter((m) => m.bafo);
+            const limite = 1 + Math.floor(d.nivel / 5);
+            const bonus = Math.max(mod(valorAtributo(ficha, 'sab')), mod(valorAtributo(ficha, 'int')));
+            const faltam = Object.keys(ELEMENTOS_BAFO).filter((el) => !meus.some((m) => (m.nome || '').toLowerCase().includes(el.toLowerCase())));
+            return (
+              <div className="slots-box bafos-box">
+                <div className="slots-head">
+                  <strong>Bafos</strong>
+                  <span className={meus.length > limite ? 'badge warn' : 'badge'}>{meus.length} de {limite}</span>
+                </div>
+                <p className="tiny muted">Cada bafo é uma magia da raça: não ocupa slot, mas o PE dele soma no Nível de Magia. Começa com 1 e aprende outro a cada 5 níveis. Dano 1d12 + Sab/Int.</p>
+                {meus.length < limite && faltam.length > 0 && (
+                  <div className="actions">
+                    {faltam.map((el) => (
+                      <button key={el} type="button" className="btn small" onClick={() => update((f) => ({ ...f, magias: [...f.magias, { id: uid(), nome: `Bafo de ${el}`, custo: 1, acao: 'Comum', dano: `1d12${bonus ? fmt(bonus) : ''}`, descricao: ELEMENTOS_BAFO[el], racial: true, bafo: true, extra: false }] }))}>+ Bafo de {el}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           <div className="slots-box">
             <div className="slots-head">
               <strong>Espaços de magia</strong>
