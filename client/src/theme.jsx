@@ -37,7 +37,7 @@ export function Icon({ name, className = '' }) {
 }
 export function Emblem({ size = 'h-12 w-12' }) {
   const [error, setError] = useState(false);
-  return <span className={"emblem " + size}>{error ? <Icon name="shield" /> : <img src="/images/simbolo-britania.jpg" onError={() => setError(true)} alt="Símbolo de Britânia" />}</span>;
+  return <span className={"emblem " + size}>{error ? <Icon name="shield" /> : <img src="/images/simbolo-britania.webp" width="350" height="200" decoding="async" onError={() => setError(true)} alt="Símbolo de Britânia" />}</span>;
 }
 export function Scenery({ motif }) {
   return <svg viewBox="530 -35 720 420" preserveAspectRatio="xMidYMid meet" aria-hidden="true" className="scenery">

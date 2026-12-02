@@ -327,6 +327,21 @@ export function derivados(ficha) {
   if (ficha.classe === 'mago') cd += M('int') + M('sab');
   if (ficha.classe === 'desbravador' && ficha.desbravadorInt) cd += M('int');
   cd += Number(aj.cd) || 0;
+  // Somas extras na CD escolhidas pelo jogador (bônus do mestre, perícias etc.).
+  const cdExtras = [];
+  for (const x of ficha.cdExtras || []) {
+    let val = 0;
+    if (x.fonte === 'fixo') val = Number(x.valor) || 0;
+    else if (x.fonte === 'nivel') val = nivel;
+    else if (x.fonte?.startsWith('mod:')) val = M(x.fonte.slice(4));
+    else if (x.fonte?.startsWith('per:')) {
+      const p = periciaPorId(ficha, x.fonte.slice(4));
+      val = p ? bonusPericia(ficha, p) : 0;
+    }
+    if (x.fonte !== 'fixo') val *= Number(x.vezes) || 1;
+    cdExtras.push({ ...x, total: val });
+    cd += val;
+  }
 
   // Efeitos passivos das características
   const ep = efeitosPassivos(ficha);
@@ -345,6 +360,7 @@ export function derivados(ficha) {
     caTotal: pick('ca', ca) + caItens,
     cd: pick('cd', cd),
     sugerido: { pv, pe, rd, ca, cd },
+    cdExtras,
   };
   out.atencao = 10 + bonusPericia(ficha, periciaPorId(ficha, 'percepcao') || { atributo: 'sab' }) + ep.atencao;
   // Valores de combate: base + itens equipados + efeitos ativados (não mudam o Nível de Poder).

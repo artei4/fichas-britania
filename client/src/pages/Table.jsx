@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, getSocket } from '../api';
+import { api, getSocket, reduzImagem } from '../api';
 import { useAuth } from '../App';
 import MapBoard from '../components/MapBoard';
 import SheetEditor from '../components/SheetEditor';
@@ -375,7 +375,7 @@ function TokensPanel({ t, user, myChars, myCharId, snap, setSnap, onSelect, canM
       form.append('label', label || 'Token');
       form.append('color', color);
       form.append('size', size);
-      if (file) form.append('image', file);
+      if (file) form.append('image', await reduzImagem(file, 256));
     }
     try {
       await api(`/tables/${t.id}/tokens`, { method: 'POST', form });
@@ -470,7 +470,7 @@ function MasterPanel({ t, reload }) {
     const f = e.target.files?.[0];
     if (!f) return;
     const form = new FormData();
-    form.append('image', f);
+    form.append('image', await reduzImagem(f, 2400, 0.9));
     try {
       await api(`/tables/${t.id}/map`, { method: 'POST', form });
       setMsg('Mapa atualizado.');

@@ -1,13 +1,14 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { Suspense, createContext, lazy, useContext, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api, closeSocket, getSocket } from './api';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Sheet from './pages/Sheet';
-import Table from './pages/Table';
-import Regras from './pages/Regras';
-import ResetPassword from './pages/ResetPassword';
-import Conta from './pages/Conta';
+// Páginas menos usadas são carregadas só quando abertas (bundle inicial menor).
+const Table = lazy(() => import('./pages/Table'));
+const Regras = lazy(() => import('./pages/Regras'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Conta = lazy(() => import('./pages/Conta'));
 import { Emblem, Icon } from './theme';
 
 const AuthCtx = createContext(null);
@@ -51,13 +52,14 @@ export default function App() {
               <Link to="/"><Icon name="book" className="sm" /><span className="hide-sm">Minhas fichas</span></Link>
               <Link to="/regras"><Icon name="shield" className="sm" /><span className="hide-sm">Regras</span></Link>
               <span className="divider" />
-              <Link to="/conta" className="user-badge" title={'Minha conta: ' + user.username}>{user.username[0]?.toUpperCase()}</Link>
+              <Link to="/conta" className="user-badge" title={'Minha conta: ' + user.username} aria-label={user.username[0]?.toUpperCase() + ' – minha conta (' + user.username + ')'}>{user.username[0]?.toUpperCase()}</Link>
               <button className="btn ghost small on-dark" onClick={logout}>Sair</button>
             </nav>
           )}
         </div>
       </header>
       <main className="page">
+        <Suspense fallback={<div className="loading">Carregando…</div>}>
         {loc.pathname === '/redefinir-senha' ? (
           <ResetPassword />
         ) : !user ? (
@@ -72,6 +74,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         )}
+        </Suspense>
       </main>
       <footer className="footer">
         <span className="footer-brand"><Emblem size="sm" /> Fichas de Britânia</span>

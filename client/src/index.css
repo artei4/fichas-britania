@@ -1,6 +1,5 @@
 /* Visual "Fichas de Britânia" (protótipo do Arthur): papel claro, cabeçalho verde, Cinzel + DM Sans,
    e cores por raça via --accent / --pale / --dark / --canvas. */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
 
 :root {
   --accent: #446947;
@@ -41,7 +40,7 @@ p { line-height: 1.55; }
 .tiny { font-size: .75rem; }
 .center { text-align: center; }
 .eyebrow { display: block; font-size: .72rem; font-weight: 500; letter-spacing: .17em; color: var(--muted); margin-bottom: .15rem; }
-.loading { padding: 2rem; text-align: center; color: var(--muted); }
+.loading { padding: 2rem; text-align: center; color: var(--muted); min-height: 100vh; }
 .error { background: #f8e4e1; border: 1px solid #d9a29b; color: #6e2620; padding: .6rem .8rem; border-radius: 8px; }
 .info { background: var(--pale); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--dark); padding: .55rem .8rem; border-radius: 8px; font-size: .9rem; cursor: pointer; }
 .warn-text { color: #a0591d; }
@@ -55,7 +54,7 @@ p { line-height: 1.55; }
 .emblem.h-12 { width: 48px; height: 48px; }
 .emblem.sm { width: 32px; height: 32px; }
 .emblem.lg { width: 96px; height: 96px; box-shadow: 0 0 0 6px #fffff580; }
-.emblem img { position: absolute; left: 50%; height: 100%; max-width: none; transform: translateX(-50%); mix-blend-mode: multiply; }
+.emblem img { position: absolute; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(-50%); mix-blend-mode: multiply; }
 
 /* Topo */
 .topbar { position: sticky; top: 0; z-index: 30; background: var(--header); color: var(--header-text); border-bottom: 1px solid #9caa8b40; padding-top: env(safe-area-inset-top); }
@@ -70,7 +69,7 @@ p { line-height: 1.55; }
 .topnav a:hover { color: #fff; }
 .divider { height: 28px; border-left: 1px solid #637557; }
 .user-badge { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #8a956d; background: #45543a; display: grid; place-items: center; font-family: var(--display); color: #eee1b7; flex: none; }
-.page { width: 100%; max-width: 1400px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; flex: 1; }
+.page { width: 100%; max-width: 1400px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; flex: 1; min-height: 100vh; }
 .footer { max-width: 1320px; width: 100%; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-top: 1px solid #cbd4bd; padding: 1.25rem; color: var(--muted); padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
 .footer-brand { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--display); color: #475d3e; }
 
@@ -209,6 +208,7 @@ input.mini.num { width: 58px; text-align: center; }
 .power-row.total { background: var(--pale); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 10px; margin-bottom: .4rem; }
 .power-ic { width: 36px; height: 36px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent); display: grid; place-items: center; flex: none; }
 .power-name { display: block; font-size: .78rem; color: var(--muted); }
+.power-row.total .power-name { color: var(--dark, #20382d); }
 .power-row strong { font-family: var(--display); font-size: 1.45rem; color: var(--dark); font-weight: 600; }
 .power-row.total strong { font-size: 1.9rem; }
 .power details { margin-top: .6rem; color: var(--muted); font-size: .85rem; }
@@ -245,7 +245,7 @@ input.mini.num { width: 58px; text-align: center; }
 .skill-ctrl { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 .skill-ctrl label.inline { flex-direction: row; align-items: center; gap: .2rem; letter-spacing: 0; color: var(--muted); }
 .treinos { display: inline-flex; gap: .25rem; align-items: center; }
-.pip { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--accent); background: #fff; cursor: pointer; padding: 0; }
+.pip { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--accent); background: #fff; cursor: pointer; padding: 0; margin: 0 2px; }
 .pip.on { background: var(--accent); }
 .add-row { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--line); }
 

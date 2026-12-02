@@ -18,9 +18,30 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   return data;
 }
 
-export async function uploadImage(file) {
+// Reduz a imagem no navegador antes de enviar: no máximo `max` px no maior lado, em WebP.
+// Retratos ficam leves (o Lighthouse reclamava de PNG de 2 MB mostrado em 192 px).
+export async function reduzImagem(file, max = 512, qualidade = 0.85) {
+  if (!file || !/^image\/(png|jpe?g|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const escala = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * escala);
+    const h = Math.round(bmp.height * escala);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/webp', qualidade));
+    if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' });
+  } catch {
+    return file;
+  }
+}
+
+export async function uploadImage(file, max = 512) {
   const form = new FormData();
-  form.append('image', file);
+  form.append('image', await reduzImagem(file, max));
   return api('/upload', { method: 'POST', form });
 }
 

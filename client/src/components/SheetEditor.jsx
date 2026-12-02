@@ -127,6 +127,26 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   }, [charId]);
 
   const d = useMemo(() => (ficha ? derivados(ficha) : null), [ficha]);
+
+  // Retratos antigos (enviados antes da compressão): o dono da ficha reenvia em WebP pequeno uma vez.
+  const retratoReduzido = useRef(false);
+  useEffect(() => {
+    const r = ficha?.retrato;
+    if (!r || !meta?.is_owner || retratoReduzido.current || /\.webp$/i.test(r) || !/^\/(api\/img\/)?uploads\//.test(r)) return;
+    retratoReduzido.current = true;
+    (async () => {
+      try {
+        const blob = await (await fetch(r, { credentials: 'same-origin' })).blob();
+        if (blob.size < 150 * 1024) return;
+        const file = new File([blob], 'retrato.' + (blob.type.split('/')[1] || 'png'), { type: blob.type });
+        const { path } = await uploadImage(file, 512);
+        if (/\.webp$/i.test(path)) update({ retrato: path });
+      } catch {
+        /* fica o retrato antigo */
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ficha?.retrato, meta?.is_owner]);
   useEffect(() => {
     if (ficha?.raca) onRaca?.(ficha.raca);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,7 +266,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         <div className="sheet-head">
         <div className="portrait-wrap">
           <label className="portrait" title="Trocar retrato">
-            {ficha.retrato ? <img src={ficha.retrato} alt="Retrato" /> : <span className="portrait-ph"><Icon name="person" className="big" /><span>Seu personagem</span></span>}
+            {ficha.retrato ? <img src={ficha.retrato} alt="Retrato" width="192" height="192" fetchpriority="high" decoding="async" /> : <span className="portrait-ph"><Icon name="person" className="big" /><span>Seu personagem</span></span>}
             <span className="portrait-cam"><Icon name="camera" className="sm" /></span>
             <input type="file" accept="image/*" onChange={trocarRetrato} hidden />
           </label>
@@ -483,11 +503,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     {p.opcoes?.length === 1 ? (
                       <span className="badge">{p.atributo.toUpperCase()}</span>
                     ) : (
-                      <select className="mini" value={p.atributo} onChange={(e) => setPericia(p.id, { atributo: e.target.value })} aria-label="Atributo">
+                      <select className="mini" value={p.atributo} onChange={(e) => setPericia(p.id, { atributo: e.target.value })} aria-label={'Atributo de ' + p.nome}>
                         {(p.opcoes || ATRIBUTOS.map((a) => a.id)).map((a) => <option key={a} value={a}>{a.toUpperCase()}</option>)}
                       </select>
                     )}
                     <select
+                      aria-label={'Treino em ' + p.nome}
                       className="mini grade"
                       value={p.mestre ? 'mestre' : p.treinado ? 'treinado' : 'nenhum'}
                       onChange={(e) => {
@@ -533,8 +554,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             })}
           </div>
           <form className="field-row add-row" onSubmit={addPericia}>
-            <input placeholder="Nova perícia exclusiva" value={novaPericia.nome} onChange={(e) => setNovaPericia({ ...novaPericia, nome: e.target.value })} />
-            <select value={novaPericia.atributo} onChange={(e) => setNovaPericia({ ...novaPericia, atributo: e.target.value })}>
+            <input placeholder="Nova perícia exclusiva" aria-label="Nome da nova perícia" value={novaPericia.nome} onChange={(e) => setNovaPericia({ ...novaPericia, nome: e.target.value })} />
+            <select aria-label="Atributo da nova perícia" value={novaPericia.atributo} onChange={(e) => setNovaPericia({ ...novaPericia, atributo: e.target.value })}>
               {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
             </select>
             <button className="btn small">Criar perícia</button>
@@ -565,12 +586,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               return (
                 <>
                   <div className="field-row">
-                    <input placeholder="Nome" value={c.nome} list="lista-caracteristicas" onChange={(e) => {
+                    <input placeholder="Nome" aria-label="Nome da característica" value={c.nome} list="lista-caracteristicas" onChange={(e) => {
                       const nome = e.target.value;
                       const x = CARACTERISTICAS.find((k) => k.nome.toLowerCase() === nome.trim().toLowerCase());
                       set(x && !c.descricao ? { nome, catalogo: x.id, tipo: x.tipo, descricao: x.descricao } : { nome });
                     }} />
-                    <select value={tipoEfetivo(c)} disabled={bencao} title={bencao ? 'Bênçãos sempre contam como Especial' : undefined} onChange={(e) => set({ tipo: e.target.value })}>
+                    <select aria-label="Tipo da característica" value={tipoEfetivo(c)} disabled={bencao} title={bencao ? 'Bênçãos sempre contam como Especial' : undefined} onChange={(e) => set({ tipo: e.target.value })}>
                       {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k}>{t.nome} (+{t.bonus})</option>)}
                     </select>
                     {c.base && <span className="badge">Da raça</span>}
@@ -586,7 +607,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     </label>
                   )}
                   {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
-                  <textarea rows={2} placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+                  <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
                   </label>
@@ -627,8 +648,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             render={(x, set) => (
               <>
                 <div className="field-row">
-                  <input placeholder="Nome do item" value={x.nome} onChange={(e) => set({ nome: e.target.value })} />
-                  <select value={x.tipo} onChange={(e) => set({ tipo: e.target.value })}>
+                  <input placeholder="Nome do item" aria-label="Nome do item" value={x.nome} onChange={(e) => set({ nome: e.target.value })} />
+                  <select aria-label="Tipo do item" value={x.tipo} onChange={(e) => set({ tipo: e.target.value })}>
                     {Object.entries(TIPOS_ITEM).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                   </select>
                   <label className="tiny">Qtd.<input className="mini num" type="number" min={0} value={x.qtd ?? 1} onChange={(e) => set({ qtd: Number(e.target.value) || 0 })} /></label>
@@ -641,7 +662,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     <label className="check tiny"><input type="checkbox" checked={!!x.equipado} onChange={(e) => set({ equipado: e.target.checked })} /> Equipado</label>
                   )}
                 </div>
-                <textarea rows={2} placeholder="Efeitos, pré-requisitos, aprimoramentos" value={x.notas || ''} onChange={(e) => set({ notas: e.target.value })} />
+                <textarea rows={2} aria-label="Efeitos do item" placeholder="Efeitos, pré-requisitos, aprimoramentos" value={x.notas || ''} onChange={(e) => set({ notas: e.target.value })} />
               </>
             )}
             textoAdd="+ Escrever item"
@@ -781,6 +802,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               </div>
             ))}
           </div>
+          <SomasCd ficha={ficha} d={d} update={update} />
           <AjustesPoder ficha={ficha} d={d} update={update} />
         </div>
       )}
@@ -1049,6 +1071,49 @@ function AjustesPoder({ ficha, d, update }) {
         <button className="btn" onClick={() => setExtras([...extras, { fonte: 'per:vontade', vezes: 1, nivel: 'espirito', dentro: true, motivo: '' }])}>+ Somar algo no poder</button>
       </div>
       <p className="tiny muted">Poder agora: Força {d.poder.forca} · Magia {d.poder.magia} · Espírito {d.poder.espirito} · Total {d.poder.total}</p>
+    </div>
+  );
+}
+
+// Coisas extras que somam na CD (perícias, modificadores, bônus do mestre).
+function SomasCd({ ficha, d, update }) {
+  const lista = ficha.cdExtras || [];
+  const setLista = (l) => update((f) => ({ ...f, cdExtras: l }));
+  const fontes = [
+    ...ficha.pericias.map((p) => ['per:' + p.id, 'Perícia ' + p.nome]),
+    ...ATRIBUTOS.map((a) => ['mod:' + a.id, 'Mod. de ' + a.nome]),
+    ['nivel', 'Nível'],
+    ['fixo', 'Valor fixo'],
+  ];
+  return (
+    <div className="power-custom">
+      <h3>Somar na CD</h3>
+      <p className="small muted">Para bônus do mestre, perícias ou outras coisas que somam na CD. Entra na CD e no Nível de Espírito.</p>
+      <div className="stack">
+        {lista.map((x, i) => {
+          const set = (patch) => setLista(lista.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+          return (
+            <div key={i} className="list-item">
+              <div className="field-row">
+                <label className="tiny">Somar
+                  <select value={x.fonte} onChange={(e) => set({ fonte: e.target.value })}>
+                    {fontes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                  </select>
+                </label>
+                {x.fonte === 'fixo' ? (
+                  <label className="tiny">Valor<input className="mini num" type="number" value={x.valor ?? 0} onChange={(e) => set({ valor: Number(e.target.value) || 0 })} /></label>
+                ) : (
+                  <label className="tiny">Vezes<input className="mini num" type="number" value={x.vezes ?? 1} onChange={(e) => set({ vezes: Number(e.target.value) || 1 })} /></label>
+                )}
+                <span className="badge">{fmt(d.cdExtras?.[i]?.total ?? 0)} na CD</span>
+              </div>
+              <input placeholder="Motivo (ex.: bônus do mestre)" value={x.motivo || ''} onChange={(e) => set({ motivo: e.target.value })} />
+              <button className="icon-btn remove" onClick={() => setLista(lista.filter((_, j) => j !== i))} aria-label="Remover">✕</button>
+            </div>
+          );
+        })}
+        <button className="btn" onClick={() => setLista([...lista, { fonte: 'per:feiticaria', vezes: 1, motivo: '' }])}>+ Somar algo na CD</button>
+      </div>
     </div>
   );
 }
