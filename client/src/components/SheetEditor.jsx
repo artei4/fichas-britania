@@ -466,7 +466,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         <div className="tab-pane">
           <div className="section-head">
             <h3>Atributos</h3>
-            <span className={gastos > PONTOS_INICIAIS ? 'badge warn' : 'badge'}>{gastos} / {PONTOS_INICIAIS} pontos</span>
+            {criando && <span className={gastos > PONTOS_INICIAIS ? 'badge warn' : 'badge'}>{gastos} / {PONTOS_INICIAIS} pontos</span>}
           </div>
           <p className="small muted">Todos começam em 10. Na criação, no máximo {MAX_CRIACAO} em cada atributo; limite geral {MAX_ATRIBUTO}.</p>
           <label className="check small">
@@ -617,7 +617,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <span className="badge">+{d.poder.bonusCarac} Espírito</span>
           </div>
           <p className="small muted">
-            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua. Toda característica que começa com “Bênção” conta como Especial (+60).
+            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.
             Evoluções com o mesmo nome (v3, v6) contam uma vez só.
           </p>
           <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
