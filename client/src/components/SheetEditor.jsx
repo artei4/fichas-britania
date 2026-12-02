@@ -483,6 +483,16 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 ))}
               </div>
             )}
+            {ficha.magias.filter((m) => m.ativa && m.acumula).map((m) => (
+              <div key={m.id} className="effect-toggle on">
+                <strong className="small">{m.nome || 'Magia'}</strong>
+                <div className="stepper">
+                  <button type="button" onClick={() => update((f) => ({ ...f, magias: f.magias.map((x) => (x.id === m.id ? { ...x, stacks: Math.max(1, (Number(x.stacks) || 1) - 1) } : x)) }))} aria-label="Menos stacks">−</button>
+                  <span>{Math.max(1, Number(m.stacks) || 1)} stack(s)</span>
+                  <button type="button" onClick={() => update((f) => ({ ...f, magias: f.magias.map((x) => (x.id === m.id ? { ...x, stacks: (Number(x.stacks) || 1) + 1 } : x)) }))} aria-label="Mais stacks">+</button>
+                </div>
+              </div>
+            ))}
             {(cb.acerto || cb.dano || cb.dados) ? (
               <div className="effect-sums small">
                 {cb.acerto ? <span className="badge">Luta (acerto) {fmt(cb.acerto)}</span> : null}
@@ -1284,6 +1294,19 @@ function BonusMagia({ m, ficha, set }) {
         </label>
         <button type="button" className="btn ghost small" onClick={() => setLista([...lista, { alvo: 'acerto', valor: 1 }])}>+ Bônus da magia</button>
       </div>
+      {lista.length > 0 && (
+        <div className="field-row small">
+          <label className="check"><input type="checkbox" checked={!!m.acumula} onChange={(e) => set({ acumula: e.target.checked, stacks: m.stacks || 1 })} /> Acumula (stacks)</label>
+          {m.acumula && (
+            <div className="stepper" title="Cada stack soma o bônus de novo">
+              <button type="button" onClick={() => set({ stacks: Math.max(1, (Number(m.stacks) || 1) - 1) })} aria-label="Menos stacks">−</button>
+              <span>{Math.max(1, Number(m.stacks) || 1)} stack(s)</span>
+              <button type="button" onClick={() => set({ stacks: (Number(m.stacks) || 1) + 1 })} aria-label="Mais stacks">+</button>
+            </div>
+          )}
+          {m.acumula && <span className="tiny muted">bônus × {Math.max(1, Number(m.stacks) || 1)}</span>}
+        </div>
+      )}
       {lista.map((b, i) => (
         <div key={i} className="field-row small">
           <select aria-label="O que a magia soma" value={b.alvo} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, alvo: e.target.value } : x)))}>

@@ -230,10 +230,13 @@ export const BONUS_MAGIA = {
   acerto: 'Luta (acerto)', dano: 'Dano', dados: 'Dados de dano', rd: 'RD', ca: 'Defesa (CA)',
   pv: 'Vida (PV máx.)', pe: 'PE máx.', cd: 'CD', atencao: 'Atenção',
 };
+// Magias que acumulam (stacks): o bônus é multiplicado pelo número de stacks.
+export const stacksDaMagia = (m) => (m.acumula ? Math.max(1, Number(m.stacks) || 1) : 1);
 export function bonusDaMagia(m) {
   const t = VAZIO();
+  const n = stacksDaMagia(m);
   for (const b of m.bonus || []) {
-    const v = Number(b.valor) || 0;
+    const v = (Number(b.valor) || 0) * n;
     if (!v || !b.alvo) continue;
     if (b.alvo.startsWith('per:')) t.pericias[b.alvo.slice(4)] = (t.pericias[b.alvo.slice(4)] || 0) + v;
     else if (b.alvo in t && typeof t[b.alvo] === 'number') t[b.alvo] += v;
@@ -257,9 +260,10 @@ function efeitosAtivos(ficha, base) {
     const b = bonusDaMagia(m);
     const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo).map((x) => {
       const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
-      return `${fmt(Number(x.valor))} ${nome}`;
+      return `${fmt(Number(x.valor) * stacksDaMagia(m))} ${nome}`;
     });
-    if (partes.length) b.notas.push(`${m.nome || 'Magia'} (ativa): ${partes.join(', ')}.`);
+    const st = m.acumula ? `, ${stacksDaMagia(m)} stack(s)` : '';
+    if (partes.length) b.notas.push(`${m.nome || 'Magia'} (ativa${st}): ${partes.join(', ')}.`);
     soma(total, b);
   }
   return acertoEmLuta(total);
