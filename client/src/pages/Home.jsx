@@ -8,6 +8,7 @@ export default function Home() {
   const nav = useNavigate();
   const [chars, setChars] = useState([]);
   const [tables, setTables] = useState([]);
+  const [compartilhadas, setCompartilhadas] = useState([]);
   const [error, setError] = useState('');
   const [pick, setPick] = useState({}); // tableId -> characterId escolhido
   const [novaMesa, setNovaMesa] = useState({ name: '', description: '', mode: 'livre' });
@@ -15,9 +16,10 @@ export default function Home() {
 
   const load = useCallback(async () => {
     try {
-      const [c, t] = await Promise.all([api('/characters'), api('/tables')]);
+      const [c, t, sh] = await Promise.all([api('/characters'), api('/tables'), api('/characters/shared').catch(() => [])]);
       setChars(c);
       setTables(t);
+      setCompartilhadas(sh);
     } catch (e) {
       setError(e.message);
     }
@@ -129,6 +131,29 @@ export default function Home() {
           })}
         </div>
       </section>
+
+      {compartilhadas.length > 0 && (
+        <section>
+          <div className="section-head">
+            <div><span className="eyebrow">SÓ PARA VER</span><h2>Compartilhadas comigo</h2></div>
+          </div>
+          <div className="grid-cards">
+            {compartilhadas.map((c) => {
+              const d = derivados(c.data);
+              return (
+                <Link key={c.id} to={'/ficha/' + c.id} className="card char-card" style={varsDaRaca(c.data.raca)}>
+                  {c.data.retrato ? <img src={c.data.retrato} alt="" className="avatar" /> : <div className="avatar ph"><Icon name="person" /></div>}
+                  <div>
+                    <strong>{c.name}</strong>
+                    <div className="muted small">de {c.owner_name} · {RACAS[c.data.raca]?.nome} · {CLASSES[c.data.classe]?.nome} · Nv {d.nivel}</div>
+                    <div className="small">Poder total <strong>{d.poder.total.toLocaleString('pt-BR')}</strong></div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section>
         <div className="section-head">

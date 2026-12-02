@@ -174,7 +174,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ficha?.raca]);
 
+  const somenteLeitura = !!meta && meta.can_edit === false;
   function update(patch) {
+    // Ficha compartilhada: quem recebeu só vê, nada muda nem é salvo.
+    if (somenteLeitura) return;
     setFicha((f) => {
       const next = typeof patch === 'function' ? patch(f) : { ...f, ...patch };
       dirty.current = true;
@@ -226,7 +229,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
   async function trocarRetrato(e) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || somenteLeitura) return;
     try {
       const { path } = await uploadImage(file);
       update({ retrato: path });
@@ -277,13 +280,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   }
 
   return (
-    <div className={'sheet' + (compact ? ' compact' : '')} style={varsDaRaca(ficha.raca)}>
+    <div className={'sheet' + (compact ? ' compact' : '') + (somenteLeitura ? ' readonly' : '')} style={varsDaRaca(ficha.raca)}>
       {/* Cabeçalho com o cenário da raça */}
       <section className="sheet-hero">
         {!compact && <Scenery motif={tema?.motif} />}
         <div className="hero-top">
           <span className="eyebrow">FICHA DE PERSONAGEM</span>
-          <span className="pill">{status || (meta?.is_owner ? 'Sua ficha' : 'Ficha do jogador')}</span>
+          <span className="pill">{status || (meta?.is_owner ? 'Sua ficha' : somenteLeitura ? `Ficha de ${meta.owner_name} · só para ver` : 'Ficha do jogador')}</span>
         </div>
         <div className="sheet-head">
         <div className="portrait-wrap">
@@ -367,14 +370,14 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               ))}
             </div>
           )}
-          {meta && !meta.is_owner && <div className="small muted">Ficha de {meta.owner_name} (você edita como mestre).</div>}
+          {meta && !meta.is_owner && <div className="small muted">{somenteLeitura ? `Ficha de ${meta.owner_name}, compartilhada com você (só para ver).` : `Ficha de ${meta.owner_name} (você edita como mestre).`}</div>}
         </div>
         </div>
       </section>
 
       <div className="sheet-body">
       <div className="sheet-main">
-      {criando ? (
+      {somenteLeitura ? null : criando ? (
         <section className="card creation">
           <div className="section-head">
             <div><span className="eyebrow">CRIAÇÃO DO PERSONAGEM</span><h3>Primeiro, monte o nível 1 inteiro</h3></div>

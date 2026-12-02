@@ -403,3 +403,7 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .power-custom { margin-top: 1.4rem; display: flex; flex-direction: column; gap: .6rem; }
 .power-custom h3 { margin: 0; }
 .evolucao-demonio .todo { list-style: none; padding-left: 0; }
+/* Ficha compartilhada (só para ver): campos não respondem, abas e rolagens continuam. */
+.sheet.readonly :is(input, select, textarea), .sheet.readonly .portrait { pointer-events: none; }
+.sheet.readonly .stepper, .sheet.readonly .icon-btn.remove { display: none; }
+.share-card { margin-bottom: 1rem; }

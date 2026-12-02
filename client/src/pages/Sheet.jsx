@@ -11,6 +11,7 @@ export default function Sheet() {
   const [log, setLog] = useState([]);
   const [owner, setOwner] = useState(false);
   const [raca, setRaca] = useState(null);
+  const [compartilhar, setCompartilhar] = useState(false);
   // O fundo da página acompanha a raça do personagem.
   useEffect(() => {
     const t = TEMAS_RACA[raca];
@@ -34,8 +35,14 @@ export default function Sheet() {
     <div className="sheet-page">
       <div className="section-head">
         <Link to="/" className="crumb">← Minhas fichas</Link>
-        {owner && <button className="btn ghost small danger" onClick={apagar}>Apagar ficha</button>}
+        {owner && (
+          <div className="actions">
+            <button className="btn small" onClick={() => setCompartilhar(!compartilhar)}>Compartilhar</button>
+            <button className="btn ghost small danger" onClick={apagar}>Apagar ficha</button>
+          </div>
+        )}
       </div>
+      {owner && compartilhar && <Compartilhar id={id} onClose={() => setCompartilhar(false)} />}
       <SheetEditor charId={id} onRoll={onRoll} onLoaded={(c) => setOwner(c.is_owner)} onRaca={setRaca} />
       {log.length > 0 && (
         <div className="roll-toast" aria-live="polite">
@@ -50,5 +57,73 @@ export default function Sheet() {
         </div>
       )}
     </div>
+  );
+}
+
+// Compartilhar a ficha com o mestre ou outros jogadores: eles podem ver, mas não editar.
+function Compartilhar({ id, onClose }) {
+  const [lista, setLista] = useState(null);
+  const [nome, setNome] = useState('');
+  const [error, setError] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const carrega = () => api(`/characters/${id}/shares`).then(setLista).catch((e) => setError(e.message));
+  useEffect(() => {
+    carrega();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  async function adicionar(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      await api(`/characters/${id}/shares`, { method: 'POST', body: { username: nome.trim() } });
+      setNome('');
+      carrega();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  async function tirar(u) {
+    await api(`/characters/${id}/shares/${u.id}`, { method: 'DELETE' });
+    carrega();
+  }
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + '/ficha/' + id);
+      setCopiado(true);
+    } catch {
+      setCopiado(false);
+    }
+  }
+
+  return (
+    <section className="card stack share-card">
+      <div className="section-head">
+        <h3>Compartilhar ficha</h3>
+        <button className="btn ghost small" onClick={onClose}>Fechar</button>
+      </div>
+      <p className="small muted">Digite o nome de usuário do mestre ou de outro jogador. Ele vê a ficha em “Compartilhadas comigo”, mas não pode editar.</p>
+      <form className="field-row" onSubmit={adicionar}>
+        <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <button className="btn primary small" disabled={!nome.trim()}>Compartilhar</button>
+      </form>
+      {error && <div className="error">{error}</div>}
+      {lista && lista.length > 0 && (
+        <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {lista.map((u) => (
+            <li key={u.id} className="field-row" style={{ justifyContent: 'space-between' }}>
+              <strong>{u.username}</strong>
+              <button type="button" className="btn ghost small" onClick={() => tirar(u)}>Parar de compartilhar</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {lista && lista.length > 0 && (
+        <div className="field-row small">
+          <button type="button" className="btn ghost small" onClick={copiar}>Copiar link da ficha</button>
+          {copiado && <span className="muted">Link copiado. Só abre para quem você compartilhou.</span>}
+        </div>
+      )}
+    </section>
   );
 }
