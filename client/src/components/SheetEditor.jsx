@@ -1110,6 +1110,11 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
         <input type="checkbox" checked={!!c.ativo} onChange={(ev) => onChange({ ativo: ev.target.checked })} />
         <strong>{c.nome}</strong> <span className="tiny muted">{a.rotulo}</span>
       </label>
+      {a.escolha && (
+        <select aria-label={'Escolha de ' + c.nome} value={c.opcao || a.padraoEscolha} onChange={(ev) => onChange({ opcao: ev.target.value })}>
+          {Object.entries(a.escolha).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
+      )}
       {a.valor && (
         <label className="tiny">
           {a.valor}

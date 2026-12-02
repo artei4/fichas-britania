@@ -98,6 +98,26 @@ export const EFEITOS = {
   'vontade-inabalavel': { efeito: () => ({ pericias: { vontade: 2 } }) },
   'usuario-luz': { efeito: () => ({ notas: ['Usuário da Luz: +2 nos testes de magias da Luz.'] }) },
 
+  // ---------- Dragônico ----------
+  formas: {
+    ativavel: { rotulo: 'Transformar', escolha: { humanoide: 'Forma Humanoide (híbrida)', bestial: 'Forma Bestial (completa)' }, padraoEscolha: 'humanoide' },
+    efeito: ({ nivel, opcao }) => {
+      const meio = metade(nivel);
+      if (opcao === 'bestial') {
+        return {
+          rd: nivel,
+          pericias: { fortitude: meio, luta: meio },
+          notas: [`Forma Bestial: RD +${nivel}, deslocamento 18 m, bafos com +40% dos dados, +${meio} em Fortitude e Luta. Mais fácil de ser acertado; precisa de teste de Feitiçaria para usar feitiços.`],
+        };
+      }
+      return {
+        rd: meio,
+        pericias: { feiticaria: meio },
+        notas: [`Forma Humanoide: RD +${meio}, voo 9 m, só metade dos bafos, bafos com −40% dos dados, mistura bafos e magias (paga os dois custos), +${meio} em Feitiçaria.`],
+      };
+    },
+  },
+
   // ---------- Vampiro ----------
   'sede-sangue': {
     ativavel: { rotulo: 'Contra inimigo ferido (gasta 4 PE): vantagem, nível no acerto e no dano', custoPe: 4 },

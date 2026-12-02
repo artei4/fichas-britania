@@ -251,7 +251,7 @@ function efeitosAtivos(ficha, base) {
     const e = efeitoDe(c);
     if (e?.ativavel && c.ativo) {
       const valor = c.valor ?? e.ativavel.padrao?.(base);
-      soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao, base }));
+      soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base }));
     }
   }
   // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).
