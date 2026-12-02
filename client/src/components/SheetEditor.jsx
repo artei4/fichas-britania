@@ -296,10 +296,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
       setAviso(`${c.nome}: −${a.custoPe} PE.`);
       return;
     }
-    if (a?.rolar && 'ativo' in patch) {
+    if ((a?.rolar || a?.vidaTemp) && 'ativo' in patch) {
       if (patch.ativo) {
-        const r = await onRoll(`${c.nome}: vida temporária`, a.rolar(ctxEfeitos(ficha)));
-        const v = Number(r?.total) || 0;
+        // Vida temporária: rolada (Gigantificação...) ou fixa (Forma Original).
+        const v = a.rolar
+          ? Number((await onRoll(`${c.nome}: vida temporária`, a.rolar(ctxEfeitos(ficha))))?.total) || 0
+          : Math.max(0, a.vidaTemp(ctxEfeitos(ficha)));
+        if (!a.rolar) setAviso(`${c.nome}: +${v} de vida temporária.`);
         update((f) => ({
           ...f,
           pvAtual: (f.pvAtual ?? cb.pvMax) + v,
@@ -702,7 +705,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       </select>
                     </label>
                   )}
-                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
+                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.vidaTemp || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)

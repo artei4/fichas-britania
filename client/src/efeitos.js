@@ -129,6 +129,17 @@ export const EFEITOS = {
     ],
     efeito: ({ nivel }) => ({ acerto: nivel, dano: nivel, notas: [`Sede de Sangue: vantagem contra o inimigo ferido, +${nivel} no acerto (Luta) e no dano.`] }),
   },
+  'forma-original': {
+    ativavel: { rotulo: 'Assumir a forma original', vidaTemp: ({ nivel, M }) => M('con') * nivel },
+    efeito: ({ M }) => {
+      const con = M('con');
+      return {
+        cd: 12, ca: 4, rd: 4,
+        pericias: { fortitude: con, reflexo: con, vontade: con },
+        notas: [`Forma Original: +12 CD, +4 CA e RD, ${con >= 0 ? '+' : ''}${con} (Con) em Fortitude, Reflexo e Vontade; vida temporária ganha ao ativar.`],
+      };
+    },
+  },
   'filhos-noite': {
     ativavel: { rotulo: 'É noite' },
     acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: ({ nivel, M }) => Math.max(0, 2 * nivel + M('con')) }],
