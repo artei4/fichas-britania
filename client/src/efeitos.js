@@ -104,7 +104,8 @@ export const EFEITOS = {
     // Botões de cura/recuperação (valem mesmo sem ativar).
     acoes: [
       { rotulo: 'Comer um corpo caído', cura: 'pv', rolar: ({ nivel, M }) => `${Math.max(1, M('con'))}d12+${metade(nivel)}` },
-      { rotulo: 'Matou o inimigo', cura: 'pe', valor: ({ M, racaPe }) => Math.max(0, 2 + M('sab') + (racaPe || 0)) },
+      // "PE da raça" é o bônus de PE da raça do inimigo morto (não o do vampiro).
+      { rotulo: 'Matou o inimigo', cura: 'pe', escolheRaca: true, valor: ({ M }, extra = {}) => Math.max(0, 2 + M('sab') + (Number(extra.racaPe) || 0)) },
     ],
     efeito: ({ nivel }) => ({ acerto: nivel, dano: nivel, notas: [`Sede de Sangue: vantagem contra o inimigo ferido, +${nivel} no acerto (Luta) e no dano.`] }),
   },

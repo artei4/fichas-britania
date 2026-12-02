@@ -272,11 +272,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
   // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
   // Botões de cura/recuperação das características (ex.: Sede de Sangue, Filhos da Noite).
-  async function usarAcao(c, acao) {
+  async function usarAcao(c, acao, extra) {
     const ctx = ctxEfeitos(ficha);
     let v;
     if (acao.rolar) v = Number((await onRoll(`${c.nome}: ${acao.rotulo}`, acao.rolar(ctx)))?.total) || 0;
-    else v = acao.valor(ctx);
+    else v = acao.valor(ctx, extra);
     if (acao.cura === 'pe') update((f) => ({ ...f, peAtual: Math.min(cb.peMax, (f.peAtual ?? cb.peMax) + v) }));
     else update((f) => ({ ...f, pvAtual: Math.min(cb.pvMax, (f.pvAtual ?? cb.pvMax) + v) }));
     setAviso(`${c.nome}: +${v} ${acao.cura === 'pe' ? 'PE' : 'PV'}.`);
@@ -1089,7 +1089,17 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
 }
 
 // Liga/desliga um efeito ativável (e o valor dele, como PE reduzidos ou acertos acumulados).
+// Raças (e tipos com PE próprio) para escolher a do inimigo, com o bônus de PE de cada uma.
+const OPCOES_RACA_PE = [
+  ['', 'Inimigo sem raça / outra', 0],
+  ...Object.entries(RACAS).flatMap(([k, r]) => {
+    const subs = Object.entries(r.subtipos || {});
+    if (subs.some(([, sb]) => Number(sb.pe))) return subs.map(([sk, sb]) => [k + ':' + sk, `${r.nome} (${sb.nome})`, (Number(r.pe) || 0) + (Number(sb.pe) || 0)]);
+    return [[k, r.nome, Number(r.pe) || 0]];
+  }),
+];
 function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
+  const [racaInimigo, setRacaInimigo] = useState('');
   const base = { pvMax: d.pvMax, peMax: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd };
   const a = e.ativavel;
   const max = a.max?.(base);
@@ -1108,11 +1118,19 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
       )}
       {onAcao && ficha && (e.acoes || []).filter((x) => !x.soAtivo || c.ativo).map((x) => {
         const ctx = ctxEfeitos(ficha);
-        const quanto = x.rolar ? x.rolar(ctx) : x.valor(ctx);
+        const extra = { racaPe: OPCOES_RACA_PE.find(([k]) => k === racaInimigo)?.[2] || 0 };
+        const quanto = x.rolar ? x.rolar(ctx) : x.valor(ctx, extra);
         return (
-          <button key={x.rotulo} type="button" className="btn small" onClick={() => onAcao(c, x)}>
-            {x.rotulo}: +{quanto} {x.cura === 'pe' ? 'PE' : 'PV'}
-          </button>
+          <span key={x.rotulo} className="field-row small">
+            {x.escolheRaca && (
+              <select aria-label="Raça do inimigo" title="O PE da raça do inimigo morto soma na recuperação" value={racaInimigo} onChange={(ev) => setRacaInimigo(ev.target.value)}>
+                {OPCOES_RACA_PE.map(([k, n, pe]) => <option key={k} value={k}>{n} (+{pe} PE)</option>)}
+              </select>
+            )}
+            <button type="button" className="btn small" onClick={() => onAcao(c, x, extra)}>
+              {x.rotulo}: +{quanto} {x.cura === 'pe' ? 'PE' : 'PV'}
+            </button>
+          </span>
         );
       })}
     </div>
