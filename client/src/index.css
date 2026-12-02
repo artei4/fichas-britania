@@ -408,3 +408,5 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .sheet.readonly .stepper, .sheet.readonly .icon-btn.remove { display: none; }
 .share-card { margin-bottom: 1rem; }
 .user-suggest { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
+.spell-bonus { border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent); padding-top: .4rem; display: flex; flex-direction: column; gap: .3rem; }
+.spell-bonus select { width: auto; flex: 0 1 220px; } .spell-bonus input.num { flex: 0 0 72px; width: 72px; }

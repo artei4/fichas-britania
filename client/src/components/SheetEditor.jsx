@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, resistenciasDaFicha, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, resistenciasDaFicha, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -271,6 +271,17 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([, e]) => e?.ativavel);
   const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
   // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
+  // Botões de cura/recuperação das características (ex.: Sede de Sangue, Filhos da Noite).
+  async function usarAcao(c, acao) {
+    const ctx = ctxEfeitos(ficha);
+    let v;
+    if (acao.rolar) v = Number((await onRoll(`${c.nome}: ${acao.rotulo}`, acao.rolar(ctx)))?.total) || 0;
+    else v = acao.valor(ctx);
+    if (acao.cura === 'pe') update((f) => ({ ...f, peAtual: Math.min(cb.peMax, (f.peAtual ?? cb.peMax) + v) }));
+    else update((f) => ({ ...f, pvAtual: Math.min(cb.pvMax, (f.pvAtual ?? cb.pvMax) + v) }));
+    setAviso(`${c.nome}: +${v} ${acao.cura === 'pe' ? 'PE' : 'PV'}.`);
+  }
+
   async function alternaEfeito(c, e, patch) {
     const a = e.ativavel;
     if (a?.rolar && 'ativo' in patch) {
@@ -456,7 +467,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {ativaveis.length > 0 && (
               <div className="effect-toggles">
                 {ativaveis.map(([c, e]) => (
-                  <ToggleEfeito key={c.id} c={c} e={e} d={d} onChange={(patch) => alternaEfeito(c, e, patch)} />
+                  <ToggleEfeito key={c.id} c={c} e={e} d={d} ficha={ficha} onAcao={usarAcao} onChange={(patch) => alternaEfeito(c, e, patch)} />
                 ))}
               </div>
             )}
@@ -840,6 +851,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     <label className="check"><input type="checkbox" checked={!!m.extra} onChange={(e) => set({ extra: e.target.checked })} /> Acima do máximo por ação extra/restrição</label>
                   </div>
                   {acima && <p className="small warn-text">Custo {m.custo} passa do máximo atual ({max}). Marque a opção acima se for por ação extra ou restrição.</p>}
+                  <BonusMagia m={m} ficha={ficha} set={set} />
                   <div className="field-row">
                     <span className="small muted">{(Number(m.custo) || 0) * 2} PE</span>
                     <button
@@ -1055,7 +1067,7 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
 }
 
 // Liga/desliga um efeito ativável (e o valor dele, como PE reduzidos ou acertos acumulados).
-function ToggleEfeito({ c, e, d, onChange }) {
+function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
   const base = { pvMax: d.pvMax, peMax: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd };
   const a = e.ativavel;
   const max = a.max?.(base);
@@ -1072,6 +1084,15 @@ function ToggleEfeito({ c, e, d, onChange }) {
           <input className="mini num" type="number" min={0} max={max} value={valor} onChange={(ev) => onChange({ valor: Math.max(0, Math.min(max ?? 999, Number(ev.target.value) || 0)) })} />
         </label>
       )}
+      {onAcao && ficha && (e.acoes || []).filter((x) => !x.soAtivo || c.ativo).map((x) => {
+        const ctx = ctxEfeitos(ficha);
+        const quanto = x.rolar ? x.rolar(ctx) : x.valor(ctx);
+        return (
+          <button key={x.rotulo} type="button" className="btn small" onClick={() => onAcao(c, x)}>
+            {x.rotulo}: +{quanto} {x.cura === 'pe' ? 'PE' : 'PV'}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -1234,6 +1255,32 @@ function SomasCd({ ficha, d, update }) {
         })}
         <button className="btn" onClick={() => setLista([...lista, { fonte: 'per:feiticaria', vezes: 1, motivo: '' }])}>+ Somar algo na CD</button>
       </div>
+    </div>
+  );
+}
+
+// O que a magia soma na ficha enquanto está ativa (Luta, RD, CA, PV, perícias...).
+function BonusMagia({ m, ficha, set }) {
+  const lista = m.bonus || [];
+  const setLista = (l) => set({ bonus: l });
+  const opcoes = [...Object.entries(BONUS_MAGIA), ...ficha.pericias.filter((p) => p.id !== 'luta').map((p) => ['per:' + p.id, 'Perícia ' + p.nome])];
+  return (
+    <div className="spell-bonus">
+      <div className="field-row small">
+        <label className="check">
+          <input type="checkbox" checked={!!m.ativa} disabled={!lista.length} onChange={(e) => set({ ativa: e.target.checked })} /> Magia ativa (soma os bônus na ficha)
+        </label>
+        <button type="button" className="btn ghost small" onClick={() => setLista([...lista, { alvo: 'acerto', valor: 1 }])}>+ Bônus da magia</button>
+      </div>
+      {lista.map((b, i) => (
+        <div key={i} className="field-row small">
+          <select aria-label="O que a magia soma" value={b.alvo} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, alvo: e.target.value } : x)))}>
+            {opcoes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          </select>
+          <input className="mini num" type="number" aria-label="Quanto soma" value={b.valor} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value) || 0 } : x)))} />
+          <button type="button" className="icon-btn" aria-label="Tirar bônus" onClick={() => setLista(lista.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
     </div>
   );
 }

@@ -99,8 +99,18 @@ export const EFEITOS = {
   'usuario-luz': { efeito: () => ({ notas: ['Usuário da Luz: +2 nos testes de magias da Luz.'] }) },
 
   // ---------- Vampiro ----------
+  'sede-sangue': {
+    ativavel: { rotulo: 'Contra inimigo ferido (4 PE): vantagem, nível no acerto e no dano' },
+    // Botões de cura/recuperação (valem mesmo sem ativar).
+    acoes: [
+      { rotulo: 'Comer um corpo caído', cura: 'pv', rolar: ({ nivel, M }) => `${Math.max(1, M('con'))}d12+${metade(nivel)}` },
+      { rotulo: 'Matou o inimigo', cura: 'pe', valor: ({ M, racaPe }) => Math.max(0, 2 + M('sab') + (racaPe || 0)) },
+    ],
+    efeito: ({ nivel }) => ({ acerto: nivel, dano: nivel, notas: [`Sede de Sangue: vantagem contra o inimigo ferido, +${nivel} no acerto (Luta) e no dano.`] }),
+  },
   'filhos-noite': {
     ativavel: { rotulo: 'É noite' },
+    acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: ({ nivel, M }) => Math.max(0, 2 * nivel + M('con')) }],
     efeito: ({ nivel, M }) => ({ rd: nivel, notas: [`Filhos da Noite: regeneração de ${2 * nivel + M('con')} (ação bônus) e movimento livre.`] }),
   },
 

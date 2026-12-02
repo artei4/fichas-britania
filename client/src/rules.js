@@ -225,6 +225,21 @@ export function efeitosPassivos(ficha) {
   cachePassivos.set(ficha, total);
   return total;
 }
+// O que uma magia ativa pode somar na ficha.
+export const BONUS_MAGIA = {
+  acerto: 'Luta (acerto)', dano: 'Dano', dados: 'Dados de dano', rd: 'RD', ca: 'Defesa (CA)',
+  pv: 'Vida (PV máx.)', pe: 'PE máx.', cd: 'CD', atencao: 'Atenção',
+};
+export function bonusDaMagia(m) {
+  const t = VAZIO();
+  for (const b of m.bonus || []) {
+    const v = Number(b.valor) || 0;
+    if (!v || !b.alvo) continue;
+    if (b.alvo.startsWith('per:')) t.pericias[b.alvo.slice(4)] = (t.pericias[b.alvo.slice(4)] || 0) + v;
+    else if (b.alvo in t && typeof t[b.alvo] === 'number') t[b.alvo] += v;
+  }
+  return t;
+}
 // Efeitos ativados (só nos valores de combate).
 function efeitosAtivos(ficha, base) {
   const total = VAZIO();
@@ -235,6 +250,17 @@ function efeitosAtivos(ficha, base) {
       const valor = c.valor ?? e.ativavel.padrao?.(base);
       soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao, base }));
     }
+  }
+  // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).
+  for (const m of ficha.magias || []) {
+    if (!m.ativa || !(m.bonus || []).length) continue;
+    const b = bonusDaMagia(m);
+    const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo).map((x) => {
+      const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
+      return `${fmt(Number(x.valor))} ${nome}`;
+    });
+    if (partes.length) b.notas.push(`${m.nome || 'Magia'} (ativa): ${partes.join(', ')}.`);
+    soma(total, b);
   }
   return acertoEmLuta(total);
 }
