@@ -65,6 +65,13 @@ function Compartilhar({ id, onClose }) {
   const [lista, setLista] = useState(null);
   const [nome, setNome] = useState('');
   const [podeEditar, setPodeEditar] = useState(false);
+  const [sugestoes, setSugestoes] = useState([]);
+  useEffect(() => {
+    const q = nome.trim();
+    if (q.length < 2) return setSugestoes([]);
+    const h = setTimeout(() => api('/users/search?q=' + encodeURIComponent(q)).then(setSugestoes).catch(() => setSugestoes([])), 200);
+    return () => clearTimeout(h);
+  }, [nome]);
   const [error, setError] = useState('');
   const [copiado, setCopiado] = useState(false);
   const carrega = () => api(`/characters/${id}/shares`).then(setLista).catch((e) => setError(e.message));
@@ -110,10 +117,20 @@ function Compartilhar({ id, onClose }) {
       </div>
       <p className="small muted">Digite o nome de usuário do mestre ou de outro jogador. A pessoa vê a ficha em “Compartilhadas comigo”. Marque “Pode editar” se ela também puder mudar a ficha.</p>
       <form className="field-row" onSubmit={adicionar}>
-        <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" />
         <label className="check small"><input type="checkbox" checked={podeEditar} onChange={(e) => setPodeEditar(e.target.checked)} /> Pode editar</label>
         <button className="btn primary small" disabled={!nome.trim()}>Compartilhar</button>
       </form>
+      {(() => {
+        const opcoes = sugestoes.filter((u) => u.username.toLowerCase() !== nome.trim().toLowerCase() && !(lista || []).some((x) => x.id === u.id));
+        return opcoes.length > 0 && (
+          <div className="user-suggest" role="listbox" aria-label="Contas encontradas">
+            {opcoes.map((u) => (
+              <button key={u.id} type="button" role="option" className="btn ghost small" onClick={() => setNome(u.username)}>{u.username}</button>
+            ))}
+          </div>
+        );
+      })()}
       {error && <div className="error">{error}</div>}
       {lista && lista.length > 0 && (
         <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>

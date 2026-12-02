@@ -227,6 +227,12 @@ const donoDaFicha = async (req, res) => {
   }
   return c;
 };
+// Sugestões de nomes de usuário enquanto digita (começo do nome), para compartilhar fichas.
+app.get('/api/users/search', requireAuth, async (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase().replace(/[%_\\]/g, '');
+  if (q.length < 2) return res.json([]);
+  res.json(await db.all('SELECT id, username FROM users WHERE lower(username) LIKE ? AND id <> ? ORDER BY lower(username) LIMIT 8', [q + '%', req.user.id]));
+});
 app.get('/api/characters/:id/shares', requireAuth, async (req, res) => {
   const c = await donoDaFicha(req, res);
   if (!c) return;
