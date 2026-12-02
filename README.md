@@ -18,6 +18,7 @@ Site para criar fichas do RPG de **Britânia** e jogar em mesas com mapa e token
    - **Blob**: pode ser privado (padrão) ou público; ao conectar, cria `BLOB_STORE_ID` ou `BLOB_READ_WRITE_TOKEN` (mapas, tokens e retratos). Imagens de loja privada são entregues pelo próprio site, só para quem está logado.
    - **Upstash for Redis** (Marketplace): cria `REDIS_URL`/`KV_URL`, usado para o tempo real funcionar entre várias instâncias.
 3. Em **Settings → Environment Variables**, crie `SESSION_SECRET` com um texto longo e aleatório (ex.: `openssl rand -hex 32`).
+   Opcional: `ADMIN_USERNAMES` com o nome de usuário do administrador (separe vários por vírgula). Ele decide em *Minha conta* quem vê as Bênçãos. Sem essa variável, o administrador é a primeira conta criada.
 4. Faça um novo deploy (Deployments → Redeploy) para ele pegar as variáveis.
 
 Limites: imagens de até 4 MB (limite das funções da Vercel). A conexão em tempo real reconecta sozinha quando a função reinicia.
