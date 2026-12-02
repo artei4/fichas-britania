@@ -284,6 +284,18 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
   async function alternaEfeito(c, e, patch) {
     const a = e.ativavel;
+    // Efeitos que custam PE para ligar (ex.: Sede de Sangue): desconta ao ativar.
+    if (a?.custoPe && patch.ativo === true && !c.ativo) {
+      const atual = ficha.peAtual ?? cb.peMax;
+      if (atual < a.custoPe) return setAviso(`PE insuficiente para ${c.nome} (precisa de ${a.custoPe}).`);
+      update((f) => ({
+        ...f,
+        peAtual: (f.peAtual ?? cb.peMax) - a.custoPe,
+        caracteristicas: f.caracteristicas.map((x) => (x.id === c.id ? { ...x, ...patch } : x)),
+      }));
+      setAviso(`${c.nome}: −${a.custoPe} PE.`);
+      return;
+    }
     if (a?.rolar && 'ativo' in patch) {
       if (patch.ativo) {
         const r = await onRoll(`${c.nome}: vida temporária`, a.rolar(ctxEfeitos(ficha)));
@@ -680,7 +692,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       </select>
                     </label>
                   )}
-                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
+                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)

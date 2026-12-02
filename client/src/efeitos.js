@@ -100,7 +100,7 @@ export const EFEITOS = {
 
   // ---------- Vampiro ----------
   'sede-sangue': {
-    ativavel: { rotulo: 'Contra inimigo ferido (4 PE): vantagem, nível no acerto e no dano' },
+    ativavel: { rotulo: 'Contra inimigo ferido (gasta 4 PE): vantagem, nível no acerto e no dano', custoPe: 4 },
     // Botões de cura/recuperação (valem mesmo sem ativar).
     acoes: [
       { rotulo: 'Comer um corpo caído', cura: 'pv', rolar: ({ nivel, M }) => `${Math.max(1, M('con'))}d12+${metade(nivel)}` },
