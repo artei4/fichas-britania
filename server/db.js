@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS rolls (
 const MIGRATIONS = [
   'ALTER TABLE users ADD COLUMN email TEXT',
   'CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email))',
+  'ALTER TABLE users ADD COLUMN ve_bencaos INTEGER NOT NULL DEFAULT 0',
 ];
 
 const SCHEMA_PG =

@@ -135,7 +135,8 @@ app.post('/api/auth/reset', async (req, res) => {
 
 // Conta: ver e trocar o e-mail (para contas antigas que não tinham e-mail).
 app.get('/api/account', requireAuth, async (req, res) => {
-  res.json(await db.get('SELECT id, username, email FROM users WHERE id = ?', [req.user.id]));
+  const conta = await db.get('SELECT id, username, email FROM users WHERE id = ?', [req.user.id]);
+  res.json({ ...conta, admin: await ehAdmin(req.user) });
 });
 app.put('/api/account/email', requireAuth, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
@@ -144,6 +145,41 @@ app.put('/api/account/email', requireAuth, async (req, res) => {
   if (other) return res.status(409).json({ error: 'Já existe uma conta com esse e-mail.' });
   await db.run('UPDATE users SET email = ? WHERE id = ?', [email, req.user.id]);
   res.json({ ok: true, email });
+});
+
+// ---------- Bênçãos (catálogo restrito) ----------
+// Administrador: os nomes em ADMIN_USERNAMES (separados por vírgula) ou, sem essa variável, a primeira conta criada.
+async function ehAdmin(user) {
+  if (!user) return false;
+  const lista = String(process.env.ADMIN_USERNAMES || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (lista.length) return lista.includes(String(user.username).toLowerCase());
+  const r = await db.get('SELECT MIN(id) AS m FROM users');
+  return Number(r?.m) === Number(user.id);
+}
+async function podeVerBencaos(user) {
+  if (await ehAdmin(user)) return true;
+  const r = await db.get('SELECT ve_bencaos FROM users WHERE id = ?', [user.id]);
+  return !!Number(r?.ve_bencaos);
+}
+const requireAdmin = async (req, res, next) => {
+  if (!(await ehAdmin(req.user))) return res.status(403).json({ error: 'Só o administrador pode fazer isso.' });
+  next();
+};
+const BENCAOS = require('./bencaos');
+app.get('/api/catalogo/bencaos', requireAuth, async (req, res) => {
+  if (!(await podeVerBencaos(req.user))) return res.status(403).json({ error: 'Sem acesso às Bênçãos.' });
+  res.set('Cache-Control', 'private, no-store');
+  res.json(BENCAOS);
+});
+app.get('/api/admin/bencaos', requireAuth, requireAdmin, async (_req, res) => {
+  res.json(await db.all('SELECT id, username FROM users WHERE ve_bencaos = 1 ORDER BY lower(username)'));
+});
+app.put('/api/admin/bencaos', requireAuth, requireAdmin, async (req, res) => {
+  const nome = String(req.body.username || '').trim().toLowerCase();
+  const u = await db.get('SELECT id, username FROM users WHERE lower(username) = ?', [nome]);
+  if (!u) return res.status(404).json({ error: 'Não achei nenhuma conta com esse nome de usuário.' });
+  await db.run('UPDATE users SET ve_bencaos = ? WHERE id = ?', [req.body.permitir ? 1 : 0, u.id]);
+  res.json({ ok: true, username: u.username });
 });
 
 app.post('/api/auth/logout', (_req, res) => {

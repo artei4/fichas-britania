@@ -184,6 +184,11 @@ export function valorAtributo(ficha, a) {
 // ---------- Efeitos das características ----------
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const ID_POR_NOME = Object.fromEntries(CARACTERISTICAS.map((x) => [semAcento(x.nome), x.id]));
+// As Bênçãos ficam no servidor (catálogo restrito); o efeito ainda é achado pelo nome.
+Object.assign(ID_POR_NOME, {
+  'bencao da arma viva': 'bencao-arma-viva',
+  'bencao da protecao dos espiritos': 'bencao-protecao-espiritos',
+});
 export function efeitoDe(c) {
   const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
   return id ? EFEITOS[id] : null;

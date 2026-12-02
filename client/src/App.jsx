@@ -1,6 +1,6 @@
 import { Suspense, createContext, lazy, useContext, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api, closeSocket, getSocket } from './api';
+import { api, closeSocket, getSocket, esqueceBencaos } from './api';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Sheet from './pages/Sheet';
@@ -30,6 +30,7 @@ export default function App() {
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
     closeSocket();
+    esqueceBencaos();
     setUser(null);
     nav('/');
   }

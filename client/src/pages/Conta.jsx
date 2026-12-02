@@ -29,6 +29,7 @@ export default function Conta() {
 
   if (!conta) return <div className="loading">Carregando…</div>;
   return (
+    <div className="stack">
     <form className="card stack narrow-card" onSubmit={salvar}>
       <span className="eyebrow">MINHA CONTA</span>
       <h2>{conta.username}</h2>
@@ -41,5 +42,53 @@ export default function Conta() {
       {msg && <div className="info">{msg}</div>}
       <button className="btn primary">Salvar e-mail</button>
     </form>
+    {conta.admin && <AcessoBencaos />}
+    </div>
+  );
+}
+
+// Só o administrador vê: escolhe quem pode ver as Bênçãos no catálogo das fichas.
+function AcessoBencaos() {
+  const [lista, setLista] = useState(null);
+  const [nome, setNome] = useState('');
+  const [error, setError] = useState('');
+  const carrega = () => api('/admin/bencaos').then(setLista).catch((e) => setError(e.message));
+  useEffect(() => {
+    carrega();
+  }, []);
+
+  async function muda(username, permitir) {
+    setError('');
+    try {
+      await api('/admin/bencaos', { method: 'PUT', body: { username, permitir } });
+      setNome('');
+      carrega();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <section className="card stack narrow-card">
+      <span className="eyebrow">BÊNÇÃOS</span>
+      <h3>Quem pode ver as Bênçãos</h3>
+      <p className="small muted">Você sempre vê. As pessoas desta lista também veem as Bênçãos no catálogo de características. Quem já tem uma Bênção na ficha continua vendo a sua.</p>
+      {lista && lista.length === 0 && <p className="small">Ninguém autorizado ainda.</p>}
+      {lista && lista.length > 0 && (
+        <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {lista.map((u) => (
+            <li key={u.id} className="field-row" style={{ justifyContent: 'space-between' }}>
+              <strong>{u.username}</strong>
+              <button type="button" className="btn ghost small" onClick={() => muda(u.username, false)}>Tirar acesso</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="field-row" onSubmit={(e) => { e.preventDefault(); if (nome.trim()) muda(nome.trim(), true); }}>
+        <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <button className="btn primary">Autorizar</button>
+      </form>
+      {error && <div className="error">{error}</div>}
+    </section>
   );
 }

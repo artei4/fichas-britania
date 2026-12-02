@@ -49,7 +49,6 @@ export const CARACTERISTICAS = [
   c('aura-purificacao', 'Aura de Purificação', 'raca', 'Deusa: Guerreiro Arcano', '6 PE. Pré-requisito: Barreira Celestial e Vontade Inabalável. Reduz a margem de crítico, aumenta o multiplicador e remove penalidades.', { raca: 'deusa', deClasse: true }),
   c('santuario-radiante', 'Santuário Radiante', 'raca', 'Deusa: Guerreiro Arcano', '7 PE. Pré-requisito: Aura de Purificação. Domínio de luz que impede a entrada de criaturas das trevas.', { raca: 'deusa', deClasse: true }),
   c('ira-sagrada', 'Ira Sagrada', 'raca', 'Deusa: Guerreiro Arcano', '8 PE. Pré-requisito: Julgamento Celestial/Afinidade da Luz Superior. Projéteis sagrados que cegam e causam dano massivo.', { raca: 'deusa', deClasse: true }),
-  c('bencao-luz-eterna', 'Bênção da Luz Eterna', 'especial', 'Deusa: Guerreiro Arcano', '10 PE. Pré-requisito: Convergência Divina. Aumenta muito a CA, reduz a margem de crítico e dá um grande bônus de dano de luz às armas.', { raca: 'deusa', deClasse: true }),
   c('avatar-celestial', 'Avatar Celestial', 'raca', 'Deusa: Guerreiro Arcano', '12 PE. Pré-requisito: Bênção da Luz Eterna. Forma divina suprema temporária: aumenta todos os atributos e dá imunidade a maldições.', { raca: 'deusa', deClasse: true }),
   c('dominio-sol', 'Domínio Absoluto do Sol', 'raca', 'Deusa: Guerreiro Arcano', '14 PE. Pré-requisito: Santuário Radiante e Ira Sagrada. Zona de luz solar que desintegra inimigos fracos e incapacita os fortes.', { raca: 'deusa', deClasse: true }),
   c('julgamento-deusa-suprema', 'Julgamento da Deusa Suprema', 'raca', 'Deusa: Guerreiro Arcano', '20 PE. Pré-requisito: Avatar Celestial e Domínio Absoluto do Sol. Apaga permanentemente forças sombrias numa grande área.', { raca: 'deusa', deClasse: true }),
@@ -109,9 +108,6 @@ export const CARACTERISTICAS = [
   c('tipo-encantamento', 'Tipo Encantamento', 'magica', 'Característica da Magia', 'Imbui coisas com magia (punhos, armas) para fortalecê-las ou dar as propriedades da magia.'),
   c('tipo-oraculo', 'Tipo Oráculo', 'magica', 'Característica da Magia', 'Prevê o tempo ou eventos futuros. A mais rara de todas.'),
   c('tipo-heroi', 'Tipo Herói', 'magica', 'Característica da Magia', 'Protetores do povo: a força aumenta em prol do povo.'),
-  // ---------- Bênçãos (Especiais) ----------
-  c('bencao-protecao-espiritos', 'Bênção da Proteção dos Espíritos', 'especial', 'Bênção', 'Ataques parcialmente mágicos são reduzidos em um quarto + nível × 2. Ataques totalmente mágicos são reduzidos pela metade + nível.'),
-  c('bencao-arma-viva', 'Bênção da Arma Viva', 'especial', 'Bênção', 'Reduz a mana até 1: tudo o que reduzir soma na vida e metade na defesa. A cada 3 PE reduzidos ganha 1 dado de dano e +4 de acerto. Nv5: +2 de CD e +1 de RD a cada 3 PE reduzidos.'),
   // ---------- Habilidades de classe e estilos (sem bônus no Espírito) ----------
   c('mao-leve', 'Mão Leve', 'habilidade', 'Desbravador (Destreza)', 'Roubar sem ser percebido, desarmar armadilhas ou ataque furtivo: soma 2 + metade do nível e pode fazer como ação bônus. Errar um furtivo reduz 1 da defesa; acertar dá +1 (até o nível). Nv4: Estilo Furtivo e RD igual ao nível.', { classe: 'desbravador' }),
   c('olhar-estudador', 'Olhar de um Estudador', 'habilidade', 'Desbravador (Inteligência)', 'Teste de Investigação contra a CD de um objeto revela status e efeitos. Ofício Ferreiro com vantagem para criar/aprimorar equipamentos. Soma Int na CD. Nv4: aprimora equipamentos com Ferreiro e soma o nível em Ferreiro.', { classe: 'desbravador' }),

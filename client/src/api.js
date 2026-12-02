@@ -55,3 +55,10 @@ export function closeSocket() {
   socket?.disconnect();
   socket = null;
 }
+
+// Bênçãos: catálogo restrito que vem do servidor (só para quem tem acesso; senão fica vazio).
+let bencaos = null;
+export const carregaBencaos = () => (bencaos ||= api('/catalogo/bencaos').catch(() => []));
+export function esqueceBencaos() {
+  bencaos = null;
+}

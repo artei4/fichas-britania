@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, getSocket, uploadImage } from '../api';
+import { api, carregaBencaos, getSocket, uploadImage } from '../api';
 import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
 import { d20Expr } from '../dice';
 import {
@@ -90,12 +90,26 @@ function normaliza(data) {
  * Editor completo da ficha. `onRoll(label, expr)` é chamado nas rolagens;
  * na página da mesa ele manda a rolagem para todos, fora dela rola localmente.
  */
+// Catálogo do livro + Bênçãos (só para quem o administrador autorizou).
+function useCatalogo() {
+  const [extra, setExtra] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    carregaBencaos().then((l) => vivo && setExtra(Array.isArray(l) ? l : []));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return useMemo(() => [...CARACTERISTICAS, ...extra], [extra]);
+}
+
 export default function SheetEditor({ charId, onRoll, compact = false, onLoaded, onRaca }) {
   const [ficha, setFicha] = useState(null);
   const [meta, setMeta] = useState(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [aba, setAba] = useState('pericias');
+  const catalogo = useCatalogo();
   const [modoRolagem, setModoRolagem] = useState('normal');
   const [soTreinadas, setSoTreinadas] = useState(false);
   const [comparar, setComparar] = useState('');
@@ -576,7 +590,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua. Toda característica que começa com “Bênção” conta como Especial (+60).
             Evoluções com o mesmo nome (v3, v6) contam uma vez só.
           </p>
-          <CatalogoPicker ficha={ficha} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
+          <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
           <ListaEditavel
             itens={ficha.caracteristicas}
             onChange={(caracteristicas) => update({ caracteristicas })}
@@ -588,7 +602,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                   <div className="field-row">
                     <input placeholder="Nome" aria-label="Nome da característica" value={c.nome} list="lista-caracteristicas" onChange={(e) => {
                       const nome = e.target.value;
-                      const x = CARACTERISTICAS.find((k) => k.nome.toLowerCase() === nome.trim().toLowerCase());
+                      const x = catalogo.find((k) => k.nome.toLowerCase() === nome.trim().toLowerCase());
                       set(x && !c.descricao ? { nome, catalogo: x.id, tipo: x.tipo, descricao: x.descricao } : { nome });
                     }} />
                     <select aria-label="Tipo da característica" value={tipoEfetivo(c)} disabled={bencao} title={bencao ? 'Bênçãos sempre contam como Especial' : undefined} onChange={(e) => set({ tipo: e.target.value })}>
@@ -617,7 +631,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             textoAdd="+ Escrever característica"
           />
           <datalist id="lista-caracteristicas">
-            {CARACTERISTICAS.map((x) => <option key={x.id} value={x.nome} />)}
+            {catalogo.map((x) => <option key={x.id} value={x.nome} />)}
           </datalist>
         </div>
       )}
@@ -675,6 +689,17 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           <div className="section-head">
             <div><span className="eyebrow">SEU GRIMÓRIO</span><h3>Magias &amp; encantamentos</h3></div>
             <span className={slots.livres < 0 ? 'badge warn' : 'badge'}>{slots.usados} de {slots.total} slots ocupados</span>
+          </div>
+          <div className="slots-box inata-box">
+            <strong>Sua inata</strong>
+            <label>
+              Nome da inata
+              <input placeholder="Ex.: Chamas Eternas" value={ficha.inata?.nome || ''} onChange={(e) => update((f) => ({ ...f, inata: { ...(f.inata || {}), nome: e.target.value } }))} />
+            </label>
+            <label>
+              Efeito base
+              <textarea rows={3} placeholder="O que a sua inata faz, antes das magias derivadas" value={ficha.inata?.efeito || ''} onChange={(e) => update((f) => ({ ...f, inata: { ...(f.inata || {}), efeito: e.target.value } }))} />
+            </label>
           </div>
           <div className="slots-box">
             <div className="slots-head">
@@ -848,7 +873,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         {!compact && (
           <section className="card evolution">
             <div className="card-title"><h3>Sua próxima evolução</h3></div>
-            <p className="small">No nível <b>{slots.proximoNivel}</b>, sua inata ganha {slots.ganhoProximo === 2 ? 'mais dois espaços' : 'mais um espaço'} de magia{custoMaximoMagia(slots.proximoNivel) > custoMaximoMagia(d.nivel) ? ` e o custo máximo sobe para ${custoMaximoMagia(slots.proximoNivel)}` : ''}.</p>
+            <p className="small">No nível <b>{slots.proximoNivel}</b>, sua inata{ficha.inata?.nome ? ` (${ficha.inata.nome})` : ''} ganha {slots.ganhoProximo === 2 ? 'mais dois espaços' : 'mais um espaço'} de magia{custoMaximoMagia(slots.proximoNivel) > custoMaximoMagia(d.nivel) ? ` e o custo máximo sobe para ${custoMaximoMagia(slots.proximoNivel)}` : ''}.</p>
             <div className="bar"><div style={{ width: (d.nivel % 2 === 0 ? 0 : 50) + '%', background: 'var(--accent)' }} /></div>
           </section>
         )}
@@ -907,13 +932,13 @@ function ListaEditavel({ itens, onChange, novo, render, textoAdd }) {
 }
 
 // Busca no catálogo de características do livro (as da raça da ficha aparecem primeiro).
-function CatalogoPicker({ ficha, onAdd }) {
+function CatalogoPicker({ ficha, catalogo, onAdd }) {
   const [busca, setBusca] = useState('');
   const [todas, setTodas] = useState(false);
   const [aberto, setAberto] = useState(false);
   const tem = new Set((ficha.caracteristicas || []).map((c) => c.catalogo).filter(Boolean));
   const q = busca.trim().toLowerCase();
-  const lista = CARACTERISTICAS.filter((x) => {
+  const lista = catalogo.filter((x) => {
     if (tem.has(x.id)) return false;
     if (q) return (x.nome + ' ' + x.categoria + ' ' + x.descricao).toLowerCase().includes(q);
     if (todas) return true;
@@ -924,7 +949,7 @@ function CatalogoPicker({ ficha, onAdd }) {
   return (
     <div className="catalog">
       <div className="field-row">
-        <input placeholder="Buscar característica (ex.: Bênção, Afinidade, Estilo)" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
+        <input placeholder="Buscar característica (ex.: Afinidade, Estilo)" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
         <label className="check tiny"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Mostrar de todas as raças</label>
         <button className="btn ghost small" onClick={() => setAberto(false)}>Fechar</button>
       </div>
