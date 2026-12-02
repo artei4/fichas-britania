@@ -17,7 +17,7 @@ export default function Regras() {
         <ul>
           <li>Força = (PV + pontos de Con e For + CA base + Fortitude) × Nível</li>
           <li>PE = 6 de base (todo ser) + PE da raça + PE por nível da classe</li>
-          <li>Magia = (PE + pontos de Int e Sab + soma do custo das Magias + Feitiçaria) × Nível</li>
+          <li>Magia = (PE + pontos de Int e Sab + PE das Magias (custo × 2) + Feitiçaria) × Nível</li>
           <li>Espírito = CD base + (pontos de Des e Car + nº de perícias treinadas + RD base + Vontade) × Nível + bônus das Características</li>
           <li>Mestre em uma perícia conta como duas no cálculo.</li>
           <li>Bônus das características no Espírito: {Object.values(TIPOS_CARACTERISTICA).map((t) => `${t.nome} +${t.bonus}`).join(', ')}.</li>
@@ -43,7 +43,7 @@ export default function Regras() {
           <li>CA base = 8 + mod. Con + mod. Des (Gigante: For no lugar de Des), nunca abaixo de 8. Armaduras e escudos equipados somam por cima.</li>
           <li>CD base = 10 + 2×Nível + mod. Des + mod. For (os dois atributos podem ser trocados na ficha) + bônus da classe.</li>
           <li>RD: calculada pela classe e raça, com campo de bônus para qualquer RD extra.</li>
-          <li>Suposição: “Soma do custo das Magias” no Poder usa o nível de custo de cada magia.</li>
+          <li>No Poder, cada magia soma o PE que ela gasta (custo × 2): uma magia de custo 2 soma 4.</li>
         </ul>
         <p className="small muted">Todos esses valores podem ser corrigidos na aba “Ajustes” da ficha.</p>
       </section>

@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, resistenciasDaFicha, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -886,7 +886,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           <summary>Como foi calculado</summary>
           <ul className="small">
             <li>Força = (PV {d.calc.pvMax} + Con {valorAtributo(ficha, 'con')} + For {valorAtributo(ficha, 'for')} + CA {d.calc.ca} + Fortitude {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'fortitude') || { atributo: 'con' }) + (d.calc.periciasExtra.fortitude || 0))}{d.poder.extra.forca.dentro ? ` + ajustes ${d.poder.extra.forca.dentro}` : ''}) × Nv {d.nivel}{d.poder.extra.forca.fora ? ` + ajustes ${d.poder.extra.forca.fora}` : ''}</li>
-            <li>Magia = (PE {d.calc.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + custo das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }) + (d.calc.periciasExtra.feiticaria || 0))}{d.poder.extra.magia.dentro ? ` + ajustes ${d.poder.extra.magia.dentro}` : ''}) × Nv {d.nivel}{d.poder.extra.magia.fora ? ` + ajustes ${d.poder.extra.magia.fora}` : ''}</li>
+            <li>Magia = (PE {d.calc.peMax} + Int {valorAtributo(ficha, 'int')} + Sab {valorAtributo(ficha, 'sab')} + PE das magias {d.poder.custoMagias} + Feitiçaria {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'feiticaria') || { atributo: 'int' }) + (d.calc.periciasExtra.feiticaria || 0))}{d.poder.extra.magia.dentro ? ` + ajustes ${d.poder.extra.magia.dentro}` : ''}) × Nv {d.nivel}{d.poder.extra.magia.fora ? ` + ajustes ${d.poder.extra.magia.fora}` : ''}</li>
             <li>Espírito = {d.poder.cdDentro ? '' : `CD ${d.calc.cd} + `}(Des {valorAtributo(ficha, 'des')} + Car {valorAtributo(ficha, 'car')} + perícias treinadas {d.poder.treinadas} + RD {d.calc.rd} + Vontade {fmt(bonusPericia(ficha, ficha.pericias.find((p) => p.id === 'vontade') || { atributo: 'sab' }) + (d.calc.periciasExtra.vontade || 0))}{d.poder.cdDentro ? ` + CD ${d.calc.cd}` : ''}{d.poder.extra.espirito.dentro ? ` + ajustes ${d.poder.extra.espirito.dentro}` : ''}) × Nv {d.nivel} + características {d.poder.bonusCarac}{d.poder.extra.espirito.fora ? ` + ajustes ${d.poder.extra.espirito.fora}` : ''}</li>
             <li>Ser mestre numa perícia conta como duas treinadas.</li>
           </ul>
@@ -1031,9 +1031,11 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
   const [defensivo, setDefensivo] = useState(false);
   const [resistencia, setResistencia] = useState(false);
   const [semRd, setSemRd] = useState(false);
+  const [resistenciaId, setResistenciaId] = useState('');
+  const resistencias = resistenciasDaFicha(ficha);
   const temDefensivo = ficha.caracteristicas.some((c) => efeitoDe(c)?.dobraRd);
   const temResist = ficha.caracteristicas.some((c) => efeitoDe(c)?.resistencia);
-  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd });
+  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd, resistenciaId });
   if (!aberto) return <button className="btn ghost small calc-open" onClick={() => setAberto(true)}>Calcular dano recebido</button>;
   return (
     <div className="dmg-calc">
@@ -1050,6 +1052,14 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
             <option value="magico">Totalmente mágico</option>
           </select>
         </label>
+        {resistencias.length > 0 && (
+          <label className="tiny">Resistência
+            <select value={resistenciaId} onChange={(e) => setResistenciaId(e.target.value)}>
+              <option value="">Nenhuma</option>
+              {resistencias.map((c) => <option key={c.id} value={c.id}>{c.nome || 'Resistência'}</option>)}
+            </select>
+          </label>
+        )}
         <label className="tiny">RD negada<input className="mini num" type="number" min={0} value={rdNegada} onChange={(e) => setRdNegada(e.target.value)} placeholder="0" /></label>
         <label className="tiny">Outras reduções<input className="mini num" type="number" min={0} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="0" /></label>
       </div>

@@ -421,7 +421,8 @@ export function calculoPoder(ficha, d) {
     return (p ? bonusPericia(ficha, p) : 0) + (d.periciasExtra?.[id] || 0);
   };
   const treinadas = (ficha.pericias || []).reduce((s, p) => s + (p.mestre ? 2 : p.treinado ? 1 : 0), 0);
-  const custoMagias = (ficha.magias || []).reduce((s, m) => s + (Number(m.custo) || 0), 0);
+  // Soma o PE das magias (cada ponto de custo = 2 PE), não o número do custo.
+  const custoMagias = (ficha.magias || []).reduce((s, m) => s + (Number(m.custo) || 0) * 2, 0);
   // Evoluções com o mesmo nome (Dança da Terra, v3, v6) contam uma vez só: vale o maior bônus.
   const porNome = {};
   for (const c of ficha.caracteristicas || []) {
@@ -537,6 +538,10 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
 // ---------- Calculador de dano recebido ----------
 // tipo: 'fisico' | 'parcial' (parcialmente mágico) | 'magico' (totalmente mágico)
 // opts: { rdNegada, extra, defensivo (dano do tipo do Estilo Defensivo), resistencia (contra a afinidade resistida), semRd }
+// Características de Resistência a um tipo de dano (do catálogo ou escritas como "Resistência ...").
+export const resistenciasDaFicha = (ficha) =>
+  (ficha.caracteristicas || []).filter((c) => c.catalogo === 'resistencia' || /^resistencia\b/.test(semAcento(c.nome)));
+
 export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   const passos = [];
   let restante = Math.max(0, Number(dano) || 0);
@@ -548,12 +553,19 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
       if (r > 0) { passos.push({ texto: c.nome, valor: r }); restante -= r; }
     }
   }
+  // Resistência ao tipo do dano: corta o dano pela metade (para baixo) e dobra a RD.
+  const resist = opts.resistenciaId ? (ficha.caracteristicas || []).find((c) => c.id === opts.resistenciaId) : null;
+  if (resist) {
+    const r = restante - Math.floor(restante / 2);
+    if (r > 0) { passos.push({ texto: `${resist.nome || 'Resistência'}: metade do dano`, valor: r }); restante -= r; }
+  }
   if (!opts.semRd) {
     let rd = Math.max(0, d.combate.rd - Math.max(0, Number(opts.rdNegada) || 0));
     const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
-    if (defensivo) rd *= 2;
+    const motivo = [resist && 'Resistência', defensivo && 'Estilo Defensivo'].filter(Boolean).join(' e ');
+    if (motivo) rd *= 2;
     const r = Math.min(restante, rd);
-    if (r > 0) { passos.push({ texto: 'RD' + (defensivo ? ' (dobrada pelo Estilo Defensivo)' : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+    if (r > 0) { passos.push({ texto: 'RD' + (motivo ? ` (dobrada pela ${motivo})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
   }
   if (opts.resistencia) {
     for (const c of ficha.caracteristicas || []) {
