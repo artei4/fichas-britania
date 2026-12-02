@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -38,8 +38,10 @@ function sincronizaBase(f) {
 function aplicaRaca(prev, f) {
   const antes = periciasGratisDaRaca(prev);
   const gratis = periciasGratisDaRaca(f);
+  const virouInferior = f.raca === 'demonio' && (f.classificacao || 'inferior') === 'inferior' && prev.raca !== 'demonio';
   return {
     ...f,
+    nivel: virouInferior ? Math.min(Number(f.nivel) || 1, NIVEL_MAX_INFERIOR) : f.nivel,
     bonusRaca: bonusRacialSugerido(f),
     pericias: f.pericias.map((p) => {
       if (gratis.includes(p.id)) return p.treinado ? p : { ...p, treinado: true };
@@ -110,6 +112,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const [error, setError] = useState('');
   const [aba, setAba] = useState('pericias');
   const catalogo = useCatalogo();
+  const inferior = ficha?.raca === 'demonio' && (ficha.classificacao || 'inferior') === 'inferior';
+  const podeSuperior = !!ficha && podeEvoluirSuperior(ficha);
+  const evoluiSuperior = () => {
+    if (!podeSuperior) return;
+    update((f) => aplicaRaca(f, { ...f, classificacao: 'superior', nivel: Math.max(6, Number(f.nivel) || 1) }));
+  };
   const [modoRolagem, setModoRolagem] = useState('normal');
   const [soTreinadas, setSoTreinadas] = useState(false);
   const [comparar, setComparar] = useState('');
@@ -307,8 +315,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {raca?.classificacoes && (
               <label>
                 Classificação
-                <select value={ficha.classificacao || 'inferior'} onChange={(e) => update((f) => aplicaRaca(f, { ...f, classificacao: e.target.value }))}>
-                  {Object.entries(raca.classificacoes).map(([k, s]) => <option key={k} value={k}>{s.nome}</option>)}
+                <select value={ficha.classificacao || 'inferior'} title={inferior && !podeSuperior ? 'Cumpra os pré-requisitos abaixo para virar Superior' : undefined} onChange={(e) => e.target.value === 'superior' && evoluiSuperior()}>
+                  {Object.entries(raca.classificacoes).map(([k, s]) => (
+                    <option key={k} value={k} disabled={k === 'superior' ? !podeSuperior && inferior : !inferior}>{s.nome}</option>
+                  ))}
                 </select>
               </label>
             )}
@@ -320,13 +330,33 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             </label>
             <label className="narrow">
               Nível
-              <input type="number" min={1} max={30} value={ficha.nivel} disabled={criando} title={criando ? 'Termine o nível 1 para subir de nível' : undefined} onChange={(e) => update({ nivel: Math.max(1, Number(e.target.value) || 1) })} />
+              <input type="number" min={1} max={inferior ? NIVEL_MAX_INFERIOR : 30} value={ficha.nivel} disabled={criando}
+                title={criando ? 'Termine o nível 1 para subir de nível' : inferior ? `Demônio Inferior vai no máximo até o nível ${NIVEL_MAX_INFERIOR}` : undefined}
+                onChange={(e) => update({ nivel: Math.min(inferior ? NIVEL_MAX_INFERIOR : 30, Math.max(1, Number(e.target.value) || 1)) })} />
             </label>
             <label className="narrow">
               Desloc.
               <input value={ficha.deslocamento} onChange={(e) => update({ deslocamento: e.target.value })} />
             </label>
           </div>
+          {inferior && (
+            <div className="slots-box evolucao-demonio">
+              <strong>Virar Demônio Superior</strong>
+              <p className="tiny muted">O Inferior vai no máximo até o nível {NIVEL_MAX_INFERIOR}. Ao virar Superior, vai direto para o nível 6.</p>
+              <ul className="todo small">
+                <li className={ficha.nivel >= NIVEL_MAX_INFERIOR ? 'feito' : ''}>{ficha.nivel >= NIVEL_MAX_INFERIOR ? '✓' : '○'} Chegar ao nível {NIVEL_MAX_INFERIOR} (agora: {ficha.nivel})</li>
+                <li>
+                  <label className="check">
+                    <input type="checkbox" checked={!!ficha.preSuperior} onChange={(e) => update({ preSuperior: e.target.checked })} />{' '}
+                    {ficha.subtipo === 'branco'
+                      ? 'Ficou com menos de 10% do PV total por 4 descansos longos, sem se recuperar nenhuma vez'
+                      : 'Passou 2 descansos longos sem perder metade do PV total'}
+                  </label>
+                </li>
+              </ul>
+              <button type="button" className="btn primary" disabled={!podeSuperior} onClick={evoluiSuperior}>Evoluir para Superior</button>
+            </div>
+          )}
           {ficha.classe === 'desbravador' && (
             <div className="field-row small">
               <span className="muted">Atributos principais do Desbravador:</span>

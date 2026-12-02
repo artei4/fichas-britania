@@ -568,3 +568,10 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   if (extra > 0) { passos.push({ texto: 'Outras reduções', valor: extra }); restante -= extra; }
   return { final: restante, passos };
 }
+
+// Demônio Inferior: vai até o nível 4. Vira Superior no nível 4 depois de cumprir o requisito do livro
+// (2 descansos longos sem perder metade do PV; o Branco: 4 descansos longos com menos de 10% do PV).
+export const NIVEL_MAX_INFERIOR = 4;
+export function podeEvoluirSuperior(ficha) {
+  return ficha.raca === 'demonio' && (ficha.classificacao || 'inferior') === 'inferior' && Number(ficha.nivel) >= NIVEL_MAX_INFERIOR && !!ficha.preSuperior;
+}

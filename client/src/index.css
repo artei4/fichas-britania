@@ -402,3 +402,4 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .dmg-final { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: 1.05rem; }
 .power-custom { margin-top: 1.4rem; display: flex; flex-direction: column; gap: .6rem; }
 .power-custom h3 { margin: 0; }
+.evolucao-demonio .todo { list-style: none; padding-left: 0; }
