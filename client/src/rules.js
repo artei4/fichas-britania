@@ -562,10 +562,12 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   if (!opts.semRd) {
     let rd = Math.max(0, d.combate.rd - Math.max(0, Number(opts.rdNegada) || 0));
     const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
-    const motivo = [resist && 'Resistência', defensivo && 'Estilo Defensivo'].filter(Boolean).join(' e ');
-    if (motivo) rd *= 2;
+    // Cada fonte dobra a RD separadamente (Resistência + Estilo Defensivo = RD × 4).
+    const fontes = [resist && 'Resistência', defensivo && 'Estilo Defensivo'].filter(Boolean);
+    const motivo = fontes.join(' e ');
+    rd *= 2 ** fontes.length;
     const r = Math.min(restante, rd);
-    if (r > 0) { passos.push({ texto: 'RD' + (motivo ? ` (dobrada pela ${motivo})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+    if (r > 0) { passos.push({ texto: 'RD' + (motivo ? ` (${fontes.length > 1 ? '×4' : 'dobrada'} pela ${motivo})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
   }
   if (opts.resistencia) {
     for (const c of ficha.caracteristicas || []) {
