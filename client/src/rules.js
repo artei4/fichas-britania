@@ -539,8 +539,16 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
   if (!ficha.nome?.trim()) out.push({ aba: 'inicio', texto: 'Dê um nome ao personagem.' });
   const gastos = pontosGastos(ficha);
-  if (gastos < PONTOS_INICIAIS) out.push({ aba: 'atributos', texto: `Distribua ${PONTOS_INICIAIS - gastos} ponto(s) de atributo.` });
-  if (gastos > PONTOS_INICIAIS) out.push({ aba: 'atributos', texto: `Você usou ${gastos - PONTOS_INICIAIS} ponto(s) de atributo a mais.` });
+  if (nivel1) {
+    // Pontos iniciais só importam na criação do nível 1.
+    if (gastos < PONTOS_INICIAIS) out.push({ aba: 'atributos', texto: `Distribua ${PONTOS_INICIAIS - gastos} ponto(s) de atributo.` });
+    if (gastos > PONTOS_INICIAIS) out.push({ aba: 'atributos', texto: `Você usou ${gastos - PONTOS_INICIAIS} ponto(s) de atributo a mais.` });
+  } else {
+    // Depois do nível 1: só avisa se algum atributo passar do limite (30, ou o que a ficha definir).
+    const lim = Math.max(MAX_ATRIBUTO, Number(ficha.limiteAtributo) || MAX_ATRIBUTO);
+    const acima = ATRIBUTOS.filter((a) => valorBruto(ficha, a.id) > lim).map((a) => a.nome);
+    if (acima.length) out.push({ aba: 'atributos', texto: `${acima.join(', ')} passa${acima.length > 1 ? 'm' : ''} do limite de ${lim}.` });
+  }
   const gratis = periciasGratisDaRaca(ficha);
   const escolhidas = (ficha.pericias || []).filter((p) => (p.treinado || p.mestre) && !gratis.includes(p.id)).length;
   const limite = limitePericiasTreinadas(ficha);
