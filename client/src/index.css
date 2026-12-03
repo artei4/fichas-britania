@@ -410,3 +410,8 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .user-suggest { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
 .spell-bonus { border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent); padding-top: .4rem; display: flex; flex-direction: column; gap: .3rem; }
 .spell-bonus select { width: auto; flex: 0 1 220px; } .spell-bonus input.num { flex: 0 0 72px; width: 72px; }
+/* Abas de escala das características */
+.tabs-escala { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0; }
+.tabs-escala .chip { border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: transparent; border-radius: 999px; padding: .3rem .7rem; font-size: .85rem; cursor: pointer; color: inherit; min-height: 32px; }
+.tabs-escala .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tabs-escala .chip .tiny { opacity: .75; margin-left: .2rem; }

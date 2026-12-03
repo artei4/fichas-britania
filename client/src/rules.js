@@ -134,6 +134,15 @@ export const TIPOS_CARACTERISTICA = {
   habilidade: { nome: 'Habilidade (sem bônus)', bonus: 0 },
 };
 
+// Abas de características por escala (do menor para o maior bônus no Nível de Poder).
+export const ESCALAS_CARACTERISTICA = [
+  { id: 'habilidade', nome: 'Habilidades', tipos: ['habilidade'] },
+  { id: 'raca', nome: 'De Raça', tipos: ['raca'] },
+  { id: 'extra', nome: 'Extra', tipos: ['extra'] },
+  { id: 'unica', nome: 'Única', tipos: ['unica'] },
+  { id: 'especial', nome: 'Especial e Mágica', tipos: ['especial', 'magica'] },
+  { id: 'definitiva', nome: 'Definitiva', tipos: ['definitiva'] },
+];
 // Tipo que vale no cálculo: "Bênção ..." é sempre Especial.
 export const tipoEfetivo = (c) => (ehBencao(c.nome) ? 'especial' : c.tipo);
 
@@ -253,6 +262,18 @@ function efeitosAtivos(ficha, base) {
       const valor = c.valor ?? e.ativavel.padrao?.(base);
       soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base }));
     }
+  }
+  // Itens equipados com bônus.
+  for (const it of ficha.itens || []) {
+    if (!it.equipado) continue;
+    const b = bonusDaMagia(it);
+    const partes = (it.bonus || []).filter((x) => Number(x.valor) && x.alvo && x.alvo !== 'slots').map((x) => {
+      const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
+      return `${fmt(Number(x.valor))} ${nome}`;
+    });
+    if (partes.length) b.notas.push(`${it.nome || 'Item'} (equipado): ${partes.join(', ')}.`);
+    if (it.especial === 'anel-solidao' && it.sozinho) b.notas.push(`${it.nome}: sozinho, sua Afinidade das Trevas vira Afinidade Superior das Trevas.`);
+    soma(total, b);
   }
   // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).
   for (const m of ficha.magias || []) {
@@ -515,14 +536,16 @@ export function slotsMagia(ficha) {
     if (ficha.raca === 'fada' && l >= 6) racial += 1;
   }
   const ajuste = Number(ficha.ajustes?.slots) || 0;
-  let total = SLOTS_INICIAIS + porNivel + racial + ajuste;
+  // Itens equipados que dão slots de magia (ex.: Anel da Solidão Eterna).
+  const slotsItens = (ficha.itens || []).filter((i) => i.equipado).reduce((t, i) => t + (i.bonus || []).filter((b) => b.alvo === 'slots').reduce((u, b) => u + (Number(b.valor) || 0), 0), 0);
+  let total = SLOTS_INICIAIS + porNivel + racial + ajuste + slotsItens;
   const branco = ficha.raca === 'demonio' && ficha.subtipo === 'branco';
   if (branco) total = Math.min(total, 1);
   const melhorias = Math.max(0, Number(ficha.slotsMelhoria) || 0);
   const magias = (ficha.magias || []).filter((m) => !m.racial).length;
   const proximoNivel = nivel % 2 === 0 ? nivel + 2 : nivel + 1;
   const ganhoProximo = ficha.raca === 'fada' && proximoNivel >= 6 ? 2 : 1;
-  return { total, porNivel, racial, ajuste, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
+  return { total, porNivel, racial, ajuste, slotsItens, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
 }
 
 // Custo máximo de uma magia NOVA criada num slot: máximo − 1 (Magos podem criar já no máximo).

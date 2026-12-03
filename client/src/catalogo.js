@@ -162,7 +162,7 @@ export function caracteristicasBase(ficha) {
 export const ehBencao = (nome) => /^\s*b[eê]n[cç][aã]o\b/i.test(nome || '');
 
 // ---------- Itens do livro ----------
-const it = (nome, tipo, dano, alcance, ca, notas) => ({ nome, tipo, dano, alcance, ca, notas });
+const it = (nome, tipo, dano, alcance, ca, notas, extra = {}) => ({ nome, tipo, dano, alcance, ca, notas, ...extra });
 export const ITENS = [
   it('Espada Média', 'arma', '1d10+Mod.Des/For', '+1,5 m', 0, 'Dano cortante.'),
   it('Espada Grande', 'arma', '1d12+Mod.Des/For', '+2 m', 0, 'Dano cortante. Pré-requisito: 16 For; −2 em Reflexo e Deslocamento.'),
@@ -191,6 +191,7 @@ export const ITENS = [
   it('Pedra Mágica Azul (Comunicação)', 'equipamento', '', '', 0, 'Quem estiver num raio de 16 m escuta o que for dito na pedra. Mais pedras somam a distância.'),
   it('Pedra Mágica Roxa (Barreira)', 'equipamento', '', '', 0, 'Barreira de 100 PV num raio de 8 m que impede magias totalmente mágicas dentro dela. Uso único.'),
   it('Bola de Cristal', 'equipamento', '', '', 0, 'Localiza e vê pessoas a grandes distâncias e amplia magias de previsão.'),
+  it('Anel da Solidão Eterna', 'equipamento', '', '', 0, 'Enquanto usar o anel: +2 slots de magia (relacionadas ou não à sua inata). Enquanto estiver sozinho, sua Afinidade das Trevas vira Afinidade Superior das Trevas. Na lua cheia, ganha PE temporário igual à metade do seu PE total.', { bonus: [{ alvo: 'slots', valor: 2 }], especial: 'anel-solidao' }),
   it('Cetro Mágico', 'equipamento', '', '', 0, '+3 de CD e dobro do alcance das magias. +4 PE: +1 dado de dano e +5 de CD. Pré-requisito: Mago e 16 Sab.'),
 ];
 export const TIPOS_ITEM = { arma: 'Arma', armadura: 'Armadura', escudo: 'Escudo', equipamento: 'Equipamento', outro: 'Outro' };
