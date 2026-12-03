@@ -1125,16 +1125,23 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
 
 // Liga/desliga um efeito ativável (e o valor dele, como PE reduzidos ou acertos acumulados).
 // Raças (e tipos com PE próprio) para escolher a do inimigo, com o bônus de PE de cada uma.
+// [id, nome, PE fixo, PE por nível] (por nível usa o nível do inimigo).
 const OPCOES_RACA_PE = [
-  ['', 'Inimigo sem raça / outra', 0],
+  ['', 'Inimigo sem raça / outra', 0, 0],
   ...Object.entries(RACAS).flatMap(([k, r]) => {
+    if (r.classificacoes) {
+      // Demônio: PE por nível depende da classificação.
+      return Object.entries(r.classificacoes).map(([ck, cl]) => [k + ':' + ck, `${r.nome} ${cl.nome}`, Number(r.pe) || 0, Number(cl.pePorNivel) || 0]);
+    }
     const subs = Object.entries(r.subtipos || {});
-    if (subs.some(([, sb]) => Number(sb.pe))) return subs.map(([sk, sb]) => [k + ':' + sk, `${r.nome} (${sb.nome})`, (Number(r.pe) || 0) + (Number(sb.pe) || 0)]);
-    return [[k, r.nome, Number(r.pe) || 0]];
+    if (subs.some(([, sb]) => Number(sb.pe))) return subs.map(([sk, sb]) => [k + ':' + sk, `${r.nome} (${sb.nome})`, (Number(r.pe) || 0) + (Number(sb.pe) || 0), Number(r.pePorNivel) || 0]);
+    return [[k, r.nome, Number(r.pe) || 0, Number(r.pePorNivel) || 0]];
   }),
 ];
+const textoPeRaca = ([, , fixo, porNivel]) => [fixo ? `+${fixo} PE` : '', porNivel ? `+${porNivel} PE/nível` : ''].filter(Boolean).join(' ') || '+0 PE';
 function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
   const [racaInimigo, setRacaInimigo] = useState('');
+  const [nivelInimigo, setNivelInimigo] = useState(1);
   const base = { pvMax: d.pvMax, peMax: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd };
   const a = e.ativavel;
   const max = a.max?.(base);
@@ -1158,14 +1165,18 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
       )}
       {onAcao && ficha && (e.acoes || []).filter((x) => !x.soAtivo || c.ativo).map((x) => {
         const ctx = ctxEfeitos(ficha);
-        const extra = { racaPe: OPCOES_RACA_PE.find(([k]) => k === racaInimigo)?.[2] || 0 };
+        const op = OPCOES_RACA_PE.find(([k]) => k === racaInimigo) || OPCOES_RACA_PE[0];
+        const extra = { racaPe: op[2] + op[3] * Math.max(1, Number(nivelInimigo) || 1) };
         const quanto = x.rolar ? x.rolar(ctx) : x.valor(ctx, extra);
         return (
           <span key={x.rotulo} className="field-row small">
             {x.escolheRaca && (
               <select aria-label="Raça do inimigo" title="O PE da raça do inimigo morto soma na recuperação" value={racaInimigo} onChange={(ev) => setRacaInimigo(ev.target.value)}>
-                {OPCOES_RACA_PE.map(([k, n, pe]) => <option key={k} value={k}>{n} (+{pe} PE)</option>)}
+                {OPCOES_RACA_PE.map((o) => <option key={o[0]} value={o[0]}>{o[1]} ({textoPeRaca(o)})</option>)}
               </select>
+            )}
+            {x.escolheRaca && op[3] > 0 && (
+              <label className="tiny">Nível do inimigo<input className="mini num" type="number" min={1} value={nivelInimigo} onChange={(ev) => setNivelInimigo(Math.max(1, Number(ev.target.value) || 1))} /></label>
             )}
             <button type="button" className="btn small" onClick={() => onAcao(c, x, extra)}>
               {x.rotulo}: +{quanto} {x.cura === 'pe' ? 'PE' : 'PV'}
