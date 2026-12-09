@@ -215,6 +215,7 @@ export function ctxEfeitos(ficha) {
     peClasse: c.pePorNivel, vidaBase: c.vidaBase,
     vidaNivel: (r.vida || 0) + (sub.vida || 0) + M('con'),
     racaVida: (r.vida || 0) + (sub.vida || 0), racaPe: (r.pe || 0) + (sub.pe || 0),
+    tem: (id) => (ficha.caracteristicas || []).some((x) => x.catalogo === id),
   };
 }
 // Regra do Arthur: "acerto" é a perícia Luta.

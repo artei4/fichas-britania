@@ -149,7 +149,8 @@ export const EFEITOS = {
     ativavel: { rotulo: 'Contra inimigo ferido (gasta 4 PE): vantagem, nível no acerto e no dano', custoPe: 4 },
     // Botões de cura/recuperação (valem mesmo sem ativar).
     acoes: [
-      { rotulo: 'Comer um corpo caído', cura: 'pv', rolar: ({ nivel, M }) => `${Math.max(1, M('con'))}d12+${metade(nivel)}` },
+      // Vampiro Primordial: cura em dobro.
+      { rotulo: 'Comer um corpo caído', cura: 'pv', rolar: ({ nivel, M, tem }) => { const k = tem?.('vampiro-primordial') ? 2 : 1; return `${k * Math.max(1, M('con'))}d12+${k * metade(nivel)}`; } },
       // "PE da raça" é o bônus de PE da raça do inimigo morto (não o do vampiro).
       { rotulo: 'Matou o inimigo', cura: 'pe', escolheRaca: true, valor: ({ M }, extra = {}) => Math.max(0, 2 + M('sab') + (Number(extra.racaPe) || 0)) },
     ],
@@ -169,7 +170,7 @@ export const EFEITOS = {
   },
   'filhos-noite': {
     ativavel: { rotulo: 'É noite' },
-    acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: ({ nivel, M }) => Math.max(0, 2 * nivel + M('con')) }],
+    acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: ({ nivel, M, tem }) => (tem?.('vampiro-primordial') ? 2 : 1) * Math.max(0, 2 * nivel + M('con')) }],
     efeito: ({ nivel, M }) => ({ rd: nivel, notas: [`Filhos da Noite: regeneração de ${2 * nivel + M('con')} (ação bônus) e movimento livre.`] }),
   },
 
