@@ -55,6 +55,15 @@ function aplicaRaca(prev, f) {
 // Perícias que alguma cor de demônio treina.
 const GRATIS_CORES = [...new Set(Object.values(RACAS.demonio.subtipos).flatMap((s) => s.periciaGratis || []))];
 
+// Usos de bafo até o descanso curto: mod. do maior atributo mental (Sab/Int); com Sintonização Híbrida
+// o Mesclado Dracônico pode trocar o eixo para Constituição ou Força.
+function usosBafo(ficha) {
+  const podeTrocar = (ficha.caracteristicas || []).some((c) => c.catalogo === 'sintonizacao-hibrida');
+  const eixo = podeTrocar ? ficha.bafoEixo || 'mental' : 'mental';
+  const m = (a) => mod(valorAtributo(ficha, a));
+  const valor = eixo === 'mental' ? Math.max(m('sab'), m('int')) : m(eixo);
+  return { max: Math.max(1, valor), usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
+}
 // Bafos do Dragônico: só a capacidade "Bafos" é característica; cada bafo com elemento é uma magia da raça.
 const ehBafoEspecifico = (c) => !c.base && c.catalogo !== 'bafos' && /^bafo\s+\S/i.test((c.nome || '').trim());
 const ELEMENTOS_BAFO = {
@@ -835,6 +844,24 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                   <span className={meus.length > limite ? 'badge warn' : 'badge'}>{meus.length} de {limite}</span>
                 </div>
                 <p className="tiny muted">Cada bafo é uma magia da raça: não ocupa slot, mas o PE dele soma no Nível de Magia. Começa com 1 e aprende outro a cada 5 níveis. Dano 1d12 + Sab/Int.</p>
+                {(() => {
+                  const u = usosBafo(ficha);
+                  return (
+                    <div className="field-row small">
+                      <span className={u.usados >= u.max ? 'badge warn' : 'badge'}>Usos: {u.max - u.usados} de {u.max} até o descanso curto</span>
+                      {u.podeTrocar ? (
+                        <label className="tiny">Eixo (Sintonização Híbrida)
+                          <select value={ficha.bafoEixo || 'mental'} onChange={(e) => update({ bafoEixo: e.target.value })}>
+                            <option value="mental">Mental (Sab/Int)</option>
+                            <option value="con">Constituição</option>
+                            <option value="for">Força</option>
+                          </select>
+                        </label>
+                      ) : <span className="tiny muted">Limite = mod. de Sab/Int (o maior)</span>}
+                      <button type="button" className="btn small" disabled={!u.usados} onClick={() => { update({ bafosUsados: 0 }); setAviso('Descanso curto: usos de bafo recuperados.'); }}>Descanso curto</button>
+                    </div>
+                  );
+                })()}
                 {meus.length < limite && faltam.length > 0 && (
                   <div className="actions">
                     {faltam.map((el) => (
@@ -923,7 +950,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                         const custo = (Number(m.custo) || 0) * 2;
                         const atual = ficha.peAtual ?? cb.peMax;
                         if (atual < custo) return setAviso(`PE insuficiente para ${m.nome || 'esta magia'} (precisa de ${custo}).`);
-                        update({ peAtual: atual - custo });
+                        if (m.bafo) {
+                          const u = usosBafo(ficha);
+                          if (u.usados >= u.max) return setAviso(`Sem usos de bafo (${u.max} de ${u.max}). Faça um descanso curto para recuperar.`);
+                          update((f) => ({ ...f, peAtual: atual - custo, bafosUsados: (Number(f.bafosUsados) || 0) + 1 }));
+                        } else update({ peAtual: atual - custo });
                         if (m.dano) onRoll(m.nome || 'Magia', m.dano);
                       }}
                     >
