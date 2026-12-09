@@ -276,6 +276,11 @@ function efeitosAtivos(ficha, base) {
     });
     if (partes.length) b.notas.push(`${it.nome || 'Item'} (equipado): ${partes.join(', ')}.`);
     if (it.especial === 'anel-solidao' && it.sozinho) b.notas.push(`${it.nome}: sozinho, sua Afinidade das Trevas vira Afinidade Superior das Trevas.`);
+    if (it.especial === 'anel-solidao' && it.luaCheia) {
+      const v = Math.floor(base.peMax / 2);
+      b.pe += v;
+      b.notas.push(`${it.nome}: lua cheia, +${v} PE temporário.`);
+    }
     soma(total, b);
   }
   // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).

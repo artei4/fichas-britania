@@ -806,11 +806,17 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 {x.especial === 'anel-solidao' && x.equipado && (
                   <div className="field-row small">
                     <label className="check"><input type="checkbox" checked={!!x.sozinho} onChange={(e) => set({ sozinho: e.target.checked })} /> Estou sozinho (Afinidade Superior das Trevas)</label>
-                    <button type="button" className="btn small" onClick={() => {
-                      const v = Math.floor(cb.peMax / 2);
-                      update((f) => ({ ...f, peAtual: (f.peAtual ?? cb.peMax) + v }));
-                      setAviso(`${x.nome}: lua cheia, +${v} PE temporário.`);
-                    }}>Lua cheia: +{Math.floor(cb.peMax / 2)} PE temporário</button>
+                    <label className="check">
+                      <input type="checkbox" checked={!!x.luaCheia} onChange={(e) => {
+                        const v = Math.floor(d.peMax / 2);
+                        const liga = e.target.checked;
+                        update((f) => ({
+                          ...f,
+                          peAtual: liga ? (f.peAtual ?? cb.peMax) + v : Math.max(0, Math.min(f.peAtual ?? cb.peMax, cb.peMax - v)),
+                          itens: f.itens.map((y) => (y.id === x.id ? { ...y, luaCheia: liga } : y)),
+                        }));
+                      }} /> Lua cheia (+{Math.floor(d.peMax / 2)} PE temporário)
+                    </label>
                   </div>
                 )}
               </>
