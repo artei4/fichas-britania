@@ -808,14 +808,15 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     <label className="check"><input type="checkbox" checked={!!x.sozinho} onChange={(e) => set({ sozinho: e.target.checked })} /> Estou sozinho (Afinidade Superior das Trevas)</label>
                     <label className="check">
                       <input type="checkbox" checked={!!x.luaCheia} onChange={(e) => {
-                        const v = Math.floor(d.peMax / 2);
                         const liga = e.target.checked;
+                        // Ligando: metade do PE máximo do momento. Desligando: tira o que a lua cheia tinha dado.
+                        const v = liga ? Math.floor(cb.peMax / 2) : cb.luaCheia;
                         update((f) => ({
                           ...f,
                           peAtual: liga ? (f.peAtual ?? cb.peMax) + v : Math.max(0, Math.min(f.peAtual ?? cb.peMax, cb.peMax - v)),
                           itens: f.itens.map((y) => (y.id === x.id ? { ...y, luaCheia: liga } : y)),
                         }));
-                      }} /> Lua cheia (+{Math.floor(d.peMax / 2)} PE temporário)
+                      }} /> Lua cheia
                     </label>
                   </div>
                 )}

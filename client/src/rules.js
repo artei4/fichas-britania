@@ -276,11 +276,7 @@ function efeitosAtivos(ficha, base) {
     });
     if (partes.length) b.notas.push(`${it.nome || 'Item'} (equipado): ${partes.join(', ')}.`);
     if (it.especial === 'anel-solidao' && it.sozinho) b.notas.push(`${it.nome}: sozinho, sua Afinidade das Trevas vira Afinidade Superior das Trevas.`);
-    if (it.especial === 'anel-solidao' && it.luaCheia) {
-      const v = Math.floor(base.peMax / 2);
-      b.pe += v;
-      b.notas.push(`${it.nome}: lua cheia, +${v} PE temporário.`);
-    }
+
     soma(total, b);
   }
   // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).
@@ -294,6 +290,15 @@ function efeitosAtivos(ficha, base) {
     const st = m.acumula ? `, ${stacksDaMagia(m)} stack(s)` : '';
     if (partes.length) b.notas.push(`${m.nome || 'Magia'} (ativa${st}): ${partes.join(', ')}.`);
     soma(total, b);
+  }
+  // Lua cheia do Anel da Solidão Eterna: metade do PE máximo do momento (já com os outros efeitos ligados).
+  const anel = (ficha.itens || []).find((it) => it.equipado && it.especial === 'anel-solidao' && it.luaCheia);
+  total.luaCheia = 0;
+  if (anel) {
+    const v = Math.floor(Math.max(0, base.peMax + total.pe) / 2);
+    total.pe += v;
+    total.luaCheia = v;
+    total.notas.push(`${anel.nome}: lua cheia, +${v} PE temporário (metade do PE máximo do momento).`);
   }
   return acertoEmLuta(total);
 }
@@ -449,6 +454,7 @@ export function derivados(ficha) {
     dano: ep.dano + ea.dano,
     dados: ep.dados + ea.dados,
     notas: [...ep.notas, ...ea.notas],
+    luaCheia: ea.luaCheia || 0,
   };
   // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
   // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder).
