@@ -9,6 +9,28 @@
 
 const metade = (n) => Math.floor(n / 2);
 
+// Poder do Ódio (e a Autoridade da Ira, que recebe os mesmos efeitos passivos da forma antecessora).
+// Contra um oponente com Nível de Poder total maior: PV, PE, RD e acerto +50%; +2×nível em CA, CD e dano.
+// Sozinho contra vários: +1 ponto de atributo temporário (no atributo principal) a cada 2 oponentes.
+function poderDoOdio(nome) {
+  return {
+    ativavel: { rotulo: 'Contra oponente com Nível de Poder maior', valor: 'Oponentes (sozinho)', padrao: () => 0 },
+    efeito: ({ nivel, valor, base }) => {
+      const dobro = 2 * nivel;
+      const luta = base.pericia('luta');
+      const pontos = Math.floor((Number(valor) || 0) / 2);
+      return {
+        pv: metade(base.pvMax), pe: metade(base.peMax), rd: metade(base.rd), acerto: Math.max(0, metade(luta)),
+        ca: dobro, cd: dobro, dano: dobro,
+        notas: [
+          `${nome}: +50% de PV, PE, RD e acerto; +${dobro} em CA, CD e dano.`,
+          ...(pontos ? [`${nome}: sozinho contra ${Number(valor)} oponentes, +${pontos} ponto(s) de atributo temporário no atributo principal.`] : []),
+        ],
+      };
+    },
+  };
+}
+
 export const EFEITOS = {
   // ---------- Bênçãos ----------
   'bencao-arma-viva': {
@@ -98,6 +120,10 @@ export const EFEITOS = {
   'vontade-inabalavel': { efeito: () => ({ pericias: { vontade: 2 } }) },
   'usuario-luz': { efeito: () => ({ notas: ['Usuário da Luz: +2 nos testes de magias da Luz.'] }) },
 
+  // ---------- Restritas (só com permissão) ----------
+  'poder-odio': poderDoOdio('Poder do Ódio'),
+  'autoridade-ira': poderDoOdio('Autoridade da Ira'),
+
   // ---------- Dragônico ----------
   formas: {
     ativavel: { rotulo: 'Transformar', escolha: { humanoide: 'Forma Humanoide (híbrida)', bestial: 'Forma Bestial (completa)' }, padraoEscolha: 'humanoide' },
@@ -131,9 +157,10 @@ export const EFEITOS = {
   },
   'forma-original': {
     ativavel: { rotulo: 'Assumir a forma original', vidaTemp: ({ nivel, M }) => M('con') * nivel },
-    efeito: ({ M }) => {
+    efeito: ({ M, valor }) => {
       const con = M('con');
       return {
+        pv: Number(valor) || 0,
         cd: 12, ca: 4, rd: 4,
         pericias: { fortitude: con, reflexo: con, vontade: con },
         notas: [`Forma Original: +12 CD, +4 CA e RD, ${con >= 0 ? '+' : ''}${con} (Con) em Fortitude, Reflexo e Vontade; vida temporária ganha ao ativar.`],

@@ -197,6 +197,8 @@ const ID_POR_NOME = Object.fromEntries(CARACTERISTICAS.map((x) => [semAcento(x.n
 Object.assign(ID_POR_NOME, {
   'bencao da arma viva': 'bencao-arma-viva',
   'bencao da protecao dos espiritos': 'bencao-protecao-espiritos',
+  'autoridade da ira': 'autoridade-ira',
+  'poder do odio': 'poder-odio',
 });
 export function efeitoDe(c) {
   const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
@@ -442,12 +444,13 @@ export function derivados(ficha) {
     dados: ep.dados + ea.dados,
     notas: [...ep.notas, ...ea.notas],
   };
-  // O Nível de Poder usa os valores com os efeitos ativados (sem itens na CA, que entra como CA base).
+  // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
+  // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder).
   out.calc = {
     nivel,
     pvMax: out.pvMax + ea.pv,
     peMax: Math.max(0, out.peMax + ea.pe),
-    ca: out.ca + ea.ca,
+    ca: out.ca + out.caItens + ea.ca,
     rd: out.rd + ea.rd,
     cd: out.cd + ea.cd,
     periciasExtra: ea.pericias,

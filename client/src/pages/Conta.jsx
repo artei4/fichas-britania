@@ -70,9 +70,9 @@ function AcessoBencaos() {
 
   return (
     <section className="card stack narrow-card">
-      <span className="eyebrow">BÊNÇÃOS</span>
-      <h3>Quem pode ver as Bênçãos</h3>
-      <p className="small muted">Você sempre vê. As pessoas desta lista também veem as Bênçãos no catálogo de características. Quem já tem uma Bênção na ficha continua vendo a sua.</p>
+      <span className="eyebrow">CATÁLOGO RESTRITO</span>
+      <h3>Quem pode ver as características restritas</h3>
+      <p className="small muted">Você sempre vê. As pessoas desta lista também veem no catálogo as características restritas (Bênçãos, Autoridade da Ira, Poder do Ódio). Quem já tem uma delas na ficha continua vendo a sua.</p>
       {lista && lista.length === 0 && <p className="small">Ninguém autorizado ainda.</p>}
       {lista && lista.length > 0 && (
         <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
