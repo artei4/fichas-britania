@@ -104,6 +104,11 @@ function normaliza(data) {
     f.caracteristicas = sincronizaBase(f);
     f.baseAplicada = true;
   }
+  // Habilidades da Maré Dracônica contam como Habilidade (+0); só a base conta como De Raça.
+  f.caracteristicas = (f.caracteristicas || []).map((c) => {
+    const x = c.catalogo && porId(c.catalogo);
+    return x && x.categoria === 'Dragônico: Mesclado (Maré Dracônica)' && !x.baseClasse && c.tipo === 'raca' ? { ...c, tipo: 'habilidade' } : c;
+  });
   // Habilidade de Classe Base nova (ex.: Mesclado Dracônico) em fichas antigas.
   if (!data.baseClasseAplicada) {
     f.caracteristicas = sincronizaBase(f);
