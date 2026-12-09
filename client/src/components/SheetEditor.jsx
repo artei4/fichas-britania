@@ -95,6 +95,11 @@ function normaliza(data) {
     f.caracteristicas = sincronizaBase(f);
     f.baseAplicada = true;
   }
+  // Habilidade de Classe Base nova (ex.: Mesclado Dracônico) em fichas antigas.
+  if (!data.baseClasseAplicada) {
+    f.caracteristicas = sincronizaBase(f);
+    f.baseClasseAplicada = true;
+  }
   // Bafos de um elemento (ex.: "Bafo de Fogo") escritos como característica vão para as Magias.
   const bafos = (f.caracteristicas || []).filter(ehBafoEspecifico);
   if (bafos.length) {
@@ -377,7 +382,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             )}
             <label>
               Classe
-              <select value={ficha.classe} onChange={(e) => update({ classe: e.target.value })}>
+              <select value={ficha.classe} onChange={(e) => update((f) => ({ ...f, classe: e.target.value, caracteristicas: sincronizaBase({ ...f, classe: e.target.value }) }))}>
                 {Object.entries(CLASSES).map(([k, c]) => <option key={k} value={k}>{c.nome}</option>)}
               </select>
             </label>
@@ -1081,8 +1086,11 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
   const q = busca.trim().toLowerCase();
   const lista = catalogo.filter((x) => {
     if (tem.has(x.id) && !x.repetivel) return false;
+    // Variações elementais (Maré Dracônica): pegou uma, as outras só depois do nível 8.
+    if (x.grupo && Number(ficha.nivel) < 8 && catalogo.some((k) => k.grupo === x.grupo && k.id !== x.id && tem.has(k.id))) return false;
     if (q) return (x.nome + ' ' + x.categoria + ' ' + x.descricao).toLowerCase().includes(q);
     if (todas) return true;
+    if (x.classe && x.classe !== ficha.classe) return false;
     if (x.raca) return x.raca === ficha.raca && (!x.subtipo || x.subtipo === ficha.subtipo);
     return true;
   });
