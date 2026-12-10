@@ -1,6 +1,7 @@
 // Catálogo de características e itens tirados do livro de Britânia.
 // Na ficha, a pessoa pode escolher daqui ou escrever a sua própria.
 // tipo: raca (+30), extra (+40), unica (+50), especial (+60), magica (+60), habilidade (sem bônus).
+// Regra do Arthur: toda Característica Única fica no catálogo restrito (server/bencaos.js), nunca aqui.
 
 const c = (id, nome, tipo, categoria, descricao, extra = {}) => ({ id, nome, tipo, categoria, descricao, ...extra });
 
@@ -77,7 +78,6 @@ export const CARACTERISTICAS = [
     { id: 'sugar-sangue', nome: 'Sugar Sangue', descricao: 'O alvo faz Fortitude contra sua CD; se falhar, você suga Xd10 + nível de vida (X = mod. Con) e ganha o bônus da raça dele até o fim da cena (permanente se sugar o valor máximo). Sacia a Sede de Sangue até o fim do combate.' },
     { id: 'forma-original', nome: 'Forma Original', descricao: 'Ao assumir a forma original: vida temporária = mod. Con × nível, soma Con em Fortitude, Reflexo e Vontade, +12 de CD e +4 de CA e RD.' },
   ] }),
-  c('vampiro-primordial', 'Vampiro Primordial', 'unica', 'Vampiro', 'Pode transformar outros seres em Vampiros dando seu sangue para eles e mudando sua natureza por completo: eles mantêm as características que tinham e ganham as características base de Vampiro. Além disso, a sua cura é o dobro da de um Vampiro normal (Sede de Sangue e regeneração dos Filhos da Noite).', { raca: 'vampiro' }),
   c('forma-original', 'Forma Original', 'raca', 'Vampiro', 'Opção do Vampiro Superior (no lugar de Sugar Sangue). Ao assumir a forma original: vida temporária = mod. Con × nível, soma Con nos 3 testes de resistência (Fortitude, Reflexo e Vontade), +12 de CD e +4 de CA e RD.', { raca: 'vampiro' }),
   c('sugar-sangue', 'Sugar Sangue', 'raca', 'Vampiro', 'O alvo faz Fortitude contra sua CD; se falhar, suga Xd10 + nível de vida (X = mod. Con) e ganha o bônus da raça dele até o fim da cena (permanente se sugar o valor máximo). Sacia a Sede de Sangue até o fim do combate.', { raca: 'vampiro' }),
   // ---------- Demônio ----------

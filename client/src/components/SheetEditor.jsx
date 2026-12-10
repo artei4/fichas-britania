@@ -64,7 +64,9 @@ function usosBafo(ficha) {
   const eixo = podeTrocar ? ficha.bafoEixo || 'mental' : 'mental';
   const m = (a) => mod(valorAtributo(ficha, a));
   const valor = eixo === 'mental' ? Math.max(m('sab'), m('int')) : m(eixo);
-  return { max: Math.max(1, valor), usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
+  // Dragão Original: +3 usos de bafo.
+  const extra = (ficha.caracteristicas || []).some((c) => c.catalogo === 'dragao-original') ? 3 : 0;
+  return { max: Math.max(1, valor) + extra, usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
 }
 // Bafos do Dragônico: só a capacidade "Bafos" é característica; cada bafo com elemento é uma magia da raça.
 const ehBafoEspecifico = (c) => !c.base && c.catalogo !== 'bafos' && /^bafo\s+\S/i.test((c.nome || '').trim());

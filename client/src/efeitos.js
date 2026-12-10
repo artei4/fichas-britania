@@ -119,13 +119,29 @@ export const EFEITOS = {
   // ---------- Dragônico ----------
   formas: {
     ativavel: { rotulo: 'Transformar', escolha: { humanoide: 'Forma Humanoide (híbrida)', bestial: 'Forma Bestial (completa)' }, padraoEscolha: 'humanoide' },
-    efeito: ({ nivel, opcao }) => {
+    efeito: ({ nivel, opcao, tem }) => {
       const meio = metade(nivel);
+      // Dragão Original (Única): híbrida com o melhor das duas formas; forma dragão com o dobro dos bônus e sem debuffs.
+      const original = tem?.('dragao-original');
       if (opcao === 'bestial') {
+        if (original) {
+          return {
+            rd: 2 * nivel,
+            pericias: { fortitude: nivel, luta: nivel },
+            notas: [`Forma Bestial (Dragão Original): RD +${2 * nivel}, deslocamento 36 m, bafos com +80% dos dados, +${nivel} em Fortitude e Luta. Sem os debuffs (não fica mais fácil de acertar e usa feitiços sem teste de Feitiçaria).`],
+          };
+        }
         return {
           rd: nivel,
           pericias: { fortitude: meio, luta: meio },
           notas: [`Forma Bestial: RD +${nivel}, deslocamento 18 m, bafos com +40% dos dados, +${meio} em Fortitude e Luta. Mais fácil de ser acertado; precisa de teste de Feitiçaria para usar feitiços.`],
+        };
+      }
+      if (original) {
+        return {
+          rd: nivel,
+          pericias: { feiticaria: meio, fortitude: meio, luta: meio },
+          notas: [`Forma Humanoide (Dragão Original): RD +${nivel}, voo 9 m e deslocamento 18 m, todos os bafos com +40% dos dados, mistura bafos e magias, +${meio} em Feitiçaria, Fortitude e Luta.`],
         };
       }
       return {
