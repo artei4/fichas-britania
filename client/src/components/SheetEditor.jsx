@@ -1249,11 +1249,11 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
   const [defensivo, setDefensivo] = useState(false);
   const [resistencia, setResistencia] = useState(false);
   const [semRd, setSemRd] = useState(false);
-  const [resistenciaId, setResistenciaId] = useState('');
+  const [resistenciaIds, setResistenciaIds] = useState(['']);
   const resistencias = resistenciasDaFicha(ficha);
   const temDefensivo = ficha.caracteristicas.some((c) => efeitoDe(c)?.dobraRd);
   const temResist = ficha.caracteristicas.some((c) => efeitoDe(c)?.resistencia);
-  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd, resistenciaId });
+  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd, resistenciaIds });
   if (!aberto) return <button className="btn ghost small calc-open" onClick={() => setAberto(true)}>Calcular dano recebido</button>;
   return (
     <div className="dmg-calc">
@@ -1270,13 +1270,19 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
             <option value="magico">Totalmente mágico</option>
           </select>
         </label>
-        {resistencias.length > 0 && (
-          <label className="tiny">Resistência
-            <select value={resistenciaId} onChange={(e) => setResistenciaId(e.target.value)}>
-              <option value="">Nenhuma</option>
-              {resistencias.map((c) => <option key={c.id} value={c.id}>{c.nome || 'Resistência'}</option>)}
-            </select>
+        {resistencias.length > 0 && resistenciaIds.map((rid, i) => (
+          <label key={i} className="tiny">{i ? `Resistência ${i + 1}` : 'Resistência'}
+            <span className="resist-row">
+              <select value={rid} onChange={(e) => setResistenciaIds((l) => l.map((x, j) => (j === i ? e.target.value : x)))}>
+                <option value="">Nenhuma</option>
+                {resistencias.map((c) => <option key={c.id} value={c.id} disabled={c.id !== rid && resistenciaIds.includes(c.id)}>{c.nome || 'Resistência'}</option>)}
+              </select>
+              {i > 0 && <button type="button" className="btn ghost small" aria-label="Tirar esta resistência" onClick={() => setResistenciaIds((l) => l.filter((_, j) => j !== i))}>✕</button>}
+            </span>
           </label>
+        ))}
+        {resistencias.length > resistenciaIds.length && resistenciaIds.every(Boolean) && (
+          <button type="button" className="btn ghost small" onClick={() => setResistenciaIds((l) => [...l, ''])}>+ outra resistência</button>
         )}
         <label className="tiny">RD negada<input className="mini num" type="number" min={0} value={rdNegada} onChange={(e) => setRdNegada(e.target.value)} placeholder="0" /></label>
         <label className="tiny">Outras reduções<input className="mini num" type="number" min={0} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="0" /></label>
