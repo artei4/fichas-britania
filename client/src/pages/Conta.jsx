@@ -104,7 +104,7 @@ function AcessoBencaos() {
           {lista.map((u) => (
             <li key={u.id} className="field-row" style={{ justifyContent: 'space-between' }}>
               <strong>{u.username}</strong>
-              <button type="button" className="btn ghost small" onClick={() => muda(u.username, false)}>Tirar acesso</button>
+              {u.fixo ? <span className="tiny muted">Sempre tem acesso (vê tudo)</span> : <button type="button" className="btn ghost small" onClick={() => muda(u.username, false)}>Tirar acesso</button>}
             </li>
           ))}
         </ul>

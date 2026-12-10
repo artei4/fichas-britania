@@ -156,8 +156,11 @@ async function ehAdmin(user) {
   const r = await db.get('SELECT MIN(id) AS m FROM users');
   return Number(r?.m) === Number(user.id);
 }
+// Contas que sempre veem todo o catálogo restrito (pedido do Arthur), sem precisar de autorização.
+const VE_TUDO = ['mestre original'];
+const veTudo = (user) => VE_TUDO.includes(String(user?.username || '').trim().toLowerCase());
 async function podeVerBencaos(user) {
-  if (await ehAdmin(user)) return true;
+  if (veTudo(user) || (await ehAdmin(user))) return true;
   const r = await db.get('SELECT ve_bencaos FROM users WHERE id = ?', [user.id]);
   return !!Number(r?.ve_bencaos);
 }
@@ -173,7 +176,7 @@ const BENCAOS = require('./bencaos');
 app.get('/api/catalogo/bencaos', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   const todas = [...BENCAOS, ...(await restritasDoBanco())];
-  if (await ehAdmin(req.user)) return res.json(todas);
+  if (veTudo(req.user) || (await ehAdmin(req.user))) return res.json(todas);
   const acessos = await db.all('SELECT carac_id, user_id FROM catalogo_acesso');
   const minhas = new Set(acessos.filter((a) => Number(a.user_id) === Number(req.user.id)).map((a) => a.carac_id));
   const exclusivas = new Set(acessos.map((a) => a.carac_id));
@@ -228,12 +231,14 @@ app.delete('/api/admin/catalogo-restrito/:id', requireAuth, requireAdmin, async 
   res.json({ ok: true });
 });
 app.get('/api/admin/bencaos', requireAuth, requireAdmin, async (_req, res) => {
-  res.json(await db.all('SELECT id, username FROM users WHERE ve_bencaos = 1 ORDER BY lower(username)'));
+  const lista = await db.all('SELECT id, username, ve_bencaos FROM users WHERE ve_bencaos = 1 OR lower(username) IN (' + VE_TUDO.map(() => '?').join(', ') + ') ORDER BY lower(username)', VE_TUDO);
+  res.json(lista.map((u) => ({ id: u.id, username: u.username, fixo: veTudo(u) })));
 });
 app.put('/api/admin/bencaos', requireAuth, requireAdmin, async (req, res) => {
   const nome = String(req.body.username || '').trim().toLowerCase();
   const u = await db.get('SELECT id, username FROM users WHERE lower(username) = ?', [nome]);
   if (!u) return res.status(404).json({ error: 'Não achei nenhuma conta com esse nome de usuário.' });
+  if (veTudo(u) && !req.body.permitir) return res.status(400).json({ error: `${u.username} sempre tem acesso ao catálogo restrito.` });
   await db.run('UPDATE users SET ve_bencaos = ? WHERE id = ?', [req.body.permitir ? 1 : 0, u.id]);
   res.json({ ok: true, username: u.username });
 });

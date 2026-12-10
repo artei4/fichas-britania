@@ -66,6 +66,7 @@ export const CARACTERISTICAS = [
   c('aura-purificacao', 'Aura de Purificação', 'raca', 'Deusa: Guerreiro Arcano', '6 PE. Pré-requisito: Barreira Celestial e Vontade Inabalável. Reduz a margem de crítico, aumenta o multiplicador e remove penalidades.', { raca: 'deusa', deClasse: true }),
   c('santuario-radiante', 'Santuário Radiante', 'raca', 'Deusa: Guerreiro Arcano', '7 PE. Pré-requisito: Aura de Purificação. Domínio de luz que impede a entrada de criaturas das trevas.', { raca: 'deusa', deClasse: true }),
   c('ira-sagrada', 'Ira Sagrada', 'raca', 'Deusa: Guerreiro Arcano', '8 PE. Pré-requisito: Julgamento Celestial/Afinidade da Luz Superior. Projéteis sagrados que cegam e causam dano massivo.', { raca: 'deusa', deClasse: true }),
+  c('bencao-luz-eterna', 'Bênção da Luz Eterna', 'raca', 'Deusa: Guerreiro Arcano', '10 PE. Pré-requisito: Convergência Divina. Habilidade de classe (não é uma Bênção de verdade). Aumenta muito a CA, reduz a margem de crítico e dá um grande bônus de dano de luz às armas.', { raca: 'deusa', deClasse: true }),
   c('avatar-celestial', 'Avatar Celestial', 'raca', 'Deusa: Guerreiro Arcano', '12 PE. Pré-requisito: Bênção da Luz Eterna. Forma divina suprema temporária: aumenta todos os atributos e dá imunidade a maldições.', { raca: 'deusa', deClasse: true }),
   c('dominio-sol', 'Domínio Absoluto do Sol', 'raca', 'Deusa: Guerreiro Arcano', '14 PE. Pré-requisito: Santuário Radiante e Ira Sagrada. Zona de luz solar que desintegra inimigos fracos e incapacita os fortes.', { raca: 'deusa', deClasse: true }),
   c('julgamento-deusa-suprema', 'Julgamento da Deusa Suprema', 'raca', 'Deusa: Guerreiro Arcano', '20 PE. Pré-requisito: Avatar Celestial e Domínio Absoluto do Sol. Apaga permanentemente forças sombrias numa grande área.', { raca: 'deusa', deClasse: true }),
@@ -205,7 +206,8 @@ export function escolhasPendentes(ficha) {
 }
 
 // Nome começando com "Bênção" sempre conta como Característica Especial (+60), regra do Arthur.
-export const ehBencao = (nome) => /^\s*b[eê]n[cç][aã]o\b/i.test(nome || '');
+// Exceção: Bênção da Luz Eterna é habilidade de classe do Guerreiro Arcano, não uma Bênção de verdade.
+export const ehBencao = (nome) => /^\s*b[eê]n[cç][aã]o\b/i.test(nome || '') && !/luz eterna/i.test(nome || '');
 
 // ---------- Itens do livro ----------
 const it = (nome, tipo, dano, alcance, ca, notas, extra = {}) => ({ nome, tipo, dano, alcance, ca, notas, ...extra });
