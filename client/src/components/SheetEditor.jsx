@@ -117,7 +117,7 @@ function normaliza(data) {
     f.baseClasseAplicada = true;
   }
   // Bênção da Luz Eterna virou habilidade de classe (catálogo aberto): fichas antigas pegam o tipo novo.
-  f.caracteristicas = (f.caracteristicas || []).map((c) => (c.catalogo === 'bencao-luz-eterna' && c.tipo === 'especial' ? { ...c, tipo: porId('bencao-luz-eterna').tipo } : c));
+  f.caracteristicas = (f.caracteristicas || []).map((c) => (c.catalogo === 'bencao-luz-eterna' && c.tipo !== 'habilidade' ? { ...c, tipo: porId('bencao-luz-eterna').tipo } : c));
   // Evoluções da raça (vX) entram sozinhas em fichas antigas.
   if (!data.evolucoesAplicadas) {
     f.caracteristicas = sincronizaBase(f);
