@@ -737,7 +737,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <span className="badge">+{d.poder.bonusCarac} Espírito</span>
           </div>
           <p className="small muted">
-            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.{ficha.raca === 'dragonico' && ' Cada bafo com elemento (ex.: Bafo de Fogo) fica na aba Magias.'}
+            As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.{ficha.raca === 'dragonico' && ' Cada bafo com elemento (ex.: Bafo de Fogo) fica na aba Magias.'}{' '}
             Evoluções com o mesmo nome (v3, v6) contam uma vez só.
           </p>
           <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
