@@ -215,7 +215,7 @@ export const EFEITOS = {
 // Dança da Terra: acumula a cada acerto.
 function danca(porAcerto, limite, comDefesa) {
   return {
-    ativavel: { rotulo: 'Acumulando', valor: 'Acertos' },
+    ativavel: { rotulo: 'Acumulando', valor: 'Acertos', max: (_base, ctx) => (ctx ? limite(ctx.nivel, ctx.M) : undefined) },
     efeito: ({ nivel, valor, M }) => {
       const n = Math.max(0, Math.min(Number(valor) || 0, limite(nivel, M)));
       const b = n * porAcerto;

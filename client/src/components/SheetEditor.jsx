@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
 
@@ -295,7 +295,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const cb = d.combate;
   const pvPct = Math.max(0, Math.min(100, ((ficha.pvAtual ?? cb.pvMax) / (cb.pvMax || 1)) * 100));
   const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? cb.peMax) / (cb.peMax || 1)) * 100));
-  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([, e]) => e?.ativavel);
+  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([c, e]) => e?.ativavel && !superadaPorEvolucao(ficha, c));
   const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
   // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
   // Botões de cura/recuperação das características (ex.: Sede de Sangue, Filhos da Noite).
@@ -747,7 +747,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       </select>
                     </label>
                   )}
-                  {efeitoDe(c)?.ativavel && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.vidaTemp || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
+                  {efeitoDe(c)?.ativavel && superadaPorEvolucao(ficha, c) && <p className="tiny muted">Substituída pela evolução que você já tem: só a maior versão vale e conta no nível de poder.</p>}
+                  {efeitoDe(c)?.ativavel && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.vidaTemp || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
@@ -1195,7 +1196,7 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
   const [nivelInimigo, setNivelInimigo] = useState(1);
   const base = { pvMax: d.pvMax, peMax: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd };
   const a = e.ativavel;
-  const max = a.max?.(base);
+  const max = a.max?.(base, ficha ? ctxEfeitos(ficha) : undefined);
   const valor = c.valor ?? a.padrao?.(base) ?? 0;
   return (
     <div className={'effect-toggle' + (c.ativo ? ' on' : '')}>
@@ -1210,7 +1211,7 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
       )}
       {a.valor && (
         <label className="tiny">
-          {a.valor}
+          {a.valor}{max !== undefined ? ` (máx. ${max})` : ''}
           <input className="mini num" type="number" min={0} max={max} value={valor} onChange={(ev) => onChange({ valor: Math.max(0, Math.min(max ?? 999, Number(ev.target.value) || 0)) })} />
         </label>
       )}

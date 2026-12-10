@@ -204,6 +204,18 @@ export function efeitoDe(c) {
   const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
   return id ? EFEITOS[id] : null;
 }
+// Evoluções (Dança da Terra, v3, v6...): só a maior versão vale; as anteriores ficam de lado.
+const idEvolucao = (c) => c.catalogo || ID_POR_NOME[semAcento(c.nome)] || '';
+// Bases que têm evoluções no catálogo (ex.: danca-terra → danca-terra-v3, danca-terra-v6).
+const BASES_EVOLUCAO = new Set(CARACTERISTICAS.filter((x) => /-v\d+$/.test(x.id)).map((x) => x.id.replace(/-v\d+$/, '')));
+export const chaveEvolucao = (c) => {
+  const nomeSemV = semAcento(c.nome).replace(/\s*\(?v\.?\s*\d+\)?$/, '');
+  const id = (idEvolucao(c) || ID_POR_NOME[nomeSemV] || '').replace(/-v\d+$/, '');
+  return BASES_EVOLUCAO.has(id) ? 'evo:' + id : nomeSemV;
+};
+const versaoEvolucao = (c) => Number((idEvolucao(c) || semAcento(c.nome)).match(/v\.?\s*(\d+)\)?$/)?.[1]) || 1;
+export const superadaPorEvolucao = (ficha, c) =>
+  (ficha.caracteristicas || []).some((o) => o !== c && o.nome?.trim() && chaveEvolucao(o) === chaveEvolucao(c) && versaoEvolucao(o) > versaoEvolucao(c));
 export function ctxEfeitos(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
   const M = (a) => mod(valorBruto(ficha, a));
@@ -231,7 +243,7 @@ export function efeitosPassivos(ficha) {
   const ctx = ctxEfeitos(ficha);
   for (const c of ficha.caracteristicas || []) {
     const e = efeitoDe(c);
-    if (e && !e.ativavel) soma(total, e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao }));
+    if (e && !e.ativavel && !superadaPorEvolucao(ficha, c)) soma(total, e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao }));
   }
   acertoEmLuta(total);
   cachePassivos.set(ficha, total);
@@ -261,7 +273,7 @@ function efeitosAtivos(ficha, base) {
   const ctx = ctxEfeitos(ficha);
   for (const c of ficha.caracteristicas || []) {
     const e = efeitoDe(c);
-    if (e?.ativavel && c.ativo) {
+    if (e?.ativavel && c.ativo && !superadaPorEvolucao(ficha, c)) {
       const valor = c.valor ?? e.ativavel.padrao?.(base);
       soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base }));
     }
@@ -503,7 +515,7 @@ export function calculoPoder(ficha, d) {
   const porNome = {};
   for (const c of ficha.caracteristicas || []) {
     if (!c.nome?.trim()) continue;
-    const chave = c.nome.trim().toLowerCase().replace(/\s+v\d+$/, '');
+    const chave = chaveEvolucao(c);
     porNome[chave] = Math.max(porNome[chave] || 0, TIPOS_CARACTERISTICA[tipoEfetivo(c)]?.bonus || 0);
   }
   const bonusCarac = Object.values(porNome).reduce((s, b) => s + b, 0);
