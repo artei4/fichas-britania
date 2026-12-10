@@ -169,7 +169,39 @@ const BENCAOS = require('./bencaos');
 app.get('/api/catalogo/bencaos', requireAuth, async (req, res) => {
   if (!(await podeVerBencaos(req.user))) return res.status(403).json({ error: 'Sem acesso às Bênçãos.' });
   res.set('Cache-Control', 'private, no-store');
-  res.json(BENCAOS);
+  res.json([...BENCAOS, ...(await restritasDoBanco())]);
+});
+// Características restritas que o administrador adiciona pelo site (ficam no banco, fora do código).
+const TIPOS_RESTRITA = ['raca', 'extra', 'unica', 'especial', 'magica', 'definitiva', 'habilidade'];
+const restritasDoBanco = async () =>
+  (await db.all('SELECT id, nome, tipo, categoria, descricao FROM catalogo_restrito ORDER BY lower(nome)')).map((r) => ({
+    id: 'restrita-' + r.id, nome: r.nome, tipo: r.tipo, categoria: r.categoria || 'Restrita', descricao: r.descricao, manual: true,
+  }));
+app.get('/api/admin/catalogo-restrito', requireAuth, requireAdmin, async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ fixas: BENCAOS.map(({ id, nome, tipo, categoria }) => ({ id, nome, tipo, categoria })), manuais: await restritasDoBanco() });
+});
+app.post('/api/admin/catalogo-restrito', requireAuth, requireAdmin, async (req, res) => {
+  const nome = String(req.body.nome || '').trim().slice(0, 120);
+  const tipo = String(req.body.tipo || '');
+  const categoria = String(req.body.categoria || '').trim().slice(0, 120);
+  const descricao = String(req.body.descricao || '').trim().slice(0, 8000);
+  if (!nome) return res.status(400).json({ error: 'Dê um nome para a característica.' });
+  if (!TIPOS_RESTRITA.includes(tipo)) return res.status(400).json({ error: 'Escolha o tipo da característica.' });
+  await db.run('INSERT INTO catalogo_restrito (nome, tipo, categoria, descricao) VALUES (?, ?, ?, ?)', [nome, tipo, categoria, descricao]);
+  res.json({ ok: true });
+});
+app.put('/api/admin/catalogo-restrito/:id', requireAuth, requireAdmin, async (req, res) => {
+  const nome = String(req.body.nome || '').trim().slice(0, 120);
+  const tipo = String(req.body.tipo || '');
+  if (!nome || !TIPOS_RESTRITA.includes(tipo)) return res.status(400).json({ error: 'Nome e tipo são obrigatórios.' });
+  await db.run('UPDATE catalogo_restrito SET nome = ?, tipo = ?, categoria = ?, descricao = ? WHERE id = ?',
+    [nome, tipo, String(req.body.categoria || '').trim().slice(0, 120), String(req.body.descricao || '').trim().slice(0, 8000), Number(req.params.id) || 0]);
+  res.json({ ok: true });
+});
+app.delete('/api/admin/catalogo-restrito/:id', requireAuth, requireAdmin, async (req, res) => {
+  await db.run('DELETE FROM catalogo_restrito WHERE id = ?', [Number(req.params.id) || 0]);
+  res.json({ ok: true });
 });
 app.get('/api/admin/bencaos', requireAuth, requireAdmin, async (_req, res) => {
   res.json(await db.all('SELECT id, username FROM users WHERE ve_bencaos = 1 ORDER BY lower(username)'));
