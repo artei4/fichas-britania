@@ -139,15 +139,15 @@ function normaliza(data) {
  * na página da mesa ele manda a rolagem para todos, fora dela rola localmente.
  */
 // Catálogo do livro + Bênçãos (só para quem o administrador autorizou).
-function useCatalogo() {
+function useCatalogo(chave) {
   const [extra, setExtra] = useState([]);
   useEffect(() => {
     let vivo = true;
-    carregaBencaos().then((l) => vivo && setExtra(Array.isArray(l) ? l : []));
+    carregaBencaos().then((l) => vivo && setExtra((Array.isArray(l) ? l : []).map((x) => ({ ...x, restrita: true }))));
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [chave]);
   return useMemo(() => [...CARACTERISTICAS, ...extra], [extra]);
 }
 
@@ -158,7 +158,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const [error, setError] = useState('');
   const [aba, setAba] = useState('pericias');
   const [escolhasAdiadas, setEscolhasAdiadas] = useState([]);
-  const catalogo = useCatalogo();
+  const catalogo = useCatalogo(charId);
   const [escala, setEscala] = useState('todas');
   const inferior = ficha?.raca === 'demonio' && (ficha.classificacao || 'inferior') === 'inferior';
   const podeSuperior = !!ficha && podeEvoluirSuperior(ficha);
@@ -1180,7 +1180,8 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
     // Variações elementais (Maré Dracônica): pegou uma, as outras só depois do nível 8.
     if (x.grupo && Number(ficha.nivel) < 8 && catalogo.some((k) => k.grupo === x.grupo && k.id !== x.id && tem.has(k.id))) return false;
     if (q) return (x.nome + ' ' + x.categoria + ' ' + x.descricao).toLowerCase().includes(q);
-    if (todas) return true;
+    // As restritas (Bênçãos, Únicas...) aparecem sempre para quem tem acesso, de qualquer raça ou classe.
+    if (todas || x.restrita) return true;
     if (x.classe && x.classe !== ficha.classe) return false;
     if (x.raca) return x.raca === ficha.raca && (!x.subtipo || x.subtipo === ficha.subtipo);
     return true;
@@ -1198,7 +1199,7 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
         {lista.map((x) => (
           <div key={x.id} className="catalog-item">
             <div>
-              <strong>{x.nome}</strong> <span className="tiny muted">{x.categoria} · {TIPOS_CARACTERISTICA[ehBencao(x.nome) ? 'especial' : x.tipo]?.nome}</span>
+              <strong>{x.nome}</strong> <span className="tiny muted">{x.categoria} · {TIPOS_CARACTERISTICA[ehBencao(x.nome) ? 'especial' : x.tipo]?.nome}</span>{x.restrita && <span className="badge"> Restrita</span>}
               <p className="tiny">{x.descricao}</p>
             </div>
             {x.pedeTipo ? (

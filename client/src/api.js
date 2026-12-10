@@ -58,7 +58,14 @@ export function closeSocket() {
 
 // Bênçãos: catálogo restrito que vem do servidor (só para quem tem acesso; senão fica vazio).
 let bencaos = null;
-export const carregaBencaos = () => (bencaos ||= api('/catalogo/bencaos').catch(() => []));
+// Busca de novo a cada ficha aberta, para quem acabou de ganhar acesso ver na hora (sem recarregar a página).
+// Enquanto isso, usa a última lista que deu certo.
+export function carregaBencaos() {
+  const nova = api('/catalogo/bencaos')
+    .then((l) => (Array.isArray(l) ? l : []))
+    .catch(() => bencaos || []);
+  return nova.then((l) => (bencaos = l));
+}
 export function esqueceBencaos() {
   bencaos = null;
 }
