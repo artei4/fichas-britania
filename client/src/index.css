@@ -424,3 +424,7 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .escolha-opcao { text-align: left; display: flex; flex-direction: column; gap: .35rem; padding: .9rem; border: 1px solid var(--line2, #ccc); border-radius: 10px; background: var(--panel2, #f3f1ea); color: inherit; font: inherit; cursor: pointer; }
 .escolha-opcao:hover, .escolha-opcao:focus-visible { border-color: var(--accent, #6b7f4e); outline: 2px solid var(--accent, #6b7f4e); outline-offset: 1px; }
 .escolha-box > .btn { align-self: flex-end; }
+.restrita-item { display: flex; flex-direction: column; gap: .35rem; padding: .55rem 0; border-top: 1px solid var(--line2); }
+.quem-ve { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.quem-ve .badge { display: inline-flex; gap: .3rem; align-items: center; }
+.quem-ve form { flex-basis: 100%; flex-wrap: wrap; }

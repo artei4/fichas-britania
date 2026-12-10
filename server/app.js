@@ -166,10 +166,33 @@ const requireAdmin = async (req, res, next) => {
   next();
 };
 const BENCAOS = require('./bencaos');
+// Quem vê o quê no catálogo restrito:
+// - o administrador vê tudo;
+// - uma característica liberada para pessoas específicas fica exclusiva delas (ex.: a Única de um jogador);
+// - quem tem acesso geral vê todas as outras.
 app.get('/api/catalogo/bencaos', requireAuth, async (req, res) => {
-  if (!(await podeVerBencaos(req.user))) return res.status(403).json({ error: 'Sem acesso às Bênçãos.' });
   res.set('Cache-Control', 'private, no-store');
-  res.json([...BENCAOS, ...(await restritasDoBanco())]);
+  const todas = [...BENCAOS, ...(await restritasDoBanco())];
+  if (await ehAdmin(req.user)) return res.json(todas);
+  const acessos = await db.all('SELECT carac_id, user_id FROM catalogo_acesso');
+  const minhas = new Set(acessos.filter((a) => Number(a.user_id) === Number(req.user.id)).map((a) => a.carac_id));
+  const exclusivas = new Set(acessos.map((a) => a.carac_id));
+  const geral = await podeVerBencaos(req.user);
+  res.json(todas.filter((c) => minhas.has(c.id) || (geral && !exclusivas.has(c.id))));
+});
+app.get('/api/admin/catalogo-acesso', requireAuth, requireAdmin, async (_req, res) => {
+  res.json(await db.all('SELECT a.carac_id, u.id AS user_id, u.username FROM catalogo_acesso a JOIN users u ON u.id = a.user_id ORDER BY lower(u.username)'));
+});
+app.put('/api/admin/catalogo-acesso', requireAuth, requireAdmin, async (req, res) => {
+  const caracId = String(req.body.caracId || '');
+  const existe = BENCAOS.some((c) => c.id === caracId) || (await restritasDoBanco()).some((c) => c.id === caracId);
+  if (!existe) return res.status(404).json({ error: 'Característica não encontrada.' });
+  const nome = String(req.body.username || '').trim().toLowerCase();
+  const u = await db.get('SELECT id, username FROM users WHERE lower(username) = ?', [nome]);
+  if (!u) return res.status(404).json({ error: 'Não achei nenhuma conta com esse nome de usuário.' });
+  await db.run('DELETE FROM catalogo_acesso WHERE carac_id = ? AND user_id = ?', [caracId, u.id]);
+  if (req.body.permitir) await db.run('INSERT INTO catalogo_acesso (carac_id, user_id) VALUES (?, ?)', [caracId, u.id]);
+  res.json({ ok: true, username: u.username });
 });
 // Características restritas que o administrador adiciona pelo site (ficam no banco, fora do código).
 const TIPOS_RESTRITA = ['raca', 'extra', 'unica', 'especial', 'magica', 'definitiva', 'habilidade'];
@@ -201,6 +224,7 @@ app.put('/api/admin/catalogo-restrito/:id', requireAuth, requireAdmin, async (re
 });
 app.delete('/api/admin/catalogo-restrito/:id', requireAuth, requireAdmin, async (req, res) => {
   await db.run('DELETE FROM catalogo_restrito WHERE id = ?', [Number(req.params.id) || 0]);
+  await db.run('DELETE FROM catalogo_acesso WHERE carac_id = ?', ['restrita-' + (Number(req.params.id) || 0)]);
   res.json({ ok: true });
 });
 app.get('/api/admin/bencaos', requireAuth, requireAdmin, async (_req, res) => {

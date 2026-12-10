@@ -49,19 +49,34 @@ export default function Conta() {
   );
 }
 
-// Só o administrador vê: escolhe quem pode ver as Bênçãos no catálogo das fichas.
-function AcessoBencaos() {
-  const [lista, setLista] = useState(null);
-  const [nome, setNome] = useState('');
-  const [error, setError] = useState('');
+// Sugestões de contas enquanto digita (mesma busca do Compartilhar).
+function useSugestoes(nome) {
   const [sugestoes, setSugestoes] = useState([]);
-  // Sugestões de contas enquanto digita (mesma busca do Compartilhar).
   useEffect(() => {
     const q = nome.trim();
     if (q.length < 2) return setSugestoes([]);
     const h = setTimeout(() => api('/users/search?q=' + encodeURIComponent(q)).then(setSugestoes).catch(() => setSugestoes([])), 200);
     return () => clearTimeout(h);
   }, [nome]);
+  return sugestoes;
+}
+function Sugestoes({ nome, excluir = [], onPick }) {
+  const sugestoes = useSugestoes(nome);
+  const opcoes = sugestoes.filter((u) => u.username.toLowerCase() !== nome.trim().toLowerCase() && !excluir.includes(u.id));
+  return opcoes.length > 0 && (
+    <div className="user-suggest" role="listbox" aria-label="Contas encontradas">
+      {opcoes.map((u) => (
+        <button key={u.id} type="button" role="option" className="btn ghost small" onClick={() => onPick(u.username)}>{u.username}</button>
+      ))}
+    </div>
+  );
+}
+
+// Só o administrador vê: escolhe quem pode ver as Bênçãos no catálogo das fichas.
+function AcessoBencaos() {
+  const [lista, setLista] = useState(null);
+  const [nome, setNome] = useState('');
+  const [error, setError] = useState('');
   const carrega = () => api('/admin/bencaos').then(setLista).catch((e) => setError(e.message));
   useEffect(() => {
     carrega();
@@ -82,7 +97,7 @@ function AcessoBencaos() {
     <section className="card stack narrow-card">
       <span className="eyebrow">CATÁLOGO RESTRITO</span>
       <h3>Quem pode ver as características restritas</h3>
-      <p className="small muted">Você sempre vê. As pessoas desta lista também veem no catálogo as características restritas (Bênçãos, Autoridade da Ira, Poder do Ódio e as que você adicionar abaixo). Quem já tem uma delas na ficha continua vendo a sua.</p>
+      <p className="small muted">Você sempre vê. As pessoas desta lista também veem no catálogo as características restritas (Bênçãos, Autoridade da Ira, Poder do Ódio e as que você adicionar abaixo). Características liberadas para pessoas específicas (no quadro de baixo) ficam só para essas pessoas, mesmo para quem está nesta lista. Quem já tem uma delas na ficha continua vendo a sua.</p>
       {lista && lista.length === 0 && <p className="small">Ninguém autorizado ainda.</p>}
       {lista && lista.length > 0 && (
         <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
@@ -98,16 +113,7 @@ function AcessoBencaos() {
         <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" />
         <button className="btn primary" disabled={!nome.trim()}>Autorizar</button>
       </form>
-      {(() => {
-        const opcoes = sugestoes.filter((u) => u.username.toLowerCase() !== nome.trim().toLowerCase() && !(lista || []).some((x) => x.id === u.id));
-        return opcoes.length > 0 && (
-          <div className="user-suggest" role="listbox" aria-label="Contas encontradas">
-            {opcoes.map((u) => (
-              <button key={u.id} type="button" role="option" className="btn ghost small" onClick={() => setNome(u.username)}>{u.username}</button>
-            ))}
-          </div>
-        );
-      })()}
+      <Sugestoes nome={nome} excluir={(lista || []).map((u) => u.id)} onPick={setNome} />
       {error && <div className="error">{error}</div>}
     </section>
   );
@@ -121,7 +127,21 @@ function CatalogoRestrito() {
   const [editando, setEditando] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
-  const carrega = () => api('/admin/catalogo-restrito').then(setDados).catch((e) => setError(e.message));
+  const [acessos, setAcessos] = useState([]);
+  const carrega = () => {
+    api('/admin/catalogo-restrito').then(setDados).catch((e) => setError(e.message));
+    api('/admin/catalogo-acesso').then(setAcessos).catch(() => {});
+  };
+  async function mudaAcesso(caracId, username, permitir) {
+    setError('');
+    try {
+      await api('/admin/catalogo-acesso', { method: 'PUT', body: { caracId, username, permitir } });
+      carrega();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  const quemVe = (x) => <QuemVe caracId={x.id} users={acessos.filter((a) => a.carac_id === x.id)} onMuda={mudaAcesso} />;
   useEffect(() => {
     carrega();
   }, []);
@@ -154,7 +174,7 @@ function CatalogoRestrito() {
     <section className="card stack narrow-card">
       <span className="eyebrow">CATÁLOGO RESTRITO</span>
       <h3>Adicionar característica restrita</h3>
-      <p className="small muted">O que você adicionar aqui aparece no catálogo das fichas só para você e para quem estiver autorizado acima. Nome começando com “Bênção” sempre conta como Especial (+60).</p>
+      <p className="small muted">O que você adicionar aqui aparece no catálogo das fichas só para você e para quem estiver autorizado acima. Em “Só para” você libera uma característica para pessoas específicas (ex.: a Única de um jogador): aí só elas veem essa característica. Nome começando com “Bênção” sempre conta como Especial (+60).</p>
       <form className="stack" onSubmit={salvar}>
         <div className="field-row">
           <label className="tiny" style={{ flex: 2 }}>Nome<input required maxLength={120} {...campo('nome')} /></label>
@@ -176,21 +196,52 @@ function CatalogoRestrito() {
       {dados && (
         <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {dados.manuais.map((x) => (
-            <li key={x.id} className="field-row" style={{ justifyContent: 'space-between' }}>
-              <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria}</span></span>
-              <span className="field-row">
-                <button type="button" className="btn ghost small" onClick={() => { setEditando(x.id); setForm({ nome: x.nome, tipo: x.tipo, categoria: x.categoria === 'Restrita' ? '' : x.categoria, descricao: x.descricao }); }}>Editar</button>
-                <button type="button" className="btn ghost small" onClick={() => apagar(x)}>Apagar</button>
-              </span>
+            <li key={x.id} className="restrita-item">
+              <div className="field-row" style={{ justifyContent: 'space-between' }}>
+                <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria}</span></span>
+                <span className="field-row">
+                  <button type="button" className="btn ghost small" onClick={() => { setEditando(x.id); setForm({ nome: x.nome, tipo: x.tipo, categoria: x.categoria === 'Restrita' ? '' : x.categoria, descricao: x.descricao }); }}>Editar</button>
+                  <button type="button" className="btn ghost small" onClick={() => apagar(x)}>Apagar</button>
+                </span>
+              </div>
+              {quemVe(x)}
             </li>
           ))}
           {dados.fixas.map((x) => (
-            <li key={x.id} className="field-row muted">
-              <span><strong>{x.nome}</strong> · {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria} (do livro, fixa)</span>
+            <li key={x.id} className="restrita-item">
+              <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria} (fixa)</span></span>
+              {quemVe(x)}
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+// Lista de quem vê uma característica restrita específica.
+function QuemVe({ caracId, users, onMuda }) {
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState('');
+  return (
+    <div className="quem-ve small">
+      <span className="muted">{users.length ? 'Só para:' : 'Visível para todos os autorizados.'}</span>
+      {users.map((u) => (
+        <span key={u.user_id} className="badge">
+          {u.username}
+          <button type="button" className="link-btn" aria-label={'Tirar ' + u.username} onClick={() => onMuda(caracId, u.username, false)}>✕</button>
+        </span>
+      ))}
+      {!aberto ? (
+        <button type="button" className="btn ghost small" onClick={() => setAberto(true)}>+ Liberar só para alguém</button>
+      ) : (
+        <form className="field-row" onSubmit={(e) => { e.preventDefault(); if (nome.trim()) { onMuda(caracId, nome.trim(), true); setNome(''); setAberto(false); } }}>
+          <input aria-label="Nome de usuário" placeholder="Nome de usuário" value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" autoFocus />
+          <button className="btn primary small" disabled={!nome.trim()}>Liberar</button>
+          <button type="button" className="btn ghost small" onClick={() => { setAberto(false); setNome(''); }}>Cancelar</button>
+          <Sugestoes nome={nome} excluir={users.map((u) => u.user_id)} onPick={setNome} />
+        </form>
+      )}
+    </div>
   );
 }
