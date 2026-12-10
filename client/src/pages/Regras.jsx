@@ -40,7 +40,7 @@ export default function Regras() {
         <ul>
           <li>Modificador de atributo: 10 → 0, 11–12 → +1, 13–14 → +2, e assim por diante. Limite 30 (pode ser aumentado na ficha).</li>
           <li>PV = vida base da classe (uma vez) + (vida da raça + mod. Con) × nível. Lutador soma também o nível.</li>
-          <li>CA base = 8 + Nível + mod. Con + mod. Des (Gigante: For no lugar de Des). Modificadores negativos não a deixam abaixo de 8 + Nível. Armaduras e escudos equipados somam por cima.</li>
+          <li>CA base = 8 + Nível + mod. Con + mod. Des (Gigante: For no lugar de Des). Modificadores negativos não a deixam abaixo de 8 + Nível. Armaduras e escudos equipados somam por cima, mas essa CA não conta no nível de poder.</li>
           <li>CD base = 10 + 2×Nível + mod. Des + mod. For (os dois atributos podem ser trocados na ficha) + bônus da classe.</li>
           <li>RD: calculada pela classe e raça, com campo de bônus para qualquer RD extra.</li>
           <li>No Poder, cada magia soma o PE que ela gasta (custo × 2): uma magia de custo 2 soma 4.</li>

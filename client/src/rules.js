@@ -457,12 +457,15 @@ export function derivados(ficha) {
     luaCheia: ea.luaCheia || 0,
   };
   // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
-  // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder).
+  // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder),
+  // menos a CA de armaduras e escudos (campo CA e bônus de CA do próprio item).
+  const caBonusArmaduras = (ficha.itens || []).filter((i) => i.equipado && (i.tipo === 'armadura' || i.tipo === 'escudo'))
+    .reduce((s, i) => s + (i.bonus || []).filter((b) => b.alvo === 'ca').reduce((t, b) => t + (Number(b.valor) || 0), 0), 0);
   out.calc = {
     nivel,
     pvMax: out.pvMax + ea.pv,
     peMax: Math.max(0, out.peMax + ea.pe),
-    ca: out.ca + out.caItens + ea.ca,
+    ca: out.ca + ea.ca - caBonusArmaduras,
     rd: out.rd + ea.rd,
     cd: out.cd + ea.cd,
     periciasExtra: ea.pericias,
