@@ -381,9 +381,9 @@ export function derivados(ficha) {
   rd += sub.rd || 0; // Demônio Vermelho: +2 RD
   rd += Number(aj.rd) || 0;
 
-  // CA base = 8 + mod Con + mod Des (Gigante soma For no lugar de Des).
-  // Regra do Arthur: a CA base nunca fica abaixo de 8, mesmo com modificadores negativos.
-  let ca = 8 + Math.max(0, M('con') + (ficha.raca === 'gigante' ? M('for') : M('des')));
+  // CA base = 8 + Nível + mod Con + mod Des (Gigante soma For no lugar de Des).
+  // Regra do Arthur: os modificadores negativos nunca deixam a CA base abaixo de 8 + Nível.
+  let ca = 8 + nivel + Math.max(0, M('con') + (ficha.raca === 'gigante' ? M('for') : M('des')));
   ca += Number(aj.ca) || 0;
   // Armaduras e escudos equipados somam na CA mostrada (não entram na CA base do cálculo de poder).
   const caItens = (ficha.itens || []).filter((i) => i.equipado).reduce((s, i) => s + (Number(i.ca) || 0), 0);
