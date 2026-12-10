@@ -158,7 +158,9 @@ async function ehAdmin(user) {
 }
 // Contas que sempre veem todo o catálogo restrito (pedido do Arthur), sem precisar de autorização.
 const VE_TUDO = ['mestre original'];
-const veTudo = (user) => VE_TUDO.includes(String(user?.username || '').trim().toLowerCase());
+// Ignora maiúsculas, acentos e separadores ("Mestre_Original", "mestre.original"...).
+const nomeSimples = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/[\s_.-]+/g, ' ');
+const veTudo = (user) => VE_TUDO.includes(nomeSimples(user?.username));
 async function podeVerBencaos(user) {
   if (veTudo(user) || (await ehAdmin(user))) return true;
   const r = await db.get('SELECT ve_bencaos FROM users WHERE id = ?', [user.id]);
@@ -231,7 +233,7 @@ app.delete('/api/admin/catalogo-restrito/:id', requireAuth, requireAdmin, async 
   res.json({ ok: true });
 });
 app.get('/api/admin/bencaos', requireAuth, requireAdmin, async (_req, res) => {
-  const lista = await db.all('SELECT id, username, ve_bencaos FROM users WHERE ve_bencaos = 1 OR lower(username) IN (' + VE_TUDO.map(() => '?').join(', ') + ') ORDER BY lower(username)', VE_TUDO);
+  const lista = (await db.all('SELECT id, username, ve_bencaos FROM users ORDER BY lower(username)')).filter((u) => Number(u.ve_bencaos) === 1 || veTudo(u));
   res.json(lista.map((u) => ({ id: u.id, username: u.username, fixo: veTudo(u) })));
 });
 app.put('/api/admin/bencaos', requireAuth, requireAdmin, async (req, res) => {

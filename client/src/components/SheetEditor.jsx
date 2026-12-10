@@ -1194,6 +1194,12 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
         <label className="check tiny"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Mostrar de todas as raças</label>
         <button className="btn ghost small" onClick={() => setAberto(false)}>Fechar</button>
       </div>
+      {(() => {
+        const restritas = catalogo.filter((x) => x.restrita);
+        if (!restritas.length) return null;
+        const naFicha = restritas.filter((x) => tem.has(x.id) && !x.repetivel).length;
+        return <p className="tiny muted">Catálogo restrito: {restritas.length} característica(s) liberada(s) para você{naFicha ? `, ${naFicha} já na ficha (não aparece de novo)` : ''}.</p>;
+      })()}
       <div className="catalog-list">
         {lista.length === 0 && <p className="small muted">Nada encontrado. Você pode escrever a sua logo abaixo.</p>}
         {lista.map((x) => (

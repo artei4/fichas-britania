@@ -43,6 +43,7 @@ export default function Conta() {
       {msg && <div className="info">{msg}</div>}
       <button className="btn primary">Salvar e-mail</button>
     </form>
+    {!conta.admin && <MinhasRestritas />}
     {conta.admin && <AcessoBencaos />}
     {conta.admin && <CatalogoRestrito />}
     </div>
@@ -243,5 +244,29 @@ function QuemVe({ caracId, users, onMuda }) {
         </form>
       )}
     </div>
+  );
+}
+
+// Para quem não é administrador: mostra as características restritas liberadas para a conta.
+function MinhasRestritas() {
+  const [lista, setLista] = useState(null);
+  useEffect(() => {
+    api('/catalogo/bencaos').then((l) => setLista(Array.isArray(l) ? l : [])).catch(() => setLista([]));
+  }, []);
+  if (!lista || lista.length === 0) return null;
+  return (
+    <section className="card stack narrow-card">
+      <span className="eyebrow">CATÁLOGO RESTRITO</span>
+      <h3>Características restritas liberadas para você</h3>
+      <p className="small muted">Elas aparecem no “Escolher do livro” das suas fichas, de qualquer raça, com a etiqueta “Restrita”. As que já estão na ficha não aparecem de novo na lista.</p>
+      <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        {lista.map((x) => (
+          <li key={x.id} className="restrita-item">
+            <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria}</span></span>
+            {x.descricao && <span className="muted">{x.descricao}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
