@@ -1275,13 +1275,13 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
             <span className="resist-row">
               <select value={rid} onChange={(e) => setResistenciaIds((l) => l.map((x, j) => (j === i ? e.target.value : x)))}>
                 <option value="">Nenhuma</option>
-                {resistencias.map((c) => <option key={c.id} value={c.id} disabled={c.id !== rid && resistenciaIds.includes(c.id)}>{c.nome || 'Resistência'}</option>)}
+                {resistencias.map((c) => <option key={c.id} value={c.id}>{c.nome || 'Resistência'}</option>)}
               </select>
               {i > 0 && <button type="button" className="btn ghost small" aria-label="Tirar esta resistência" onClick={() => setResistenciaIds((l) => l.filter((_, j) => j !== i))}>✕</button>}
             </span>
           </label>
         ))}
-        {resistencias.length > resistenciaIds.length && resistenciaIds.every(Boolean) && (
+        {resistencias.length > 0 && (
           <button type="button" className="btn ghost small" onClick={() => setResistenciaIds((l) => [...l, ''])}>+ outra resistência</button>
         )}
         <label className="tiny">RD negada<input className="mini num" type="number" min={0} value={rdNegada} onChange={(e) => setRdNegada(e.target.value)} placeholder="0" /></label>

@@ -633,7 +633,7 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   // Resistências ao tipo do dano (pode haver mais de uma, ex.: dano totalmente mágico com duas afinidades).
   // Normal: corta o dano pela metade (para baixo). Superior: corta 60% (leva 40%) e nega o efeito da afinidade.
   // Cada uma aplica em sequência e dobra a RD separadamente.
-  const ids = [...new Set([...(opts.resistenciaIds || []), opts.resistenciaId].filter(Boolean))];
+  const ids = [...(opts.resistenciaIds || []), opts.resistenciaId].filter(Boolean);
   const resists = ids.map((id) => (ficha.caracteristicas || []).find((c) => c.id === id)).filter(Boolean);
   for (const resist of resists) {
     const sup = ehResistenciaSuperior(resist);
@@ -648,10 +648,10 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
     const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
     // Cada fonte dobra a RD separadamente (Resistência + Estilo Defensivo = RD × 4).
     const fontes = [...resists.map((c) => (ehResistenciaSuperior(c) ? 'Resistência Superior' : 'Resistência')), defensivo && 'Estilo Defensivo'].filter(Boolean);
-    const motivo = fontes.join(' e ');
-    rd *= 2 ** fontes.length;
+        rd *= 2 ** fontes.length;
+    const nomes = [...new Set(fontes)].map((f) => { const n = fontes.filter((x) => x === f).length; return n > 1 ? `${f} ×${n}` : f; });
     const r = Math.min(restante, rd);
-    if (r > 0) { passos.push({ texto: 'RD' + (motivo ? ` (${fontes.length > 1 ? '×' + 2 ** fontes.length : 'dobrada'} pela ${motivo})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${fontes.length > 1 ? '×' + 2 ** fontes.length : 'dobrada'} pela ${nomes.join(' e ')})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
   }
   if (opts.resistencia) {
     for (const c of ficha.caracteristicas || []) {
