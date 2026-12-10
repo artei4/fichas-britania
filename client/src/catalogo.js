@@ -12,7 +12,10 @@ export const CARACTERISTICAS = [
   c('pele-ferro', 'Pele de Ferro', 'raca', 'Gigante', '5 de RD base e soma o nível na RD a cada nível. Ação bônus (4 PE): Metal Pesado, dobra a RD e o bônus de Fortitude (1 PE por turno para manter) e soma o nível em Fortitude. Soma For na CA junto com Con (no lugar de Des) e For na RD.', { raca: 'gigante' }),
   c('afinidade-com-terra', 'Afinidade com a Terra', 'raca', 'Gigante', 'Reduz metade do seu nível no custo de uma magia que use o elemento Terra.', { raca: 'gigante' }),
   // ---------- Humano ----------
-  c('treino-focado', 'Treino Focado', 'raca', 'Humano', 'Escolha Mana ou Resistência. Mana: soma de novo o PE da classe; no nível 6 soma o PE por nível dobrado e ganha +4 em Feitiçaria e na CD das magias. Resistência: soma a vida base de novo; no nível 6 soma metade do que ganharia por nível e +4 em todos os testes de resistência.', { raca: 'humano' }),
+  c('treino-focado', 'Treino Focado', 'raca', 'Humano', 'Escolha Mana ou Resistência. Mana: soma de novo o PE da classe; no nível 6 soma o PE por nível dobrado e ganha +4 em Feitiçaria e na CD das magias. Resistência: soma a vida base de novo; no nível 6 soma metade do que ganharia por nível e +4 em todos os testes de resistência.', { raca: 'humano', escolhas: [
+    { id: 'mana', nome: 'Mana', descricao: 'Soma de novo o PE da sua classe. No nível 6 passa a somar o PE da classe dobrado e ganha +4 em Feitiçaria e na CD das magias.' },
+    { id: 'resistencia', nome: 'Resistência', descricao: 'Soma a vida base de novo. No nível 6 soma também metade da vida que ganharia por nível (em cada nível) e +4 em todos os testes de resistência (Fortitude, Reflexo e Vontade).' },
+  ] }),
   c('linhagem-rara', 'Linhagem Rara', 'raca', 'Humano', 'Pode rolar até 3 vezes 1d20: 1 ou 2 dá acesso à Sub-Raça Homem Fera; 19 ou 20 à Sub-Raça Druida. Com os dois resultados vira uma variação única, com uma característica base de cada e Resistência a todas as Afinidades.', { raca: 'humano' }),
   c('mente-disciplinada-v10', 'Mente Disciplinada v10', 'raca', 'Humano', 'Recebe o segundo Treino Focado que não recebeu no início e +3 na CD.', { raca: 'humano' }),
   c('flexibilidade-sobre-humana', 'Flexibilidade Sobre-Humana', 'raca', 'Humano (Homem Fera)', 'Soma o nível em testes de Reflexo e Atletismo e recebe +2 em Destreza.', { raca: 'humano' }),
@@ -43,7 +46,7 @@ export const CARACTERISTICAS = [
   c('ler-mentes', 'Ler Mentes', 'raca', 'Fada', 'Lê a mente das pessoas: vantagem e +2 em testes de Intuição e Percepção.', { raca: 'fada' }),
   c('afinidade-para-magia', 'Afinidade para Magia', 'raca', 'Fada', 'Soma Sab/Int no PE máximo. A partir do nível 6 ganha duas magias por nível par e +2 PE por nível além da classe.', { raca: 'fada' }),
   c('conexao-natureza-v6', 'Conexão com a Natureza v6', 'raca', 'Fada', 'Em florestas e pântanos ganha uma ação bônus extra por turno, e magias da Afinidade da Natureza custam 1 PE a menos.', { raca: 'fada' }),
-  c('santa-floresta-v6', 'Santa da Floresta v6', 'raca', 'Fada', '+2 em Sabedoria. Magias da Natureza custam 1 PE a menos. Vira mestre em Intuição e Percepção e fala com plantas, árvores e animais pequenos em florestas, pântanos e campos de flores. Pré-requisito: Irmã do Rei/Herdeiro do Clã das Fadas.', { raca: 'fada' }),
+  c('santa-floresta-v6', 'Santa da Floresta v6', 'raca', 'Fada', '+2 em Sabedoria. Magias da Natureza custam 1 PE a menos. Vira mestre em Intuição e Percepção e fala com plantas, árvores e animais pequenos em florestas, pântanos e campos de flores. Pré-requisito: Irmã do Rei/Herdeiro do Clã das Fadas.', { raca: 'fada', requisito: true }),
   // ---------- Deusa ----------
   c('arca', 'Arca', 'raca', 'Deusa', 'Cura um número de pessoas igual ao bônus de Sab/Int em 2d8 + nível + Sab/Int (o dobro em dano contra seres das trevas). O dado sobe 1 a cada 2 níveis, até 6d8. Custa 2 PE por alvo.', { raca: 'deusa' }),
   c('adorado-divindade', 'Adorado pela Divindade', 'raca', 'Deusa', 'Treino em 2 perícias adicionais, voo de 16 m com as asas e −1 no custo das magias (a redução sobe 1 a cada 5 níveis).', { raca: 'deusa' }),
@@ -69,7 +72,10 @@ export const CARACTERISTICAS = [
   // ---------- Vampiro ----------
   c('sede-sangue', 'Sede de Sangue', 'raca', 'Vampiro', 'Ao se alimentar de um corpo caído recupera Xd12 + nível/2 de vida (X = bônus de Con). 4 PE: vantagem contra um inimigo ferido, com nível no acerto e dano; ao matá-lo recupera 2 + Sab + PE da raça do inimigo. Com alguém caído morrendo, teste de Vontade (CD 10 + nível do oponente + atributo principal) ou ataca a pessoa.', { raca: 'vampiro' }),
   c('filhos-noite', 'Filhos da Noite', 'raca', 'Vampiro', 'À noite: RD igual ao nível, regeneração de 2× nível + Con (ação bônus) e movimento sem ação de movimento. De dia os efeitos se invertem.', { raca: 'vampiro' }),
-  c('vampiro-superior-v4', 'Vampiro Superior v4', 'raca', 'Vampiro', 'No nível 4 escolhe Sugar Sangue ou Forma Original (só uma).', { raca: 'vampiro' }),
+  c('vampiro-superior-v4', 'Vampiro Superior v4', 'raca', 'Vampiro', 'No nível 4 escolhe Sugar Sangue ou Forma Original (só uma).', { raca: 'vampiro', escolhaAdiciona: true, escolhas: [
+    { id: 'sugar-sangue', nome: 'Sugar Sangue', descricao: 'O alvo faz Fortitude contra sua CD; se falhar, você suga Xd10 + nível de vida (X = mod. Con) e ganha o bônus da raça dele até o fim da cena (permanente se sugar o valor máximo). Sacia a Sede de Sangue até o fim do combate.' },
+    { id: 'forma-original', nome: 'Forma Original', descricao: 'Ao assumir a forma original: vida temporária = mod. Con × nível, soma Con em Fortitude, Reflexo e Vontade, +12 de CD e +4 de CA e RD.' },
+  ] }),
   c('vampiro-primordial', 'Vampiro Primordial', 'unica', 'Vampiro', 'Pode transformar outros seres em Vampiros dando seu sangue para eles e mudando sua natureza por completo: eles mantêm as características que tinham e ganham as características base de Vampiro. Além disso, a sua cura é o dobro da de um Vampiro normal (Sede de Sangue e regeneração dos Filhos da Noite).', { raca: 'vampiro' }),
   c('forma-original', 'Forma Original', 'raca', 'Vampiro', 'Opção do Vampiro Superior (no lugar de Sugar Sangue). Ao assumir a forma original: vida temporária = mod. Con × nível, soma Con nos 3 testes de resistência (Fortitude, Reflexo e Vontade), +12 de CD e +4 de CA e RD.', { raca: 'vampiro' }),
   c('sugar-sangue', 'Sugar Sangue', 'raca', 'Vampiro', 'O alvo faz Fortitude contra sua CD; se falhar, suga Xd10 + nível de vida (X = mod. Con) e ganha o bônus da raça dele até o fim da cena (permanente se sugar o valor máximo). Sacia a Sede de Sangue até o fim do combate.', { raca: 'vampiro' }),
@@ -171,9 +177,31 @@ export function caracteristicasBase(ficha) {
     if (!(superior && ficha.subtipo === 'branco')) ids.push(...(BASE_DEMONIO[ficha.subtipo] || []));
     if (superior) ids.push(...CARACTERISTICAS.filter((x) => x.superior && x.subtipo === ficha.subtipo).map((x) => x.id));
   }
+  // Evoluções da raça (nome com vX): entram sozinhas quando a ficha chega no nível X.
+  // As que têm pré-requisito (ex.: Santa da Floresta) continuam sendo escolhidas à mão.
+  const nivel = Math.max(1, Number(ficha.nivel) || 1);
+  ids.push(...CARACTERISTICAS.filter((x) => x.raca === ficha.raca && !x.requisito && !x.classe && !x.deClasse && !x.superior
+    && (!x.subtipo || x.subtipo === ficha.subtipo) && Number(x.id.match(/-v(\d+)$/)?.[1]) <= nivel).map((x) => x.id));
+  // Escolhas que viram característica (ex.: Vampiro Superior → Sugar Sangue ou Forma Original).
+  for (const c of ficha.caracteristicas || []) {
+    const x = c.catalogo && porId(c.catalogo);
+    if (x?.escolhaAdiciona && c.opcao && ids.includes(x.id) && porId(c.opcao)) ids.push(c.opcao);
+  }
   // Habilidade de Classe Base de variações de raça + classe (ex.: Mesclado Dracônico).
   ids.push(...CARACTERISTICAS.filter((x) => x.baseClasse && x.raca === ficha.raca && x.classe === ficha.classe).map((x) => x.id));
   return ids;
+}
+
+// Características da ficha com uma escolha ainda em aberto (Treino Focado, Vampiro Superior...).
+export function escolhasPendentes(ficha) {
+  const lista = ficha.caracteristicas || [];
+  return lista.filter((c) => {
+    const x = c.catalogo && porId(c.catalogo);
+    if (!x?.escolhas || c.opcao) return false;
+    // Fichas antigas que já pegaram a opção à mão (ex.: Forma Original) não precisam escolher de novo.
+    if (x.escolhaAdiciona && x.escolhas.some((o) => lista.some((y) => y.catalogo === o.id))) return false;
+    return true;
+  });
 }
 
 // Nome começando com "Bênção" sempre conta como Característica Especial (+60), regra do Arthur.

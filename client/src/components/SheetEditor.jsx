@@ -8,7 +8,7 @@ import {
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
   pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
 } from '../rules';
-import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId } from '../catalogo';
+import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
 
 const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
 const PASSOS = [
@@ -20,12 +20,14 @@ const PASSOS = [
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // Mantém em Características as habilidades base da raça (e da cor/classificação do demônio).
+const mesmoNome = (a, b) => !!a && !!b && a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 function sincronizaBase(f) {
   const ids = caracteristicasBase(f);
   const atuais = f.caracteristicas || [];
   const manter = atuais.filter((c) => !c.base || ids.includes(c.catalogo));
   const faltam = ids
-    .filter((id) => !manter.some((c) => c.catalogo === id))
+    // Também não duplica quando a ficha já tem a característica escrita à mão com o mesmo nome.
+    .filter((id) => !manter.some((c) => c.catalogo === id || mesmoNome(c.nome, porId(id)?.nome)))
     .map((id) => {
       const x = porId(id);
       return { id: uid(), catalogo: id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, base: true };
@@ -114,6 +116,11 @@ function normaliza(data) {
     f.caracteristicas = sincronizaBase(f);
     f.baseClasseAplicada = true;
   }
+  // Evoluções da raça (vX) entram sozinhas em fichas antigas.
+  if (!data.evolucoesAplicadas) {
+    f.caracteristicas = sincronizaBase(f);
+    f.evolucoesAplicadas = true;
+  }
   // Bafos de um elemento (ex.: "Bafo de Fogo") escritos como característica vão para as Magias.
   const bafos = (f.caracteristicas || []).filter(ehBafoEspecifico);
   if (bafos.length) {
@@ -146,6 +153,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [aba, setAba] = useState('pericias');
+  const [escolhasAdiadas, setEscolhasAdiadas] = useState([]);
   const catalogo = useCatalogo();
   const [escala, setEscala] = useState('todas');
   const inferior = ficha?.raca === 'demonio' && (ficha.classificacao || 'inferior') === 'inferior';
@@ -253,8 +261,15 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
     .map((c, i) => [c, i])
     .sort((x, y) => (!x[0].nome ? 1 : 0) - (!y[0].nome ? 1 : 0) || ordemTipo(x[0]) - ordemTipo(y[0]) || x[1] - y[1])
     .map(([c]) => c);
-  const pend = pendencias(ficha, { nivel1: criando });
-  const irPara = (a) => a !== 'inicio' && setAba(a);
+  const pendEscolhas = somenteLeitura ? [] : escolhasPendentes(ficha);
+  const pend = [...pendEscolhas.map((c) => ({ texto: `Escolha a opção de ${c.nome}.`, aba: 'escolha' })), ...pendencias(ficha, { nivel1: criando })];
+  const escolhaAberta = pendEscolhas.find((c) => !escolhasAdiadas.includes(c.id));
+  // Escolha de uma característica (Treino Focado, Vampiro Superior...): grava e atualiza as características da raça.
+  const escolher = (c, opcao) => update((f) => {
+    const f2 = { ...f, caracteristicas: f.caracteristicas.map((x) => (x.id === c.id ? { ...x, opcao } : x)) };
+    return { ...f2, caracteristicas: sincronizaBase(f2) };
+  });
+  const irPara = (a) => (a === 'escolha' ? setEscolhasAdiadas([]) : a !== 'inicio' && setAba(a));
 
   const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(Number(f.limiteAtributo) || MAX_ATRIBUTO, v)) } }));
   const setPericia = (id, patch) => update((f) => ({ ...f, pericias: f.pericias.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
@@ -404,7 +419,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               Nível
               <input type="number" min={1} max={inferior ? NIVEL_MAX_INFERIOR : 30} value={ficha.nivel} disabled={criando}
                 title={criando ? 'Termine o nível 1 para subir de nível' : inferior ? `Demônio Inferior vai no máximo até o nível ${NIVEL_MAX_INFERIOR}` : undefined}
-                onChange={(e) => update({ nivel: Math.min(inferior ? NIVEL_MAX_INFERIOR : 30, Math.max(1, Number(e.target.value) || 1)) })} />
+                onChange={(e) => { const nivel = Math.min(inferior ? NIVEL_MAX_INFERIOR : 30, Math.max(1, Number(e.target.value) || 1)); update((f) => ({ ...f, nivel, caracteristicas: sincronizaBase({ ...f, nivel }) })); }} />
             </label>
             <label className="narrow">
               Desloc.
@@ -485,6 +500,25 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             </ul>
           </section>
         )
+      )}
+
+      {escolhaAberta && (
+        <div className="escolha-overlay" role="dialog" aria-modal="true" aria-labelledby="escolha-titulo">
+          <div className="escolha-box">
+            <span className="eyebrow">ESCOLHA DA RAÇA</span>
+            <h3 id="escolha-titulo">{escolhaAberta.nome}</h3>
+            <p className="small muted">Clique em uma opção para escolher. Dá para trocar depois na aba Características.</p>
+            <div className="escolha-opcoes">
+              {porId(escolhaAberta.catalogo).escolhas.map((o) => (
+                <button key={o.id} type="button" className="escolha-opcao" onClick={() => escolher(escolhaAberta, o.id)}>
+                  <strong>{o.nome}</strong>
+                  <span className="small">{o.descricao}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn ghost small" onClick={() => setEscolhasAdiadas((l) => [...l, escolhaAberta.id])}>Escolher depois</button>
+          </div>
+        </div>
       )}
 
       {/* Status de combate */}
@@ -738,15 +772,24 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     {c.base && <span className="badge">Da raça</span>}
                     {efeitoDe(c) && <span className="badge accent" title="Os números desta característica entram sozinhos na ficha">Efeito automático</span>}
                   </div>
-                  {efeitoDe(c)?.opcoes && (
-                    <label className="tiny">
-                      Escolha
-                      <select value={c.opcao || ''} onChange={(e) => set({ opcao: e.target.value })}>
-                        <option value="">—</option>
-                        {Object.entries(efeitoDe(c).opcoes).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-                      </select>
-                    </label>
-                  )}
+                  {(() => {
+                    const escolhas = c.catalogo && porId(c.catalogo)?.escolhas;
+                    const ops = escolhas ? escolhas.map((o) => [o.id, o.nome]) : efeitoDe(c)?.opcoes && Object.entries(efeitoDe(c).opcoes);
+                    if (!ops) return null;
+                    const sel = escolhas?.find((o) => o.id === c.opcao);
+                    return (
+                      <>
+                        <label className="tiny">
+                          Escolha
+                          <select value={c.opcao || ''} onChange={(e) => escolher(c, e.target.value)}>
+                            <option value="">—</option>
+                            {ops.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                          </select>
+                        </label>
+                        {sel && <p className="tiny muted">{sel.nome}: {sel.descricao}</p>}
+                      </>
+                    );
+                  })()}
                   {efeitoDe(c)?.ativavel && superadaPorEvolucao(ficha, c) && <p className="tiny muted">Substituída pela evolução que você já tem: só a maior versão vale e conta no nível de poder.</p>}
                   {efeitoDe(c)?.ativavel && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.vidaTemp || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />

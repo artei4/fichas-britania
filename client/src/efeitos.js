@@ -75,28 +75,20 @@ export const EFEITOS = {
   // ---------- Humano ----------
   'treino-focado': {
     opcoes: { mana: 'Mana', resistencia: 'Resistência' },
-    efeito: ({ nivel, opcao, peClasse, vidaBase, vidaNivel }) => {
-      if (opcao === 'mana') {
-        // Regra do Arthur: soma o PE da classe mais uma vez; no nível 6 soma duas vezes (ex.: Lutador 4 → 8).
-        const n6 = nivel >= 6;
-        return {
-          pe: n6 ? 2 * peClasse : peClasse,
-          pericias: n6 ? { feiticaria: 4 } : {},
-          cd: n6 ? 4 : 0,
-          notas: n6 ? ['Treino Focado (Mana): +4 em Feitiçaria e na CD das magias.'] : [],
-        };
+    efeito: ({ nivel, opcao, peClasse, vidaBase, vidaNivel, tem }) => {
+      const n6 = nivel >= 6;
+      // Regra do Arthur: soma o PE da classe mais uma vez; no nível 6 soma duas vezes (ex.: Lutador 4 → 8).
+      const mana = { pe: n6 ? 2 * peClasse : peClasse, pericias: n6 ? { feiticaria: 4 } : {}, cd: n6 ? 4 : 0, notas: n6 ? ['Treino Focado (Mana): +4 em Feitiçaria e na CD das magias.'] : [] };
+      const resist = { pv: vidaBase + (n6 ? metade(vidaNivel) * nivel : 0), pericias: n6 ? { fortitude: 4, reflexo: 4, vontade: 4 } : {} };
+      if (!opcao) return { notas: ['Treino Focado: escolha Mana ou Resistência na característica.'] };
+      // Mente Disciplinada v10: recebe também o Treino Focado que não tinha escolhido.
+      if (tem?.('mente-disciplinada-v10')) {
+        return { pv: resist.pv, pe: mana.pe, cd: mana.cd, pericias: { ...mana.pericias, ...resist.pericias }, notas: mana.notas };
       }
-      if (opcao === 'resistencia') {
-        const n6 = nivel >= 6;
-        return {
-          pv: vidaBase + (n6 ? metade(vidaNivel) * nivel : 0),
-          pericias: n6 ? { fortitude: 4, reflexo: 4, vontade: 4 } : {},
-        };
-      }
-      return { notas: ['Treino Focado: escolha Mana ou Resistência na característica.'] };
+      return opcao === 'mana' ? mana : resist;
     },
   },
-  'mente-disciplinada-v10': { efeito: () => ({ cd: 3 }) },
+  'mente-disciplinada-v10': { efeito: () => ({ cd: 3, notas: ['Mente Disciplinada: recebe também o outro Treino Focado.'] }) },
   'flexibilidade-sobre-humana': { efeito: ({ nivel }) => ({ atributos: { des: 2 }, pericias: { reflexo: nivel, atletismo: nivel } }) },
 
   'conexao-espiritual-v8': {
