@@ -428,3 +428,9 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .quem-ve { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .quem-ve .badge { display: inline-flex; gap: .3rem; align-items: center; }
 .quem-ve form { flex-basis: 100%; flex-wrap: wrap; }
+.tipos-inata { display: flex; flex-direction: column; gap: .4rem; margin-top: .4rem; padding-top: .6rem; border-top: 1px dashed var(--line2); }
+.tipo-inata { display: flex; flex-direction: column; gap: .15rem; padding: .45rem .6rem; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.tipo-inata.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.tipos-magia { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .45rem .6rem; border-radius: 8px; background: var(--panel2); }
+.tipos-magia ul { flex-basis: 100%; margin: 0; padding-left: 1.1rem; }
+.tipo-inata .check { display: inline-flex; align-items: center; gap: .45rem; }

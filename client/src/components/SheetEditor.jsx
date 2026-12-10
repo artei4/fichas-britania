@@ -68,6 +68,22 @@ function usosBafo(ficha) {
   const extra = (ficha.caracteristicas || []).some((c) => c.catalogo === 'dragao-original') ? 3 : 0;
   return { max: Math.max(1, valor) + extra, usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
 }
+// Características mágicas (Tipos) que podem ser ligadas à inata: o efeito base passa para as magias.
+const TIPOS_MAGIA = {
+  'tipo-destruicao': 'A magia ganha propriedades destrutivas (trovão, chama ou uma força sombria).',
+  'tipo-mudanca': 'A magia pode mudar a sua Afinidade Mágica (ex.: Bola de Fogo vira Bola de Gelo) e as propriedades da matéria (peso, dureza, água em gelo...).',
+  'tipo-encantamento': 'A magia pode ser imbuída em punhos ou armas, fortalecendo-os ou dando a eles as propriedades dela.',
+  'tipo-oraculo': 'A magia pode prever o tempo ou eventos futuros.',
+  'tipo-heroi': 'A força da magia aumenta quando usada em prol do povo.',
+};
+const AFINIDADES = ['Fogo', 'Gelo', 'Raio', 'Vento', 'Água', 'Terra', 'Luz', 'Trevas', 'Natureza'];
+const semAcentoNome = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const ID_TIPO_POR_NOME = Object.fromEntries(Object.keys(TIPOS_MAGIA).map((id) => [semAcentoNome(porId(id).nome), id]));
+// Tipos mágicos que a ficha tem (do catálogo ou escritos com o mesmo nome).
+const tiposMagiaDaFicha = (ficha) =>
+  (ficha.caracteristicas || []).map((c) => (TIPOS_MAGIA[c.catalogo] ? c.catalogo : ID_TIPO_POR_NOME[semAcentoNome(c.nome)])).filter((id, i, l) => id && l.indexOf(id) === i);
+const tiposLigados = (ficha) => tiposMagiaDaFicha(ficha).filter((id) => (ficha.inata?.tipos || []).includes(id));
+
 // Bafos do Dragônico: só a capacidade "Bafos" é característica; cada bafo com elemento é uma magia da raça.
 const ehBafoEspecifico = (c) => !c.base && c.catalogo !== 'bafos' && /^bafo\s+\S/i.test((c.nome || '').trim());
 const ELEMENTOS_BAFO = {
@@ -891,6 +907,31 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               Efeito base
               <textarea rows={3} placeholder="O que a sua inata faz, antes das magias derivadas" value={ficha.inata?.efeito || ''} onChange={(e) => update((f) => ({ ...f, inata: { ...(f.inata || {}), efeito: e.target.value } }))} />
             </label>
+            <div className="tipos-inata">
+              <strong className="small">Características mágicas ligadas à inata</strong>
+              {tiposMagiaDaFicha(ficha).length === 0 ? (
+                <p className="tiny muted">Quando a ficha tiver Tipo Destruição, Tipo de Mudança, Tipo Encantamento, Tipo Oráculo ou Tipo Herói, ela aparece aqui para ligar à inata.</p>
+              ) : (
+                <>
+                  <p className="tiny muted">Ligada, a característica passa o efeito base dela para todas as suas magias.</p>
+                  {tiposMagiaDaFicha(ficha).map((id) => {
+                    const ligado = (ficha.inata?.tipos || []).includes(id);
+                    return (
+                      <label key={id} className={'tipo-inata' + (ligado ? ' on' : '')}>
+                        <span className="check small">
+                          <input type="checkbox" checked={ligado} onChange={(e) => update((f) => {
+                            const atuais = (f.inata?.tipos || []).filter((x) => x !== id);
+                            return { ...f, inata: { ...(f.inata || {}), tipos: e.target.checked ? [...atuais, id] : atuais } };
+                          })} />
+                          <strong>{porId(id).nome}</strong>
+                        </span>
+                        <span className="tiny muted">{TIPOS_MAGIA[id]}</span>
+                      </label>
+                    );
+                  })}
+                </>
+              )}
+            </div>
           </div>
           {ficha.raca === 'dragonico' && (() => {
             const meus = ficha.magias.filter((m) => m.bafo);
@@ -1001,6 +1042,28 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                   </div>
                   {acima && <p className="small warn-text">Custo {m.custo} passa do máximo atual ({max}). Marque a opção acima se for por ação extra ou restrição.</p>}
                   <BonusMagia m={m} ficha={ficha} set={set} />
+                  {!m.bafo && tiposLigados(ficha).length > 0 && (
+                    <div className="tipos-magia small">
+                      <span className="tiny muted">Da inata{ficha.inata?.nome ? ` (${ficha.inata.nome})` : ''}:</span>
+                      {tiposLigados(ficha).map((id) => (
+                        <span key={id} className="badge accent" title={TIPOS_MAGIA[id]}>{porId(id).nome}</span>
+                      ))}
+                      {tiposLigados(ficha).includes('tipo-mudanca') && (
+                        <label className="tiny">Mudar afinidade para
+                          <select value={m.afinidadeMudada || ''} onChange={(e) => set({ afinidadeMudada: e.target.value })}>
+                            <option value="">Original</option>
+                            {AFINIDADES.map((a) => <option key={a} value={a}>{a}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {m.afinidadeMudada && tiposLigados(ficha).includes('tipo-mudanca') && (
+                        <span className="tiny">{m.nome || 'A magia'} agora usa a Afinidade {m.afinidadeMudada === 'Água' ? 'da Água' : `de ${m.afinidadeMudada}`} (Tipo de Mudança).</span>
+                      )}
+                      <ul className="tiny muted">
+                        {tiposLigados(ficha).map((id) => <li key={id}>{porId(id).nome}: {TIPOS_MAGIA[id]}</li>)}
+                      </ul>
+                    </div>
+                  )}
                   <div className="field-row">
                     <span className="small muted">{(Number(m.custo) || 0) * 2} PE</span>
                     <button

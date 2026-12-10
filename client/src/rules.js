@@ -395,7 +395,11 @@ export function derivados(ficha) {
 
   // CA base = 8 + Nível + mod Con + mod Des (Gigante soma For no lugar de Des).
   // Regra do Arthur: os modificadores negativos nunca deixam a CA base abaixo de 8 + Nível.
-  let ca = 8 + nivel + Math.max(0, M('con') + (ficha.raca === 'gigante' ? M('for') : M('des')));
+  // Mestre nos testes de resistência (regra do Arthur):
+  // Vontade → nível ×3 na CD (no lugar de ×2); Reflexo → +1 Reação; Fortitude → mod. Con ×2 na CA.
+  const mestreEm = (id) => !!(ficha.pericias || []).find((p) => p.id === id)?.mestre;
+  const conCa = mestreEm('fortitude') ? 2 * M('con') : M('con');
+  let ca = 8 + nivel + Math.max(0, conCa + (ficha.raca === 'gigante' ? M('for') : M('des')));
   ca += Number(aj.ca) || 0;
   // Armaduras e escudos equipados somam na CA mostrada (não entram na CA base do cálculo de poder).
   const caItens = (ficha.itens || []).filter((i) => i.equipado).reduce((s, i) => s + (Number(i.ca) || 0), 0);
@@ -403,7 +407,7 @@ export function derivados(ficha) {
   // CD base = 10 + 2×Nível + mod Des + mod For. Os dois atributos podem ser trocados na ficha
   // (algumas classes substituem o modificador). Bônus de classe do livro somam por cima.
   const [cdA, cdB] = ficha.cdAtributos || ['des', 'for'];
-  let cd = 10 + 2 * nivel + M(cdA) + M(cdB);
+  let cd = 10 + (mestreEm('vontade') ? 3 : 2) * nivel + M(cdA) + M(cdB);
   if (ficha.classe === 'mesclado') cd += mental;
   if (ficha.classe === 'mago') cd += M('int') + M('sab');
   if (ficha.classe === 'desbravador' && ficha.desbravadorInt) cd += M('int');
@@ -465,7 +469,12 @@ export function derivados(ficha) {
     acerto: ep.acerto + ea.acerto,
     dano: ep.dano + ea.dano,
     dados: ep.dados + ea.dados,
-    notas: [...ep.notas, ...ea.notas],
+    notas: [
+      ...(mestreEm('vontade') ? [`Mestre em Vontade: nível ×3 na CD (+${nivel}).`] : []),
+      ...(mestreEm('reflexo') ? ['Mestre em Reflexo: você tem uma Reação adicional.'] : []),
+      ...(mestreEm('fortitude') ? [`Mestre em Fortitude: mod. de Constituição ×2 na CA.`] : []),
+      ...ep.notas, ...ea.notas,
+    ],
     luaCheia: ea.luaCheia || 0,
   };
   // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
