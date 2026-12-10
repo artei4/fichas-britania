@@ -633,7 +633,7 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   // Resistências ao tipo do dano (pode haver mais de uma, ex.: dano totalmente mágico com duas afinidades).
   // Normal: corta o dano pela metade (para baixo). Superior: corta 60% (leva 40%) e nega o efeito da afinidade.
   // Cada uma aplica em sequência e dobra a RD separadamente.
-  const ids = [...(opts.resistenciaIds || []), opts.resistenciaId].filter(Boolean);
+  const ids = [...new Set([...(opts.resistenciaIds || []), opts.resistenciaId].filter(Boolean))];
   const resists = ids.map((id) => (ficha.caracteristicas || []).find((c) => c.id === id)).filter(Boolean);
   for (const resist of resists) {
     const sup = ehResistenciaSuperior(resist);
