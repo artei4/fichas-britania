@@ -458,9 +458,16 @@ export function derivados(ficha) {
   };
   // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
   // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder),
-  // menos a CA de armaduras e escudos (campo CA e bônus de CA do próprio item).
-  const caBonusArmaduras = (ficha.itens || []).filter((i) => i.equipado && (i.tipo === 'armadura' || i.tipo === 'escudo'))
-    .reduce((s, i) => s + (i.bonus || []).filter((b) => b.alvo === 'ca').reduce((t, b) => t + (Number(b.valor) || 0), 0), 0);
+  // menos a CA e os testes de resistência de armaduras e escudos (campo CA e bônus do próprio item).
+  const armaduras = (ficha.itens || []).filter((i) => i.equipado && (i.tipo === 'armadura' || i.tipo === 'escudo'));
+  const bonusArmadura = (alvo) => armaduras.reduce((s, i) => s + (i.bonus || []).filter((b) => b.alvo === alvo).reduce((t, b) => t + (Number(b.valor) || 0), 0), 0);
+  const caBonusArmaduras = bonusArmadura('ca');
+  // Testes de resistência dados por armaduras e escudos também ficam fora do poder.
+  const periciasPoder = { ...ea.pericias };
+  for (const id of ['fortitude', 'reflexo', 'vontade']) {
+    const b = bonusArmadura('per:' + id);
+    if (b) periciasPoder[id] = (periciasPoder[id] || 0) - b;
+  }
   out.calc = {
     nivel,
     pvMax: out.pvMax + ea.pv,
@@ -468,7 +475,7 @@ export function derivados(ficha) {
     ca: out.ca + ea.ca - caBonusArmaduras,
     rd: out.rd + ea.rd,
     cd: out.cd + ea.cd,
-    periciasExtra: ea.pericias,
+    periciasExtra: periciasPoder,
   };
   out.poder = calculoPoder(ficha, out.calc);
   return out;
