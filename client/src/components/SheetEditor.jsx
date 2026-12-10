@@ -1287,6 +1287,9 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
         <label className="tiny">RD negada<input className="mini num" type="number" min={0} value={rdNegada} onChange={(e) => setRdNegada(e.target.value)} placeholder="0" /></label>
         <label className="tiny">Outras reduções<input className="mini num" type="number" min={0} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="0" /></label>
       </div>
+      {resistencias.length > 1 && (
+        <p className="tiny resist-aviso">Só some outra resistência no mesmo dano se alguma característica sua permitir ou se o mestre tiver combinado isso com você.</p>
+      )}
       <div className="field-row">
         <label className="check tiny"><input type="checkbox" checked={semRd} onChange={(e) => setSemRd(e.target.checked)} /> O ataque ignora RD (ex.: queimadura)</label>
         {temDefensivo && <label className="check tiny"><input type="checkbox" checked={defensivo} onChange={(e) => setDefensivo(e.target.checked)} /> Dano do tipo do Estilo Defensivo</label>}
