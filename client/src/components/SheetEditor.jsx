@@ -445,7 +445,20 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               Desloc.
               <input value={ficha.deslocamento} onChange={(e) => update({ deslocamento: e.target.value })} />
             </label>
+            <label className="narrow">
+              Alc. físico
+              <input placeholder="ex.: 1,5m" value={ficha.alcanceFisico || ''} onChange={(e) => update({ alcanceFisico: e.target.value })}
+                title={(() => { const a = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma' && i.alcance); return a.length ? 'Armas equipadas: ' + a.map((i) => `${i.nome} ${i.alcance}`).join(', ') : 'Alcance físico (corpo a corpo)'; })()} />
+            </label>
+            <label className="narrow">
+              Alc. mágico
+              <input placeholder="ex.: 9m" value={ficha.alcanceMagico || ''} onChange={(e) => update({ alcanceMagico: e.target.value })} title="Alcance mágico (magias e bafos)" />
+            </label>
           </div>
+          {(() => {
+            const armas = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma' && i.alcance);
+            return armas.length > 0 && <p className="tiny muted">Alcance das armas equipadas: {armas.map((i) => `${i.nome || 'Arma'} ${i.alcance}`).join(', ')}.</p>;
+          })()}
           {inferior && (
             <div className="slots-box evolucao-demonio">
               <strong>Virar Demônio Superior</strong>

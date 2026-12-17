@@ -167,6 +167,8 @@ export function novaFicha() {
     ajustes: { pv: 0, pe: 0, ca: 0, rd: 0, cd: 0 },
     manual: { pv: null, pe: null, ca: null, rd: null, cd: null },
     deslocamento: '9m',
+    alcanceFisico: '',
+    alcanceMagico: '',
     limiteAtributo: MAX_ATRIBUTO,
     cdAtributos: ['des', 'for'],
     notas: '',
