@@ -1040,6 +1040,21 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     <label className="check"><input type="checkbox" checked={!!m.racial} onChange={(e) => set({ racial: e.target.checked })} /> Magia de raça (não ocupa slot)</label>
                     <label className="check"><input type="checkbox" checked={!!m.extra} onChange={(e) => set({ extra: e.target.checked })} /> Acima do máximo por ação extra/restrição</label>
                   </div>
+                  {m.extra && (
+                    <div className="field-row small acoes-extras">
+                      <span>Ações: <b>{[m.acao, ...(m.acoesExtras || [])].join(' + ')}</b></span>
+                      {(m.acoesExtras || []).map((a, j) => (
+                        <span key={j} className="field-row">
+                          <select aria-label={'Ação extra ' + (j + 1)} value={a} onChange={(e) => set({ acoesExtras: (m.acoesExtras || []).map((x, k) => (k === j ? e.target.value : x)) })}>
+                            {ACOES.map((x) => <option key={x}>{x}</option>)}
+                          </select>
+                          <button type="button" className="btn ghost small" aria-label="Tirar esta ação" onClick={() => set({ acoesExtras: (m.acoesExtras || []).filter((_, k) => k !== j) })}>✕</button>
+                        </span>
+                      ))}
+                      <button type="button" className="btn small" onClick={() => set({ acoesExtras: [...(m.acoesExtras || []), 'Bônus'] })}>+1 ação</button>
+                      <span className="tiny muted">Cada ação a mais deixa a magia mais forte.</span>
+                    </div>
+                  )}
                   {acima && <p className="small warn-text">Custo {m.custo} passa do máximo atual ({max}). Marque a opção acima se for por ação extra ou restrição.</p>}
                   <BonusMagia m={m} ficha={ficha} set={set} />
                   {!m.bafo && tiposLigados(ficha).length > 0 && (
