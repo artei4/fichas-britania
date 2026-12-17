@@ -700,6 +700,21 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   return { final: restante, passos };
 }
 
+// Alcances (regra do Arthur), sem o bônus da arma.
+// Físico: 3 m (Fada 1 m, Gigante 5,5 m).
+// Mágico pela classe: Lutador e Desbravador = físico + metade; Mesclado = 2× físico; Mago = 4× físico.
+// Mesclado e Mago no nível 4: +50% no mágico. Fada soma +2 m no mágico, de qualquer classe.
+export function alcances(ficha) {
+  const nivel = Math.max(1, Number(ficha.nivel) || 1);
+  const fisico = ficha.raca === 'fada' ? 1 : ficha.raca === 'gigante' ? 5.5 : 3;
+  const mult = { lutador: 1.5, desbravador: 1.5, mesclado: 2, mago: 4 }[ficha.classe] ?? 1.5;
+  let magico = fisico * mult;
+  if (nivel >= 4 && (ficha.classe === 'mesclado' || ficha.classe === 'mago')) magico *= 1.5;
+  if (ficha.raca === 'fada') magico += 2;
+  return { fisico, magico: Math.round(magico * 100) / 100 };
+}
+export const fmtMetros = (n) => String(n).replace('.', ',') + 'm';
+
 // Demônio Inferior: vai até o nível 4. Vira Superior no nível 4 depois de cumprir o requisito do livro
 // (2 descansos longos sem perder metade do PV; o Branco: 4 descansos longos com menos de 10% do PV).
 export const NIVEL_MAX_INFERIOR = 4;

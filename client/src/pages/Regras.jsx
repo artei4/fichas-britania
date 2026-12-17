@@ -43,6 +43,7 @@ export default function Regras() {
           <li>PV = vida base da classe (uma vez) + (vida da raça + mod. Con) × nível. Lutador soma também o nível.</li>
           <li>CA base = 8 + Nível + mod. Con + mod. Des (Mestre em Fortitude: Con ×2) (Gigante: For no lugar de Des). Modificadores negativos não a deixam abaixo de 8 + Nível. Armaduras e escudos equipados somam por cima, mas essa CA (e os bônus de Fortitude, Reflexo e Vontade deles) não conta no nível de poder.</li>
           <li>CD base = 10 + 2×Nível (3× com Mestre em Vontade) + mod. Des + mod. For (os dois atributos podem ser trocados na ficha) + bônus da classe.</li>
+          <li>Alcance físico (sem arma): 3 m; Fada 1 m; Gigante 5,5 m. Alcance mágico: Lutador e Desbravador = físico + metade; Mesclado = 2× o físico; Mago = 4× o físico. Mesclado e Mago no nível 4: +50% no mágico. Fada sempre soma +2 m no mágico.</li>
           <li>RD: calculada pela classe e raça, com campo de bônus para qualquer RD extra.</li>
           <li>No Poder, cada magia soma o PE que ela gasta (custo × 2): uma magia de custo 2 soma 4.</li>
         </ul>

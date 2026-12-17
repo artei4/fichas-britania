@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
 
@@ -445,19 +445,32 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               Desloc.
               <input value={ficha.deslocamento} onChange={(e) => update({ deslocamento: e.target.value })} />
             </label>
-            <label className="narrow">
-              Alc. físico
-              <input placeholder="ex.: 1,5m" value={ficha.alcanceFisico || ''} onChange={(e) => update({ alcanceFisico: e.target.value })}
-                title={(() => { const a = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma' && i.alcance); return a.length ? 'Armas equipadas: ' + a.map((i) => `${i.nome} ${i.alcance}`).join(', ') : 'Alcance físico (corpo a corpo)'; })()} />
-            </label>
-            <label className="narrow">
-              Alc. mágico
-              <input placeholder="ex.: 9m" value={ficha.alcanceMagico || ''} onChange={(e) => update({ alcanceMagico: e.target.value })} title="Alcance mágico (magias e bafos)" />
-            </label>
+            {(() => {
+              const alc = alcances(ficha);
+              return (
+                <>
+                  <label className="narrow" title="Calculado pela raça (sem a arma). Digite para trocar; apague para voltar ao automático.">
+                    Alc. físico
+                    <input placeholder={fmtMetros(alc.fisico)} value={ficha.alcanceFisico || ''} onChange={(e) => update({ alcanceFisico: e.target.value })} />
+                  </label>
+                  <label className="narrow" title="Calculado pela classe e raça. Digite para trocar; apague para voltar ao automático.">
+                    Alc. mágico
+                    <input placeholder={fmtMetros(alc.magico)} value={ficha.alcanceMagico || ''} onChange={(e) => update({ alcanceMagico: e.target.value })} />
+                  </label>
+                </>
+              );
+            })()}
           </div>
           {(() => {
             const armas = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma' && i.alcance);
-            return armas.length > 0 && <p className="tiny muted">Alcance das armas equipadas: {armas.map((i) => `${i.nome || 'Arma'} ${i.alcance}`).join(', ')}.</p>;
+            const alc = alcances(ficha);
+            return (
+              <p className="tiny muted">
+                Alcance físico {ficha.alcanceFisico || fmtMetros(alc.fisico)} e mágico {ficha.alcanceMagico || fmtMetros(alc.magico)}
+                {ficha.alcanceFisico || ficha.alcanceMagico ? ' (com valor digitado; apague o campo para voltar ao automático)' : ' (automático pela raça e classe)'}.
+                {armas.length > 0 && ` Armas equipadas: ${armas.map((i) => `${i.nome || 'Arma'} ${i.alcance}`).join(', ')}.`}
+              </p>
+            );
           })()}
           {inferior && (
             <div className="slots-box evolucao-demonio">
