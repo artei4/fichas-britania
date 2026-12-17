@@ -68,6 +68,9 @@ function usosBafo(ficha) {
   const extra = (ficha.caracteristicas || []).some((c) => c.catalogo === 'dragao-original') ? 3 : 0;
   return { max: Math.max(1, valor) + extra, usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
 }
+// Alcance manual: escolhido no seletor, ou fichas antigas que já tinham um valor digitado.
+const alcanceManual = (f, k) => f[k + 'Manual'] ?? !!f[k];
+
 // Características mágicas (Tipos) que podem ser ligadas à inata: o efeito base passa para as magias.
 const TIPOS_MAGIA = {
   'tipo-destruicao': 'A magia ganha propriedades destrutivas (trovão, chama ou uma força sombria).',
@@ -447,16 +450,28 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             </label>
             {(() => {
               const alc = alcances(ficha);
+              // Cada alcance pode ser automático (conta do site) ou manual (a pessoa digita).
+              const campo = (k, rotulo, calc) => {
+                const manual = alcanceManual(ficha, k);
+                return (
+                  <label className="narrow alcance-campo">
+                    {rotulo}
+                    <span className="alcance-linha">
+                    <input value={manual ? ficha[k] || '' : fmtMetros(calc)} readOnly={!manual} placeholder={fmtMetros(calc)}
+                      title={manual ? 'Valor digitado por você' : 'Calculado pelo site'} onChange={(e) => update({ [k]: e.target.value })} />
+                    <select className="mini" aria-label={'Modo do ' + rotulo} value={manual ? 'manual' : 'auto'}
+                      onChange={(e) => update((f) => ({ ...f, [k + 'Manual']: e.target.value === 'manual', [k]: e.target.value === 'manual' ? f[k] || fmtMetros(calc) : '' }))}>
+                      <option value="auto">Automático</option>
+                      <option value="manual">Manual</option>
+                    </select>
+                    </span>
+                  </label>
+                );
+              };
               return (
                 <>
-                  <label className="narrow" title="Calculado pela raça + arma equipada. Digite para trocar; apague para voltar ao automático.">
-                    Alc. físico
-                    <input placeholder={fmtMetros(alc.fisico)} value={ficha.alcanceFisico || ''} onChange={(e) => update({ alcanceFisico: e.target.value })} />
-                  </label>
-                  <label className="narrow" title="Calculado pela classe e raça. Digite para trocar; apague para voltar ao automático.">
-                    Alc. mágico
-                    <input placeholder={fmtMetros(alc.magico)} value={ficha.alcanceMagico || ''} onChange={(e) => update({ alcanceMagico: e.target.value })} />
-                  </label>
+                  {campo('alcanceFisico', 'Alc. físico', alc.fisico)}
+                  {campo('alcanceMagico', 'Alc. mágico', alc.magico)}
                 </>
               );
             })()}
@@ -465,10 +480,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             const alc = alcances(ficha);
             return (
               <p className="tiny muted">
-                Alcance físico {ficha.alcanceFisico || fmtMetros(alc.fisico)}
-                {!ficha.alcanceFisico && alc.arma && ` (${fmtMetros(alc.base)} + ${fmtMetros(alc.arma.valor)} da ${alc.arma.nome})`}
-                {' '}e mágico {ficha.alcanceMagico || fmtMetros(alc.magico)}
-                {ficha.alcanceFisico || ficha.alcanceMagico ? ' (com valor digitado; apague o campo para voltar ao automático)' : ' (automático pela raça, classe e arma)'}.
+                Alcance físico {alcanceManual(ficha, 'alcanceFisico') ? `${ficha.alcanceFisico || '—'} (manual)` : fmtMetros(alc.fisico) + (alc.arma ? ` (${fmtMetros(alc.base)} + ${fmtMetros(alc.arma.valor)} da ${alc.arma.nome})` : '')}
+                {' '}e mágico {alcanceManual(ficha, 'alcanceMagico') ? `${ficha.alcanceMagico || '—'} (manual)` : `${fmtMetros(alc.magico)} (pela classe${alc.arma ? ' e arma' : ''})`}.
               </p>
             );
           })()}
