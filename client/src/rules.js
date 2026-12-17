@@ -700,18 +700,25 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   return { final: restante, passos };
 }
 
-// Alcances (regra do Arthur), sem o bônus da arma.
-// Físico: 3 m (Fada 1 m, Gigante 5,5 m).
+// Alcances (regra do Arthur).
+// Físico: 3 m (Fada 1 m, Gigante 5,5 m) + alcance da arma equipada.
 // Mágico pela classe: Lutador e Desbravador = físico + metade; Mesclado = 2× físico; Mago = 4× físico.
 // Mesclado e Mago no nível 4: +50% no mágico. Fada soma +2 m no mágico, de qualquer classe.
 export function alcances(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
-  const fisico = ficha.raca === 'fada' ? 1 : ficha.raca === 'gigante' ? 5.5 : 3;
+  const base = ficha.raca === 'fada' ? 1 : ficha.raca === 'gigante' ? 5.5 : 3;
+  // Arma equipada soma no físico (vale a de maior alcance) e o mágico é calculado em cima disso.
+  const armas = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma').map((i) => {
+    const m = String(i.alcance || '').match(/\+?\s*(\d+(?:[.,]\d+)?)\s*m/i);
+    return { nome: i.nome || 'Arma', valor: m ? Number(m[1].replace(',', '.')) : 0 };
+  }).filter((a) => a.valor > 0);
+  const arma = armas.sort((a, b) => b.valor - a.valor)[0] || null;
+  const fisico = Math.round((base + (arma?.valor || 0)) * 100) / 100;
   const mult = { lutador: 1.5, desbravador: 1.5, mesclado: 2, mago: 4 }[ficha.classe] ?? 1.5;
   let magico = fisico * mult;
   if (nivel >= 4 && (ficha.classe === 'mesclado' || ficha.classe === 'mago')) magico *= 1.5;
   if (ficha.raca === 'fada') magico += 2;
-  return { fisico, magico: Math.round(magico * 100) / 100 };
+  return { base, arma, fisico, magico: Math.round(magico * 100) / 100 };
 }
 export const fmtMetros = (n) => String(n).replace('.', ',') + 'm';
 

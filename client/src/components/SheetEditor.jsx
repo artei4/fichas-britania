@@ -449,7 +449,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               const alc = alcances(ficha);
               return (
                 <>
-                  <label className="narrow" title="Calculado pela raça (sem a arma). Digite para trocar; apague para voltar ao automático.">
+                  <label className="narrow" title="Calculado pela raça + arma equipada. Digite para trocar; apague para voltar ao automático.">
                     Alc. físico
                     <input placeholder={fmtMetros(alc.fisico)} value={ficha.alcanceFisico || ''} onChange={(e) => update({ alcanceFisico: e.target.value })} />
                   </label>
@@ -462,13 +462,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             })()}
           </div>
           {(() => {
-            const armas = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma' && i.alcance);
             const alc = alcances(ficha);
             return (
               <p className="tiny muted">
-                Alcance físico {ficha.alcanceFisico || fmtMetros(alc.fisico)} e mágico {ficha.alcanceMagico || fmtMetros(alc.magico)}
-                {ficha.alcanceFisico || ficha.alcanceMagico ? ' (com valor digitado; apague o campo para voltar ao automático)' : ' (automático pela raça e classe)'}.
-                {armas.length > 0 && ` Armas equipadas: ${armas.map((i) => `${i.nome || 'Arma'} ${i.alcance}`).join(', ')}.`}
+                Alcance físico {ficha.alcanceFisico || fmtMetros(alc.fisico)}
+                {!ficha.alcanceFisico && alc.arma && ` (${fmtMetros(alc.base)} + ${fmtMetros(alc.arma.valor)} da ${alc.arma.nome})`}
+                {' '}e mágico {ficha.alcanceMagico || fmtMetros(alc.magico)}
+                {ficha.alcanceFisico || ficha.alcanceMagico ? ' (com valor digitado; apague o campo para voltar ao automático)' : ' (automático pela raça, classe e arma)'}.
               </p>
             );
           })()}
