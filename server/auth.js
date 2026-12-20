@@ -21,15 +21,18 @@ const COOKIE = 'britania_sess';
 async function userFromToken(token) {
   if (!token) return null;
   try {
-    const { uid } = jwt.verify(token, SECRET);
-    return (await db.get('SELECT id, username FROM users WHERE id = ?', [uid])) || null;
+    const { uid, v } = jwt.verify(token, SECRET);
+    const user = await db.get('SELECT id, username, sessao FROM users WHERE id = ?', [uid]);
+    // Login feito antes da última troca de senha não vale mais.
+    if (!user || Number(v || 0) !== Number(user.sessao || 0)) return null;
+    return { id: user.id, username: user.username };
   } catch {
     return null;
   }
 }
 
 function setSessionCookie(res, user) {
-  res.cookie(COOKIE, jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), {
+  res.cookie(COOKIE, jwt.sign({ uid: user.id, v: Number(user.sessao || 0) }, SECRET, { expiresIn: '30d' }), {
     httpOnly: true,
     sameSite: 'lax',
     secure: !!process.env.VERCEL || process.env.NODE_ENV === 'production',
