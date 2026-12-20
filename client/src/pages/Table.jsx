@@ -479,6 +479,17 @@ function MasterPanel({ t, reload }) {
     }
   }
 
+  async function limpar(mapa, tokens) {
+    const oque = mapa && tokens ? 'o mapa e todos os tokens' : mapa ? 'o mapa' : 'todos os tokens';
+    if (!window.confirm(`Retirar ${oque} da mesa? Todos os jogadores verão a mudança na hora.`)) return;
+    try {
+      await api(`/tables/${t.id}/clear`, { method: 'POST', body: { mapa, tokens } });
+      setMsg(mapa && tokens ? 'Mesa limpa.' : mapa ? 'Mapa retirado.' : 'Tokens retirados.');
+    } catch (err) {
+      setMsg(err.message);
+    }
+  }
+
   const pendentes = t.members.filter((m) => m.status === 'pending');
   const convidados = t.members.filter((m) => m.status === 'invited');
 
@@ -526,6 +537,11 @@ function MasterPanel({ t, reload }) {
         Enviar imagem do mapa
         <input type="file" accept="image/*" onChange={uploadMap} hidden />
       </label>
+      <div className="field-row">
+        <button className="btn ghost small danger" disabled={!t.map_path} onClick={() => limpar(true, false)}>Retirar mapa</button>
+        <button className="btn ghost small danger" disabled={!t.tokens.length} onClick={() => limpar(false, true)}>Retirar tokens</button>
+        <button className="btn ghost small danger" disabled={!t.map_path && !t.tokens.length} onClick={() => limpar(true, true)}>Limpar tudo</button>
+      </div>
       <div className="field-row">
         <label className="check"><input type="checkbox" checked={!!t.show_grid} onChange={(e) => patch({ show_grid: e.target.checked })} /> Mostrar grade</label>
         <label className="narrow">

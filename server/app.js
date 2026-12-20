@@ -606,6 +606,28 @@ app.post('/api/tables/:id/map', requireAuth, uploadImage('image'), async (req, r
   res.json({ map_path: url });
 });
 
+// Limpa a mesa entre cenas: tira o mapa, os tokens ou os dois.
+app.post('/api/tables/:id/clear', requireAuth, async (req, res) => {
+  const t = await getTable(Number(req.params.id));
+  if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode limpar a mesa.' });
+  const mapa = !!req.body.mapa;
+  const tokens = !!req.body.tokens;
+  if (!mapa && !tokens) return res.status(400).json({ error: 'Escolha o que retirar da mesa.' });
+  const imagens = [];
+  if (mapa && t.map_path) {
+    await db.run('UPDATE tables SET map_path = NULL WHERE id = ?', [t.id]);
+    imagens.push(t.map_path);
+  }
+  if (tokens) {
+    const toks = await db.all('SELECT DISTINCT image_path FROM tokens WHERE table_id = ? AND image_path IS NOT NULL', [t.id]);
+    await db.run('DELETE FROM tokens WHERE table_id = ?', [t.id]);
+    imagens.push(...toks.map((k) => k.image_path));
+  }
+  for (const p of new Set(imagens)) await removerSeSemUso(p);
+  notifyTable(t.id);
+  res.json({ ok: true });
+});
+
 // ---------- Tokens ----------
 const getToken = (id) => db.get('SELECT * FROM tokens WHERE id = ?', [id]);
 const canMoveToken = async (tok, uid) => tok.owner_id === uid || (await getTable(tok.table_id))?.master_id === uid;
