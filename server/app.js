@@ -13,6 +13,7 @@ const { rollExpression } = require('./dice');
 const { saveImage, removeImage, readImage, isOurImage, UPLOADS, BLOB } = require('./storage');
 const presence = require('./presence');
 const { sendMail, resetEmail } = require('./mailer');
+const { excedeu, limpar, ipDe } = require('./limite');
 
 const SOCKET_PATH = '/api/socket.io';
 
@@ -57,33 +58,43 @@ const uploadImage = (field) => (req, res, next) =>
 // ---------- Autenticação ----------
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
+const SENHA_MIN = 8;
+const MUITAS = { error: 'Muitas tentativas. Espere alguns minutos e tente de novo.' };
+
 app.post('/api/auth/register', async (req, res) => {
+  if (await excedeu('cadastro:' + ipDe(req), 10, 3600)) return res.status(429).json(MUITAS);
   const username = String(req.body.username || '').trim();
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!/^[\p{L}\p{N}_. -]{3,30}$/u.test(username))
     return res.status(400).json({ error: 'Nome de usuário deve ter de 3 a 30 caracteres (letras, números, espaço, _ . -).' });
   if (!EMAIL_RE.test(email) || email.length > 254) return res.status(400).json({ error: 'Digite um e-mail válido.' });
-  if (password.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
-  if (await db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', [username]))
-    return res.status(409).json({ error: 'Esse nome de usuário já existe.' });
+  if (password.length < SENHA_MIN) return res.status(400).json({ error: `A senha precisa ter pelo menos ${SENHA_MIN} caracteres.` });
+  if (await nomeParecido(username))
+    return res.status(409).json({ error: 'Esse nome de usuário já existe ou é parecido demais com outro.' });
   if (await db.get('SELECT 1 AS x FROM users WHERE lower(email) = ?', [email]))
     return res.status(409).json({ error: 'Já existe uma conta com esse e-mail.' });
   const id = await insert('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)', [username, email, bcrypt.hashSync(password, 10)]);
   const user = { id, username };
   setSessionCookie(res, user);
-  res.json({ user });
+  res.json({ user: { id: user.id, username: user.username } });
 });
 
 // Entra com o nome de usuário ou com o e-mail.
 app.post('/api/auth/login', async (req, res) => {
   const login = String(req.body.username || '').trim();
+  // Até 30 tentativas por IP e 10 por conta a cada 15 minutos.
+  const chaveConta = 'login:' + login.toLowerCase();
+  const muitasIp = await excedeu('login-ip:' + ipDe(req), 30, 900);
+  const muitasConta = await excedeu(chaveConta, 10, 900);
+  if (muitasIp || muitasConta) return res.status(429).json(MUITAS);
   const row = await db.get('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)', [login, login]);
-  if (!row || !bcrypt.compareSync(String(req.body.password || ''), row.password_hash))
+  if (!row || !(await bcrypt.compare(String(req.body.password || ''), row.password_hash)))
     return res.status(401).json({ error: 'Usuário, e-mail ou senha incorretos.' });
-  const user = { id: row.id, username: row.username };
+  await limpar(chaveConta);
+  const user = { id: row.id, username: row.username, sessao: row.sessao };
   setSessionCookie(res, user);
-  res.json({ user });
+  res.json({ user: { id: user.id, username: user.username } });
 });
 
 // Esqueci minha senha: manda um link de uso único (1 hora) para o e-mail da conta.
@@ -97,6 +108,7 @@ function appUrl(req) {
 }
 
 app.post('/api/auth/forgot', async (req, res) => {
+  if (await excedeu('esqueci:' + ipDe(req), 10, 3600)) return res.status(429).json(MUITAS);
   const email = String(req.body.email || '').trim().toLowerCase();
   const ok = { ok: true, message: 'Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha. Confira também a caixa de spam.' };
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Digite um e-mail válido.' });
@@ -122,15 +134,17 @@ app.post('/api/auth/forgot', async (req, res) => {
 app.post('/api/auth/reset', async (req, res) => {
   const token = String(req.body.token || '');
   const password = String(req.body.password || '');
-  if (password.length < 6) return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
+  if (await excedeu('reset:' + ipDe(req), 20, 3600)) return res.status(429).json(MUITAS);
+  if (password.length < SENHA_MIN) return res.status(400).json({ error: `A senha precisa ter pelo menos ${SENHA_MIN} caracteres.` });
   const r = await db.get('SELECT * FROM password_resets WHERE token_hash = ? AND used = 0', [sha256(token)]);
   if (!r || new Date(r.expires_at).getTime() < Date.now())
     return res.status(400).json({ error: 'Este link expirou ou já foi usado. Peça um novo em "Esqueci minha senha".' });
   await db.run('UPDATE password_resets SET used = 1 WHERE id = ?', [r.id]);
-  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(password, 10), r.user_id]);
-  const user = await db.get('SELECT id, username FROM users WHERE id = ?', [r.user_id]);
+  // Trocar a senha desconecta todos os aparelhos que estavam logados.
+  await db.run('UPDATE users SET password_hash = ?, sessao = sessao + 1 WHERE id = ?', [await bcrypt.hash(password, 10), r.user_id]);
+  const user = await db.get('SELECT id, username, sessao FROM users WHERE id = ?', [r.user_id]);
   setSessionCookie(res, user);
-  res.json({ user });
+  res.json({ user: { id: user.id, username: user.username } });
 });
 
 // Conta: ver e trocar o e-mail (para contas antigas que não tinham e-mail).
@@ -160,7 +174,17 @@ async function ehAdmin(user) {
 const VE_TUDO = ['mestre original'];
 // Ignora maiúsculas, acentos e separadores ("Mestre_Original", "mestre.original"...).
 const nomeSimples = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/[\s_.-]+/g, ' ');
-const veTudo = (user) => VE_TUDO.includes(nomeSimples(user?.username));
+// A comparação é exata (só ignora maiúsculas): "mestre_original" ou "Mestre.Original" não ganham o acesso.
+const veTudo = (user) => VE_TUDO.includes(String(user?.username || '').trim().toLowerCase());
+// Nome reservado ou parecido demais com uma conta que já existe (acentos, _ . - e espaços não contam).
+async function nomeParecido(username) {
+  const alvo = nomeSimples(username);
+  const reservados = [...VE_TUDO, ...String(process.env.ADMIN_USERNAMES || '').split(',')].map((r) => r.trim().toLowerCase()).filter(Boolean);
+  const exato = String(username).trim().toLowerCase();
+  if (reservados.some((r) => nomeSimples(r) === alvo && r !== exato)) return true;
+  const todos = await db.all('SELECT username FROM users');
+  return todos.some((u) => nomeSimples(u.username) === alvo);
+}
 async function podeVerBencaos(user) {
   if (veTudo(user) || (await ehAdmin(user))) return true;
   const r = await db.get('SELECT ve_bencaos FROM users WHERE id = ?', [user.id]);
@@ -381,6 +405,15 @@ app.post('/api/upload', requireAuth, uploadImage('image'), async (req, res) => {
   res.json({ path: await saveImage(req.file) });
 });
 
+// Apaga a imagem só se nenhuma mesa, token ou ficha ainda usa o mesmo arquivo.
+async function removerSeSemUso(p) {
+  if (!p) return;
+  const token = await db.get('SELECT 1 AS x FROM tokens WHERE image_path = ? LIMIT 1', [p]);
+  const mapa = await db.get('SELECT 1 AS x FROM tables WHERE map_path = ? LIMIT 1', [p]);
+  const ficha = await db.get('SELECT 1 AS x FROM characters WHERE data LIKE ? LIMIT 1', ['%' + p + '%']);
+  if (!token && !mapa && !ficha) await removeImage(p);
+}
+
 // ---------- Mesas ----------
 const getTable = (id) => db.get('SELECT * FROM tables WHERE id = ?', [id]);
 const membership = (tid, uid) => db.get('SELECT * FROM table_members WHERE table_id = ? AND user_id = ?', [tid, uid]);
@@ -418,7 +451,7 @@ app.get('/api/tables/:id', requireAuth, async (req, res) => {
   const master = await db.get('SELECT id, username FROM users WHERE id = ?', [t.master_id]);
   const mine = await membership(t.id, uid);
   const base = { ...t, master_name: master.username, is_master: t.master_id === uid, my_status: mine?.status || null };
-  if (!(await isMember(t, uid))) return res.json({ ...base, members: [], tokens: [], rolls: [] });
+  if (!(await isMember(t, uid))) return res.json({ ...base, map_path: null, members: [], tokens: [], rolls: [] });
   const rows = await db.all(
     `SELECT m.user_id, m.status, m.character_id, u.username, c.name AS character_name, c.data AS character_data
      FROM table_members m JOIN users u ON u.id = m.user_id LEFT JOIN characters c ON c.id = m.character_id
@@ -458,10 +491,9 @@ app.patch('/api/tables/:id', requireAuth, async (req, res) => {
 app.delete('/api/tables/:id', requireAuth, async (req, res) => {
   const t = await getTable(Number(req.params.id));
   if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode apagar a mesa.' });
-  await removeImage(t.map_path);
-  const toks = await db.all('SELECT image_path FROM tokens WHERE table_id = ? AND character_id IS NULL', [t.id]);
-  await Promise.all(toks.map((k) => removeImage(k.image_path)));
+  const toks = await db.all('SELECT DISTINCT image_path FROM tokens WHERE table_id = ? AND image_path IS NOT NULL', [t.id]);
   await db.run('DELETE FROM tables WHERE id = ?', [t.id]);
+  for (const p of [t.map_path, ...toks.map((k) => k.image_path)]) await removerSeSemUso(p);
   io.to('table:' + t.id).emit('table:deleted');
   res.json({ ok: true });
 });
@@ -531,12 +563,11 @@ app.post('/api/tables/:id/invite', requireAuth, async (req, res) => {
   if (!c) return res.status(404).json({ error: 'Nenhum personagem com esse nome.' });
   if (c.user_id === t.master_id) return res.status(400).json({ error: 'Esse personagem é seu.' });
   const m = await membership(t.id, c.user_id);
+  // Quem já está na mesa (ou pediu para entrar) continua com o personagem que escolheu:
+  // o convite não pode trocar a ficha, senão o mestre ganharia acesso a outra ficha do jogador.
   const status = m?.status === 'member' || m?.status === 'pending' ? 'member' : 'invited';
-  await db.run(
-    `INSERT INTO table_members (table_id, user_id, character_id, status) VALUES (?, ?, ?, ?)
-     ON CONFLICT (table_id, user_id) DO UPDATE SET status = excluded.status, character_id = excluded.character_id`,
-    [t.id, c.user_id, c.id, status]
-  );
+  if (m) await db.run('UPDATE table_members SET status = ? WHERE table_id = ? AND user_id = ?', [status, t.id, c.user_id]);
+  else await db.run('INSERT INTO table_members (table_id, user_id, character_id, status) VALUES (?, ?, ?, ?)', [t.id, c.user_id, c.id, status]);
   notifyTable(t.id);
   notifyUser(c.user_id);
   res.json({ status, character: c.name });
@@ -569,8 +600,8 @@ app.post('/api/tables/:id/map', requireAuth, uploadImage('image'), async (req, r
   if (!t || t.master_id !== req.user.id) return res.status(403).json({ error: 'Só o mestre pode trocar o mapa.' });
   if (!req.file) return res.status(400).json({ error: 'Envie uma imagem PNG, JPG, WEBP ou GIF.' });
   const url = await saveImage(req.file);
-  await removeImage(t.map_path);
   await db.run('UPDATE tables SET map_path = ? WHERE id = ?', [url, t.id]);
+  await removerSeSemUso(t.map_path);
   notifyTable(t.id);
   res.json({ map_path: url });
 });
@@ -614,13 +645,8 @@ app.patch('/api/tokens/:id', requireAuth, async (req, res) => {
 app.delete('/api/tokens/:id', requireAuth, async (req, res) => {
   const tok = await getToken(Number(req.params.id));
   if (!tok || !(await canMoveToken(tok, req.user.id))) return res.status(403).json({ error: 'Sem permissão para este token.' });
-  // Só apaga a imagem se nenhum outro token ou ficha usa o mesmo arquivo.
-  if (tok.image_path) {
-    const outros = await db.get('SELECT COUNT(*) AS n FROM tokens WHERE image_path = ? AND id <> ?', [tok.image_path, tok.id]);
-    const ficha = await db.get('SELECT 1 AS x FROM characters WHERE data LIKE ?', ['%' + tok.image_path + '%']);
-    if (!Number(outros.n) && !ficha) await removeImage(tok.image_path);
-  }
   await db.run('DELETE FROM tokens WHERE id = ?', [tok.id]);
+  await removerSeSemUso(tok.image_path);
   notifyTable(tok.table_id);
   res.json({ ok: true });
 });

@@ -42,11 +42,11 @@ export default function ResetPassword() {
           <>
             <label>
               Nova senha
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={6} required />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
             </label>
             <label>
               Repita a nova senha
-              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" minLength={6} required />
+              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" minLength={8} required />
             </label>
             {error && <div className="error">{error}</div>}
             <button className="btn primary" disabled={busy}>{busy ? 'Salvando…' : 'Salvar nova senha'}</button>

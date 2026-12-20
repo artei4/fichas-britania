@@ -97,6 +97,8 @@ const MIGRATIONS = [
   'CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email))',
   'ALTER TABLE users ADD COLUMN ve_bencaos INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE character_shares ADD COLUMN pode_editar INTEGER NOT NULL DEFAULT 0',
+  // Versão da sessão: sobe quando a senha é trocada, e os logins antigos deixam de valer.
+  'ALTER TABLE users ADD COLUMN sessao INTEGER NOT NULL DEFAULT 0',
 ];
 
 const SCHEMA_PG =

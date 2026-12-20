@@ -47,4 +47,4 @@ async function onlineMany(uids) {
   return new Set(ids.filter((id) => (local.get(id) || 0) > 0));
 }
 
-module.exports = { attachAdapter, connect, disconnect, onlineMany };
+module.exports = { attachAdapter, connect, disconnect, onlineMany, redis: () => pub };
