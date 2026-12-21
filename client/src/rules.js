@@ -213,7 +213,8 @@ Object.assign(ID_POR_NOME, {
   'predestinado pelo sangue': 'predestinado-sangue',
 });
 // Id da característica: o do catálogo ou, se foi escrita à mão, o achado pelo nome.
-const idCarac = (x) => x.catalogo || ID_POR_NOME[semAcento(x.nome)];
+// Também aceita o nome com observações entre parênteses ou depois de ":" (ex.: "O Escolhido (Única)").
+const idCarac = (x) => x.catalogo || ID_POR_NOME[semAcento(x.nome)] || ID_POR_NOME[semAcento(String(x.nome || '').replace(/\(.*?\)/g, '').split(':')[0])];
 export function efeitoDe(c) {
   const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
   return id ? EFEITOS[id] : null;
@@ -364,6 +365,40 @@ export function bonusPericia(ficha, p) {
 export const temCarac = (ficha, id) => (ficha.caracteristicas || []).some((x) => idCarac(x) === id);
 const bonusFeiticaria = (ficha) => bonusPericia(ficha, periciaPorId(ficha, 'feiticaria') || { id: 'feiticaria', atributo: 'sab' });
 
+// Como uma perícia foi calculada, linha por linha (a seta "ver cálculo" das perícias).
+// Mesmo formato do cálculo dos status: { base, manual, sugerido, combate, total }.
+export function explicaPericia(ficha, p, d) {
+  const base = [];
+  const S = (texto, valor) => base.push({ texto, valor: valor || 0 });
+  const L = (lista, texto, valor) => { if (valor) lista.push({ texto, valor }); };
+  const NOME = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };
+  const Mv = (a) => mod(valorAtributo(ficha, a));
+  const predestinado = p.atributo === 'des' && temCarac(ficha, 'predestinado-sangue');
+  const escolhidoMental = (p.atributo === 'sab' || p.atributo === 'int') && temCarac(ficha, 'o-escolhido');
+  let txt, m;
+  if (predestinado) { m = Mv('for') * (p.mestre ? 1 : 2); txt = `Mod. Força ${fmt(Mv('for'))}${p.mestre ? '' : ' × 2'} (Predestinado pelo Sangue, no lugar da Destreza)`; }
+  else if (escolhidoMental) { m = Mv('sab') + Mv('int'); txt = `Mod. Sabedoria ${fmt(Mv('sab'))} + mod. Inteligência ${fmt(Mv('int'))} (O Escolhido)`; }
+  else { m = Mv(p.atributo); txt = `Mod. ${NOME[p.atributo] || p.atributo}`; }
+  if (p.mestre) {
+    const nivel = Number(ficha.nivel) || 1;
+    const desde = Number(p.nivelMestre ?? ficha.nivel) || 0;
+    S(`${txt} × 2 (Mestre)`, 2 * m);
+    S('Mestre', 8);
+    L(base, `Níveis desde que virou mestre (Nv ${desde} → ${nivel})`, Math.max(0, nivel - desde));
+  } else {
+    S(txt, m);
+    if (p.treinado) S('Treinado', 5);
+  }
+  L(base, 'Outros (somado à mão)', Number(p.outros) || 0);
+  for (const f of efeitosPassivos(ficha).fontesPericias || []) if (f.id === p.id) L(base, f.nome, f.valor);
+  if (p.id === 'luta' && temCarac(ficha, 'o-escolhido')) L(base, 'O Escolhido: Feitiçaria no acerto', bonusFeiticaria(ficha));
+  const sugerido = bonusPericia(ficha, p);
+  const combate = [];
+  for (const f of d?.combate?.fontesPericias || []) if (f.id === p.id) L(combate, f.nome, f.valor);
+  const extraCombate = d?.combate?.pericias?.[p.id] || 0;
+  return { base, manual: null, sugerido, combate, total: sugerido + extraCombate };
+}
+
 export function periciaPorId(ficha, id) {
   return ficha.pericias?.find((p) => p.id === id);
 }
@@ -510,6 +545,7 @@ export function derivados(ficha) {
     cd: out.cd + ea.cd,
     atencao: out.atencao + ea.atencao + (ea.pericias.percepcao || 0),
     pericias: ea.pericias,
+    fontesPericias: ea.fontesPericias,
     acerto: ep.acerto + ea.acerto,
     dano: ep.dano + ea.dano,
     danoFisico: ep.danoFisico + ea.danoFisico,
