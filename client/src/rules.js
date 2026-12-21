@@ -568,7 +568,7 @@ function explicaStatus(x) {
   const pe = [];
   L(pe, 'PE base (todo ser)', PE_BASE);
   L(pe, `PE por nível da classe (${c.nome}: ${c.pePorNivel}) × Nv ${nivel}`, c.pePorNivel * nivel);
-  if (ficha.classe === 'mesclado') L(pe, `Mesclado: metade do maior mod. mental (${maiorMental} ${fmt(mental)} → ${Math.floor(mental / 2)}) × Nv ${nivel}`, Math.floor(mental / 2) * nivel);
+  if (ficha.classe === 'mesclado') S(pe, `Mesclado: metade do maior mod. mental (${maiorMental} ${fmt(mental)} → ${Math.floor(mental / 2)}) × Nv ${nivel}`, Math.floor(mental / 2) * nivel);
   if (ficha.classe === 'mago') L(pe, `Mago: maior mod. mental (${maiorMental} ${fmt(mental)}) × Nv ${nivel}`, mental * nivel);
   L(pe, `PE da raça (${nomeRaca})`, (r.pe || 0) + (sub.pe || 0));
   L(pe, `PE por nível da raça (${x.peRacaNivel}) × Nv ${nivel}`, x.peRacaNivel * nivel);
