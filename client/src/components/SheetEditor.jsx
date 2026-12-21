@@ -819,6 +819,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({
             ...f,
             // Características que substituem outra (ex.: Aura de Rei no lugar de O Escolhido) tiram a antiga da ficha.
+            // Características que deixam uma perícia em mestre (ex.: Predestinado pelo Sangue → Reflexo).
+            pericias: (f.pericias || []).map((p) => ((x.mestreEm || []).includes(p.id) && !p.mestre ? { ...p, treinado: true, mestre: true, nivelMestre: Math.max(1, Number(f.nivel) || 1) } : p)),
             caracteristicas: [...f.caracteristicas.filter((c) => !x.substitui || c.catalogo !== x.substitui), { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse, nivelPego: Math.max(1, Number(f.nivel) || 1) }],
           }))} />
           <div className="tabs-escala" role="tablist" aria-label="Escala das características">
