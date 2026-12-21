@@ -524,7 +524,138 @@ export function derivados(ficha) {
     periciasExtra: periciasPoder,
   };
   out.poder = calculoPoder(ficha, out.calc);
+  out.iniciativa = iniciativa(ficha);
+  out.explica = explicaStatus({
+    ficha, nivel, M, mental, c, r, sub, aj, ep, ea, out, man, mestreEm,
+    vidaRaca, pvRacaNivel, peRacaNivel, brancoSuperior, pePorNivel, conCa, cdA, cdB, cdExtras,
+  });
   return out;
+}
+
+// Bônus de Iniciativa: automático (mod. de Destreza) ou digitado pela pessoa.
+export function iniciativa(ficha) {
+  const auto = mod(valorAtributo(ficha, 'des'));
+  const manual = !!ficha.iniciativaManual;
+  return { auto, manual, valor: manual ? Number(ficha.iniciativa) || 0 : auto };
+}
+
+const NOME_ATR = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };
+// Como cada status foi calculado, linha por linha (a seta "ver cálculo" da ficha).
+// Cada status: { base: [{texto, valor}], manual (valor digitado ou null), sugerido, combate: [{texto, valor}], total }.
+function explicaStatus(x) {
+  const { ficha, nivel, M, mental, c, r, sub, aj, ep, ea, out, man, mestreEm } = x;
+  const L = (lista, texto, valor) => { if (valor) lista.push({ texto, valor }); };
+  const S = (lista, texto, valor) => lista.push({ texto, valor: valor || 0 }); // mostra mesmo quando é 0
+  const fontes = (lista, fs, k, sufixo = '') => { for (const f of fs || []) L(lista, f.nome + sufixo, f[k] || 0); };
+  const manualDe = (k) => (man[k] !== null && man[k] !== undefined && man[k] !== '' ? Number(man[k]) : null);
+  const nomeRaca = [r.nome, sub.nome].filter(Boolean).join(' · ') || 'raça';
+  const maiorMental = M('int') >= M('sab') ? 'Int' : 'Sab';
+
+  // PV
+  const pv = [];
+  L(pv, `Vida base da classe (${c.nome})`, c.vidaBase);
+  L(pv, `Vida da raça por nível (${nomeRaca}: ${x.vidaRaca}) × Nv ${nivel}`, x.vidaRaca * nivel);
+  S(pv, `Mod. Con (${fmt(M('con'))}) × Nv ${nivel}`, M('con') * nivel);
+  if (ficha.classe === 'lutador') {
+    L(pv, `Lutador: + Nível`, nivel);
+    if (nivel >= 4) L(pv, `Lutador (Nv 4+): mod. Con (${fmt(M('con'))}) × Nv ${nivel} de novo`, M('con') * nivel);
+  }
+  if (x.brancoSuperior) L(pv, 'Demônio Branco Superior', 12);
+  L(pv, 'Ajuste na aba Ajustes', Number(aj.pv) || 0);
+  fontes(pv, ep.fontesStatus, 'pv');
+
+  // PE
+  const pe = [];
+  L(pe, 'PE base (todo ser)', PE_BASE);
+  L(pe, `PE por nível da classe (${c.nome}: ${c.pePorNivel}) × Nv ${nivel}`, c.pePorNivel * nivel);
+  if (ficha.classe === 'mesclado') L(pe, `Mesclado: metade do maior mod. mental (${maiorMental} ${fmt(mental)} → ${Math.floor(mental / 2)}) × Nv ${nivel}`, Math.floor(mental / 2) * nivel);
+  if (ficha.classe === 'mago') L(pe, `Mago: maior mod. mental (${maiorMental} ${fmt(mental)}) × Nv ${nivel}`, mental * nivel);
+  L(pe, `PE da raça (${nomeRaca})`, (r.pe || 0) + (sub.pe || 0));
+  L(pe, `PE por nível da raça (${x.peRacaNivel}) × Nv ${nivel}`, x.peRacaNivel * nivel);
+  if (x.brancoSuperior) L(pe, 'Demônio Branco Superior', 10);
+  if (r.peSomaMental) {
+    L(pe, `${r.nome}: maior mod. mental (${maiorMental})`, mental);
+    if (nivel >= 6) L(pe, `${r.nome} (Nv 6+): 2 × Nv ${nivel}`, 2 * nivel);
+  }
+  L(pe, 'Ajuste na aba Ajustes', Number(aj.pe) || 0);
+  fontes(pe, ep.fontesStatus, 'pe');
+  if (ep.pePct) {
+    const antes = pe.reduce((s, l) => s + l.valor, 0);
+    const nomes = (ep.fontesStatus || []).filter((f) => f.pePct).map((f) => `${f.nome} +${Math.round(f.pePct * 100)}%`).join(', ');
+    L(pe, `${nomes} (sobre ${antes})`, Math.floor(antes * ep.pePct));
+  }
+
+  // CA
+  const ca = [];
+  L(ca, 'Base', 8);
+  L(ca, 'Nível', nivel);
+  const segundo = ficha.raca === 'gigante' ? 'For' : 'Des';
+  const somaMods = x.conCa + (ficha.raca === 'gigante' ? M('for') : M('des'));
+  const txtCon = mestreEm('fortitude') ? `Mod. Con ×2 (Mestre em Fortitude) ${fmt(x.conCa)}` : `Mod. Con ${fmt(x.conCa)}`;
+  const txtSeg = `mod. ${segundo} ${fmt(ficha.raca === 'gigante' ? M('for') : M('des'))}${ficha.raca === 'gigante' ? ' (Gigante usa For no lugar de Des)' : ''}`;
+  ca.push({ texto: `${txtCon} + ${txtSeg}${somaMods < 0 ? ' (negativo conta como 0)' : ''}`, valor: Math.max(0, somaMods) });
+  L(ca, 'Ajuste na aba Ajustes', Number(aj.ca) || 0);
+  fontes(ca, ep.fontesStatus, 'ca');
+
+  // RD
+  const rd = [];
+  if (ficha.classe === 'lutador') { L(rd, 'Lutador: Nível', nivel); L(rd, `Lutador: mod. Des`, M('des')); L(rd, `Lutador: mod. Con`, M('con')); }
+  if (ficha.classe === 'mesclado') L(rd, 'Mesclado: mod. Des', M('des'));
+  if (ficha.classe === 'mago' && nivel >= 4) L(rd, `Mago (Nv 4+): maior mod. mental (${maiorMental})`, mental);
+  if (ficha.classe === 'desbravador' && nivel >= 4 && ficha.desbravadorDes) L(rd, 'Desbravador (Nv 4+): Nível', nivel);
+  if (ficha.raca === 'gigante') { L(rd, 'Pele de Ferro (Gigante)', 5); L(rd, 'Pele de Ferro: Nível', nivel); L(rd, 'Pele de Ferro: mod. For', M('for')); }
+  L(rd, `${nomeRaca}`, sub.rd || 0);
+  L(rd, 'Ajuste na aba Ajustes', Number(aj.rd) || 0);
+  fontes(rd, ep.fontesStatus, 'rd');
+
+  // CD
+  const cd = [];
+  L(cd, 'Base', 10);
+  L(cd, mestreEm('vontade') ? `Nível × 3 (Mestre em Vontade)` : 'Nível × 2', (mestreEm('vontade') ? 3 : 2) * nivel);
+  S(cd, `Mod. ${NOME_ATR[x.cdA] || x.cdA}`, M(x.cdA));
+  S(cd, `Mod. ${NOME_ATR[x.cdB] || x.cdB}`, M(x.cdB));
+  if (ficha.classe === 'mesclado') L(cd, `Mesclado: maior mod. mental (${maiorMental})`, mental);
+  if (ficha.classe === 'mago') { L(cd, 'Mago: mod. Int', M('int')); L(cd, 'Mago: mod. Sab', M('sab')); }
+  if (ficha.classe === 'desbravador' && ficha.desbravadorInt) L(cd, 'Desbravador: mod. Int', M('int'));
+  L(cd, 'Ajuste na aba Ajustes', Number(aj.cd) || 0);
+  for (const e of x.cdExtras) {
+    const nome = e.fonte === 'fixo' ? 'Valor fixo' : e.fonte === 'nivel' ? 'Nível' : e.fonte?.startsWith('mod:') ? `Mod. ${NOME_ATR[e.fonte.slice(4)] || e.fonte.slice(4)}` : `Perícia ${periciaPorId(ficha, e.fonte?.slice(4))?.nome || ''}`;
+    const vezes = e.fonte !== 'fixo' && (Number(e.vezes) || 1) !== 1 ? ` × ${e.vezes}` : '';
+    L(cd, `Soma na CD: ${nome}${vezes}${e.motivo ? ` (${e.motivo})` : ''}`, e.total);
+  }
+  fontes(cd, ep.fontesStatus, 'cd');
+  if (temCarac(ficha, 'o-escolhido')) L(cd, 'O Escolhido: Feitiçaria', bonusFeiticaria(ficha));
+
+  // Atenção
+  const at = [];
+  L(at, 'Base', 10);
+  S(at, 'Perícia Percepção', bonusPericia(ficha, periciaPorId(ficha, 'percepcao') || { atributo: 'sab' }));
+  fontes(at, ep.fontesStatus, 'atencao');
+
+  // Combate (itens equipados e efeitos ligados)
+  const comb = (k, extraK) => {
+    const l = [];
+    fontes(l, ea.fontesStatus, k);
+    if (extraK) fontes(l, ea.fontesStatus, extraK, ' (Percepção)');
+    return l;
+  };
+  const caComb = [];
+  for (const it of ficha.itens || []) if (it.equipado) L(caComb, `${it.nome || 'Item'} (CA da armadura/escudo)`, Number(it.ca) || 0);
+  caComb.push(...comb('ca'));
+  const peComb = comb('pe');
+  if (ea.luaCheia) L(peComb, 'Anel da Solidão Eterna (lua cheia): metade do PE máximo', ea.luaCheia);
+
+  const monta = (k, base, combate, total) => ({ base, manual: manualDe(k), sugerido: out.sugerido[k], combate, total });
+  const ini = iniciativa(ficha);
+  return {
+    pv: monta('pv', pv, comb('pv'), out.combate.pvMax),
+    pe: monta('pe', pe, peComb, out.combate.peMax),
+    ca: monta('ca', ca, caComb, out.combate.ca),
+    rd: monta('rd', rd, comb('rd'), out.combate.rd),
+    cd: monta('cd', cd, comb('cd'), out.combate.cd),
+    atencao: { base: at, manual: null, sugerido: out.atencao, combate: comb('atencao', 'percepcao'), total: out.combate.atencao },
+    iniciativa: { base: ini.manual ? [] : [{ texto: 'Mod. Destreza', valor: ini.auto }], manual: ini.manual ? ini.valor : null, sugerido: ini.auto, combate: [], total: ini.valor },
+  };
 }
 
 // Cálculo de Poder (livro):
@@ -619,6 +750,16 @@ export function slotsMagia(ficha) {
   const proximoNivel = nivel % 2 === 0 ? nivel + 2 : nivel + 1;
   const ganhoProximo = ficha.raca === 'fada' && proximoNivel >= 6 ? 2 : 1;
   return { total, porNivel, racial, ajuste, slotsItens, slotsCarac, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
+}
+
+// Domador de Magia: duas magias escolhidas (bloco ligado na magia) gastam 2 PE a menos ao usar.
+// Só o PE gasto muda: o Nível de Custo e o PE da magia no Cálculo de Poder continuam o mesmo.
+export const DOMADOR_MAX = 2;
+export const DOMADOR_REDUCAO = 2;
+export const temDomador = (ficha) => (ficha.caracteristicas || []).some((c) => c.catalogo === 'domador-magia' || semAcento(c.nome) === 'domador de magia');
+export function peGastoMagia(ficha, m) {
+  const cheio = (Number(m.custo) || 0) * 2;
+  return m.domador && temDomador(ficha) ? Math.max(0, cheio - DOMADOR_REDUCAO) : cheio;
 }
 
 // Custo máximo de uma magia NOVA criada num slot: máximo − 1 (Magos podem criar já no máximo).

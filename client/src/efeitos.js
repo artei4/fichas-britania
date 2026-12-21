@@ -163,7 +163,7 @@ export const EFEITOS = {
   'domador-magia': {
     efeito: () => ({
       slots: 1, pePct: 1 / 3,
-      notas: ['Domador de Magia: +1 slot de magia e +⅓ de PE (já somados). Duas magias à sua escolha custam 2 PE a menos (mantêm Nível de Custo e Cálculo de Magia). Uma vez por sessão: uma magia de ação comum a mais no turno (totalmente mágica). Imune a Ler Mente.'],
+      notas: ['Domador de Magia: +1 slot de magia e +⅓ de PE (já somados). Duas magias à sua escolha custam 2 PE a menos ao usar (ligue o bloco do Domador na aba Magias; mantêm Nível de Custo e Cálculo de Magia). Uma vez por sessão: uma magia de ação comum a mais no turno (totalmente mágica). Imune a Ler Mente.'],
     }),
   },
   'raizes-fortes': {
@@ -332,7 +332,8 @@ function danca(porAcerto, limite, comDefesa) {
 // pePct: fração do PE total somada no fim (ex.: 0.3 = +30%); slots: slots de magia extras.
 export const CHAVES_SOMA = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico', 'pePct', 'slots'];
 export const CHAVES_DANO = ['dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico'];
-export const VAZIO = () => ({ ...Object.fromEntries(CHAVES_SOMA.map((k) => [k, 0])), atributos: {}, pericias: {}, notas: [], fontesDano: [] });
+export const CHAVES_STATUS = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'pePct'];
+export const VAZIO = () => ({ ...Object.fromEntries(CHAVES_SOMA.map((k) => [k, 0])), atributos: {}, pericias: {}, notas: [], fontesDano: [], fontesStatus: [] });
 
 // Guarda de onde veio cada bônus de dano/crítico, para mostrar na aba Atributos.
 export function marcaFonte(nome, r) {
@@ -340,6 +341,11 @@ export function marcaFonte(nome, r) {
   const v = {};
   for (const k of CHAVES_DANO) if (Number(r[k])) v[k] = Number(r[k]);
   if (Object.keys(v).length) r.fontesDano = [...(r.fontesDano || []), { nome, ...v }];
+  // Também guarda de onde veio cada bônus de PV, PE, CA, RD, CD e Atenção (para mostrar o cálculo dos status).
+  const st = {};
+  for (const k of CHAVES_STATUS) if (Number(r[k])) st[k] = Number(r[k]);
+  if (Number(r.pericias?.percepcao)) st.percepcao = Number(r.pericias.percepcao);
+  if (Object.keys(st).length) r.fontesStatus = [...(r.fontesStatus || []), { nome, ...st }];
   return r;
 }
 
@@ -350,5 +356,6 @@ export function soma(a, b) {
   for (const k in b.pericias || {}) a.pericias[k] = (a.pericias[k] || 0) + b.pericias[k];
   if (b.notas) a.notas.push(...b.notas);
   if (b.fontesDano) a.fontesDano.push(...b.fontesDano);
+  if (b.fontesStatus) a.fontesStatus.push(...b.fontesStatus);
   return a;
 }
