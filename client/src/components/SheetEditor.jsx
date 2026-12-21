@@ -6,7 +6,7 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
   blocosDano, exprDano, criticoDaArma,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
@@ -190,6 +190,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const [soTreinadas, setSoTreinadas] = useState(false);
   const [comparar, setComparar] = useState('');
   const [aviso, setAviso] = useState('');
+  const [calcAberto, setCalcAberto] = useState(null); // status com o cálculo aberto (seta)
   const [novaPericia, setNovaPericia] = useState({ nome: '', atributo: 'for' });
   const saveTimer = useRef(null);
   const dirty = useRef(false);
@@ -470,10 +471,23 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                   </label>
                 );
               };
+              const ini = d.iniciativa;
               return (
                 <>
                   {campo('alcanceFisico', 'Alc. físico', alc.fisico)}
                   {campo('alcanceMagico', 'Alc. mágico', alc.magico)}
+                  <label className="narrow alcance-campo">
+                    Iniciativa
+                    <span className="alcance-linha">
+                    <input type="number" value={ini.manual ? ficha.iniciativa ?? '' : ini.auto} readOnly={!ini.manual} placeholder={fmt(ini.auto)}
+                      title={ini.manual ? 'Bônus digitado por você' : 'Calculado pelo site (mod. de Destreza)'} onChange={(e) => update({ iniciativa: e.target.value === '' ? '' : Number(e.target.value) })} />
+                    <select className="mini" aria-label="Modo da Iniciativa" value={ini.manual ? 'manual' : 'auto'}
+                      onChange={(e) => update((f) => ({ ...f, iniciativaManual: e.target.value === 'manual', iniciativa: e.target.value === 'manual' ? (f.iniciativa ?? ini.auto) : f.iniciativa }))}>
+                      <option value="auto">Automático</option>
+                      <option value="manual">Manual</option>
+                    </select>
+                    </span>
+                  </label>
                 </>
               );
             })()}
@@ -585,20 +599,29 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
       {/* Status de combate */}
       <section className="card">
         <div className="bars">
-          <Recurso nome="PV" cor="hp" atual={ficha.pvAtual ?? cb.pvMax} max={cb.pvMax} pct={pvPct} onChange={(v) => update({ pvAtual: v })} />
-          <Recurso nome="PE" cor="pe" atual={ficha.peAtual ?? cb.peMax} max={cb.peMax} pct={pePct} onChange={(v) => update({ peAtual: v })} />
+          <Recurso nome="PV" cor="hp" atual={ficha.pvAtual ?? cb.pvMax} max={cb.pvMax} pct={pvPct} onChange={(v) => update({ pvAtual: v })}
+            seta={<SetaCalculo id="pv" nome="PV" aberto={calcAberto} setAberto={setCalcAberto} />} />
+          <Recurso nome="PE" cor="pe" atual={ficha.peAtual ?? cb.peMax} max={cb.peMax} pct={pePct} onChange={(v) => update({ peAtual: v })}
+            seta={<SetaCalculo id="pe" nome="PE" aberto={calcAberto} setAberto={setCalcAberto} />} />
         </div>
+        {(calcAberto === 'pv' || calcAberto === 'pe') && <CalculoStatus nome={calcAberto === 'pv' ? 'PV máximo' : 'PE máximo'} e={d.explica[calcAberto]} onFechar={() => setCalcAberto(null)} />}
         <div className="stat-grid">
-          {[['CA', cb.ca, d.ca], ['RD', cb.rd, d.rd], ['CD', cb.cd, d.cd], ['Atenção', cb.atencao, d.atencao], ['Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([k, v, base]) => (
-            <div key={k} className={'stat' + (base !== undefined && v !== base ? ' buffed' : '')}>
+          {[['ca', 'CA', cb.ca, d.ca], ['rd', 'RD', cb.rd, d.rd], ['cd', 'CD', cb.cd, d.cd], ['atencao', 'Atenção', cb.atencao, d.atencao], [null, 'Custo máx. magia', custoMaximoMagia(d.nivel)]].map(([id, k, v, base]) => (
+            <div key={k} className={'stat' + (base !== undefined && v !== base ? ' buffed' : '') + (id && calcAberto === id ? ' calc-on' : '')}>
               <span className="stat-label">{k}</span><span className="stat-val">{v}</span>
               {base !== undefined && v !== base && <span className="tiny muted">base {base}</span>}
+              {id && <SetaCalculo id={id} nome={k} aberto={calcAberto} setAberto={setCalcAberto} />}
             </div>
           ))}
-          <button className="stat clickable" onClick={() => onRoll('Iniciativa', d20Expr(mod(valorAtributo(ficha, 'des')), modoRolagem))}>
-            <span className="stat-label">Iniciativa</span><span className="stat-val">🎲 {fmt(mod(valorAtributo(ficha, 'des')))}</span>
-          </button>
+          <div className={'stat' + (calcAberto === 'iniciativa' ? ' calc-on' : '')}>
+            <span className="stat-label">Iniciativa{d.iniciativa.manual ? ' (manual)' : ''}</span>
+            <button type="button" className="stat-val stat-roll" title="Rolar Iniciativa" onClick={() => onRoll('Iniciativa', d20Expr(d.iniciativa.valor, modoRolagem))}>🎲 {fmt(d.iniciativa.valor)}</button>
+            <SetaCalculo id="iniciativa" nome="Iniciativa" aberto={calcAberto} setAberto={setCalcAberto} />
+          </div>
         </div>
+        {calcAberto && !['pv', 'pe'].includes(calcAberto) && (
+          <CalculoStatus nome={{ ca: 'CA', rd: 'RD', cd: 'CD', atencao: 'Atenção', iniciativa: 'Bônus de Iniciativa' }[calcAberto]} e={d.explica[calcAberto]} onFechar={() => setCalcAberto(null)} />
+        )}
         {(ativaveis.length > 0 || cb.notas.length > 0 || ficha.magias.some((m) => m.ativa && (m.bonus || []).length > 1) || cb.acerto || cb.dano || cb.dados || cb.danoFisico || cb.danoParcial || cb.danoMagico || cb.margemCritica || cb.multCritico) && (
           <div className="effects">
             {ativaveis.length > 0 && (
@@ -1103,6 +1126,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             render={(m, set) => {
               const max = custoMaximoMagia(d.nivel);
               const acima = (Number(m.custo) || 0) > max && !m.extra;
+              const peCheio = (Number(m.custo) || 0) * 2;
+              const peGasto = peGastoMagia(ficha, m);
+              const domadorUsados = (ficha.magias || []).filter((x) => x.domador).length;
               return (
                 <>
                   <div className="field-row">
@@ -1166,13 +1192,21 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       </ul>
                     </div>
                   )}
+                  {temDomador(ficha) && (
+                    <label className={'check small bloco-domador' + (m.domador ? ' on' : '')}>
+                      <input type="checkbox" checked={!!m.domador} disabled={!m.domador && domadorUsados >= DOMADOR_MAX}
+                        onChange={(e) => set({ domador: e.target.checked })} />{' '}
+                      Domador de Magia: gasta {DOMADOR_REDUCAO} PE a menos ({domadorUsados} de {DOMADOR_MAX} magias com o bloco)
+                      <span className="tiny muted">O Nível de Custo e o Cálculo de Magia continuam contando {peCheio} PE.</span>
+                    </label>
+                  )}
                   <div className="field-row">
-                    <span className="small muted">{(Number(m.custo) || 0) * 2} PE</span>
+                    <span className="small muted">{peGasto !== peCheio ? <><s>{peCheio} PE</s> {peGasto} PE (Domador)</> : `${peCheio} PE`}</span>
                     <button
                       type="button"
                       className="btn small"
                       onClick={() => {
-                        const custo = (Number(m.custo) || 0) * 2;
+                        const custo = peGasto;
                         const atual = ficha.peAtual ?? cb.peMax;
                         if (atual < custo) return setAviso(`PE insuficiente para ${m.nome || 'esta magia'} (precisa de ${custo}).`);
                         if (m.bafo) {
@@ -1183,7 +1217,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                         if (m.dano) onRoll(m.nome || 'Magia', m.dano);
                       }}
                     >
-                      <Icon name="star" className="sm" />Usar (−{(Number(m.custo) || 0) * 2} PE{m.dano ? ' e rola' : ''})
+                      <Icon name="star" className="sm" />Usar (−{peGasto} PE{m.dano ? ' e rola' : ''})
                     </button>
                   </div>
                 </>
@@ -1292,7 +1326,51 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   );
 }
 
-function Recurso({ nome, cor, atual, max, pct, onChange }) {
+// Seta que abre e fecha o cálculo de um status.
+function SetaCalculo({ id, nome, aberto, setAberto }) {
+  const on = aberto === id;
+  return (
+    <button type="button" className={'seta-calc' + (on ? ' on' : '')} aria-expanded={on} title={on ? 'Esconder o cálculo' : 'Ver como é calculado'}
+      aria-label={(on ? 'Esconder o cálculo de ' : 'Ver o cálculo de ') + nome} onClick={() => setAberto(on ? null : id)}>
+      <span aria-hidden="true">▾</span>
+    </button>
+  );
+}
+
+// Linhas do cálculo de um status: o que soma, de onde vem, e o que muda em combate.
+function CalculoStatus({ nome, e, onFechar }) {
+  if (!e) return null;
+  const somaBase = e.base.reduce((s, l) => s + l.valor, 0);
+  const linha = (l, i) => (
+    <li key={i}><span>{l.texto}</span><b>{fmt(l.valor)}</b></li>
+  );
+  return (
+    <div className="calc-status" role="region" aria-label={'Cálculo de ' + nome}>
+      <div className="calc-status-top">
+        <strong>Como é calculado: {nome}</strong>
+        <button type="button" className="btn ghost small" onClick={onFechar} aria-label="Fechar o cálculo">✕</button>
+      </div>
+      <ul>
+        {e.base.map(linha)}
+        {e.manual !== null && (
+          <li className="calc-manual">
+            <span>Valor digitado à mão{e.base.length ? ` (a conta daria ${somaBase})` : ''}</span><b>{e.manual}</b>
+          </li>
+        )}
+        {e.combate.length > 0 && (
+          <>
+            <li className="calc-sep"><span>Subtotal da ficha</span><b>{e.manual ?? e.sugerido}</b></li>
+            <li className="calc-grupo">Itens equipados e efeitos ligados</li>
+            {e.combate.map(linha)}
+          </>
+        )}
+        <li className="calc-total"><span>Total</span><b>{e.total}</b></li>
+      </ul>
+    </div>
+  );
+}
+
+function Recurso({ nome, cor, atual, max, pct, onChange, seta }) {
   const [delta, setDelta] = useState('');
   const aplica = (sinal) => {
     const n = Number(delta) || 1;
@@ -1302,7 +1380,7 @@ function Recurso({ nome, cor, atual, max, pct, onChange }) {
   return (
     <div className="resource">
       <div className="resource-top">
-        <strong>{nome}</strong>
+        <strong>{nome}{seta}</strong>
         <span>
           <input className="mini num" type="number" value={atual} onChange={(e) => onChange(Number(e.target.value) || 0)} aria-label={nome + ' atual'} /> / {max}
         </span>
