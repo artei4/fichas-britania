@@ -6,7 +6,7 @@ import { d20Expr } from '../dice';
 import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, temCarac, explicaPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
-  mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
+  mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, melhoriasMagia, mudaMelhoria, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
   pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
   blocosDano, exprDano, criticoDaArma,
 } from '../rules';
@@ -363,6 +363,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const raca = RACAS[ficha.raca];
   const tema = TEMAS_RACA[ficha.raca];
   const slots = slotsMagia(ficha);
+  // Um nome por upgrade, na ordem em que os quadradinhos aparecem.
+  const nomesMelhorias = slots.melhoradas.flatMap((m) => Array(melhoriasMagia(m)).fill(m.nome || 'Magia sem nome'));
   const predestinado = temCarac(ficha, 'predestinado-sangue');
   const gastos = pontosGastos(ficha);
   const limite = limitePericiasTreinadas(ficha);
@@ -1188,9 +1190,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               {Array.from({ length: Math.max(slots.total, slots.usados) }, (_, i) => {
                 const magia = ficha.magias.filter((m) => !m.racial)[i];
                 const melhoria = !magia && i < slots.usados;
+                const melhorada = melhoria && nomesMelhorias[i - slots.magias];
                 const excesso = i >= slots.total;
                 return (
-                  <span key={i} title={magia ? magia.nome || 'Magia' : melhoria ? 'Usado para melhorar uma magia' : 'Slot disponível'}
+                  <span key={i} title={magia ? magia.nome || 'Magia' : melhoria ? (melhorada ? `Upgrade de ${melhorada}` : 'Upgrade sem magia marcada') : 'Slot disponível'}
                     className={'slot' + (magia ? ' on' : '') + (melhoria ? ' up' : '') + (excesso ? ' over' : '')}>
                     <Icon name={magia ? 'star' : melhoria ? 'arrow' : 'plus'} className="sm" />
                   </span>
@@ -1201,13 +1204,19 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               {slots.branco ? 'Demônio Branco: no máximo 1 Magia Derivada.' : `${SLOTS_INICIAIS} iniciais + ${slots.porNivel} por nível par${slots.racial ? ` + ${slots.racial} da raça` : ''}${slots.slotsCarac ? ` + ${slots.slotsCarac} de características` : ''}${slots.ajuste ? ` ${fmt(slots.ajuste)} de ajuste` : ''}`}
               {' · '}No nível {slots.proximoNivel} você ganha {slots.ganhoProximo === 2 ? 'mais 2 slots' : 'mais 1 slot'}.
             </p>
-            <div className="field-row small">
-              <span>Slots usados para melhorar magias:</span>
-              <div className="stepper">
-                <button type="button" onClick={() => update({ slotsMelhoria: Math.max(0, (ficha.slotsMelhoria || 0) - 1) })} aria-label="Menos melhorias">−</button>
-                <span>{ficha.slotsMelhoria || 0}</span>
-                <button type="button" onClick={() => update({ slotsMelhoria: (ficha.slotsMelhoria || 0) + 1 })} aria-label="Mais melhorias">+</button>
-              </div>
+            <div className="melhoradas small">
+              <strong>Magias com upgrade</strong>
+              {slots.melhoradas.length > 0 ? (
+                <div className="field-row">
+                  {slots.melhoradas.map((m) => <SeloMelhoria key={m.id} n={melhoriasMagia(m)} texto={m.nome || 'Magia sem nome'} />)}
+                </div>
+              ) : <span className="muted">Nenhuma ainda. Cada upgrade gasta 1 slot: marque em “Upgrades”, na própria magia.</span>}
+              {slots.semMagia > 0 && (
+                <div className="field-row upgrades-sem-magia">
+                  <span className="warn-text">{slots.semMagia === 1 ? '1 upgrade já feito está' : `${slots.semMagia} upgrades já feitos estão`} sem magia marcada. Aperte + em “Upgrades” na magia que recebeu; não gasta outro slot.</span>
+                  <button type="button" className="btn ghost small" onClick={() => update((f) => ({ ...f, slotsMelhoria: Math.max(0, (Number(f.slotsMelhoria) || 0) - 1) }))}>Tirar 1</button>
+                </div>
+              )}
             </div>
             {slots.livres < 0 && <p className="small warn-text">Há {-slots.livres} slot(s) a mais do que o permitido. Nada foi apagado.</p>}
           </div>
@@ -1245,6 +1254,15 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     </label>
                   </div>
                   <textarea rows={2} placeholder="Descrição" value={m.descricao} onChange={(e) => set({ descricao: e.target.value })} />
+                  <div className="field-row small upgrades-magia">
+                    <span className="rotulo">Upgrades</span>
+                    <div className="stepper">
+                      <button type="button" disabled={!melhoriasMagia(m)} onClick={() => update((f) => mudaMelhoria(f, m.id, -1))} aria-label={`Tirar upgrade de ${m.nome || 'magia'}`}>−</button>
+                      <span>{melhoriasMagia(m)}</span>
+                      <button type="button" onClick={() => update((f) => mudaMelhoria(f, m.id, 1))} aria-label={`Marcar upgrade em ${m.nome || 'magia'}`}>+</button>
+                    </div>
+                    {melhoriasMagia(m) > 0 && <SeloMelhoria n={melhoriasMagia(m)} texto="Com upgrade" />}
+                  </div>
                   <div className="field-row small">
                     <label className="check"><input type="checkbox" checked={!!m.racial} onChange={(e) => set({ racial: e.target.checked })} /> Magia de raça (não ocupa slot)</label>
                     <label className="check"><input type="checkbox" checked={!!m.extra} onChange={(e) => set({ extra: e.target.checked })} /> Acima do máximo por ação extra/restrição</label>
@@ -1490,6 +1508,11 @@ function Recurso({ nome, cor, atual, max, pct, onChange, seta }) {
       </div>
     </div>
   );
+}
+
+// Selo de magia que já recebeu upgrade.
+function SeloMelhoria({ n, texto }) {
+  return <span className="badge selo-melhoria"><Icon name="arrow" className="sm" />{texto}{n > 1 ? ` ×${n}` : ''}</span>;
 }
 
 function ListaEditavel({ itens, onChange, novo, render, textoAdd }) {

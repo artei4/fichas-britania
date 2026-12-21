@@ -814,9 +814,20 @@ export function custoMaximoMagia(nivel) {
 // Slots de Magia Derivada (livro + regra do Arthur):
 // - 3 magias no nível 1; cada nível par dá +1 slot (Fadas: +2 por nível par a partir do nível 6).
 // - Demônio Branco: no máximo 1 Magia Derivada.
-// - Em vez de criar magia nova, o slot pode ser sacrificado para melhorar uma magia existente (contamos em "melhorias").
+// - Em vez de criar magia nova, o slot pode ser sacrificado para melhorar uma magia existente. Cada magia guarda quantos
+//   upgrades recebeu em `melhorias`; `slotsMelhoria` são os das fichas antigas, contados sem dizer em qual magia foram.
 // - Magias de raça/base (ex.: Chamas Negras do Demônio Vermelho) não ocupam slot.
 export const SLOTS_INICIAIS = 3;
+export const melhoriasMagia = (m) => Math.max(0, Number(m?.melhorias) || 0);
+// Soma ou tira um upgrade da magia. Se a ficha tem upgrades antigos sem magia marcada, usa um deles em vez de gastar outro slot.
+export function mudaMelhoria(ficha, id, delta) {
+  const semMagia = Math.max(0, Number(ficha.slotsMelhoria) || 0);
+  return {
+    ...ficha,
+    magias: ficha.magias.map((m) => (m.id === id ? { ...m, melhorias: Math.max(0, melhoriasMagia(m) + delta) } : m)),
+    ...(delta > 0 && semMagia > 0 ? { slotsMelhoria: Math.max(0, semMagia - delta) } : {}),
+  };
+}
 export function slotsMagia(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
   let porNivel = 0;
@@ -833,11 +844,13 @@ export function slotsMagia(ficha) {
   let total = SLOTS_INICIAIS + porNivel + racial + ajuste + slotsItens + slotsCarac;
   const branco = ficha.raca === 'demonio' && ficha.subtipo === 'branco';
   if (branco) total = Math.min(total, 1);
-  const melhorias = Math.max(0, Number(ficha.slotsMelhoria) || 0);
+  const semMagia = Math.max(0, Number(ficha.slotsMelhoria) || 0);
+  const melhoradas = (ficha.magias || []).filter((m) => melhoriasMagia(m) > 0);
+  const melhorias = semMagia + melhoradas.reduce((t, m) => t + melhoriasMagia(m), 0);
   const magias = (ficha.magias || []).filter((m) => !m.racial).length;
   const proximoNivel = nivel % 2 === 0 ? nivel + 2 : nivel + 1;
   const ganhoProximo = ficha.raca === 'fada' && proximoNivel >= 6 ? 2 : 1;
-  return { total, porNivel, racial, ajuste, slotsItens, slotsCarac, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
+  return { total, porNivel, racial, ajuste, slotsItens, slotsCarac, branco, melhorias, melhoradas, semMagia, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
 }
 
 // Domador de Magia: duas magias escolhidas (bloco ligado na magia) gastam 2 PE a menos ao usar.
