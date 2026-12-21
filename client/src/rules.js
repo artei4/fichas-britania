@@ -392,7 +392,7 @@ export function derivados(ficha) {
 
   // PE — 6 de base (todo ser) + PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
   let pePorNivel = c.pePorNivel;
-  if (ficha.classe === 'mesclado') pePorNivel += Math.floor(mental / 2);
+  if (ficha.classe === 'mesclado') pePorNivel += peMesclado(mental);
   if (ficha.classe === 'mago') pePorNivel += mental;
   let pe = PE_BASE + pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + peRacaNivel * nivel + (brancoSuperior ? 10 : 0);
   if (r.peSomaMental) pe += mental + (nivel >= 6 ? 2 * nivel : 0);
@@ -532,6 +532,9 @@ export function derivados(ficha) {
   return out;
 }
 
+// Mesclado: soma por nível a metade do maior mod. mental (para baixo); com mod. positivo, no mínimo +1 (regra do Arthur).
+export const peMesclado = (mental) => (mental > 0 ? Math.max(1, Math.floor(mental / 2)) : Math.floor(mental / 2));
+
 // Bônus de Iniciativa: automático (mod. de Destreza) ou digitado pela pessoa.
 export function iniciativa(ficha) {
   const auto = mod(valorAtributo(ficha, 'des'));
@@ -568,7 +571,7 @@ function explicaStatus(x) {
   const pe = [];
   L(pe, 'PE base (todo ser)', PE_BASE);
   L(pe, `PE por nível da classe (${c.nome}: ${c.pePorNivel}) × Nv ${nivel}`, c.pePorNivel * nivel);
-  if (ficha.classe === 'mesclado') S(pe, `Mesclado: metade do maior mod. mental (${maiorMental} ${fmt(mental)} → ${Math.floor(mental / 2)}) × Nv ${nivel}`, Math.floor(mental / 2) * nivel);
+  if (ficha.classe === 'mesclado') S(pe, `Mesclado: metade do maior mod. mental, mínimo 1 (${maiorMental} ${fmt(mental)} → ${peMesclado(mental)}) × Nv ${nivel}`, peMesclado(mental) * nivel);
   if (ficha.classe === 'mago') L(pe, `Mago: maior mod. mental (${maiorMental} ${fmt(mental)}) × Nv ${nivel}`, mental * nivel);
   L(pe, `PE da raça (${nomeRaca})`, (r.pe || 0) + (sub.pe || 0));
   L(pe, `PE por nível da raça (${x.peRacaNivel}) × Nv ${nivel}`, x.peRacaNivel * nivel);
