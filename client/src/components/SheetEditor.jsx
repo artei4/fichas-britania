@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, carregaBencaos, getSocket, uploadImage } from '../api';
+import { igual, mescla } from '../mescla';
 import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
 import { d20Expr } from '../dice';
 import {
@@ -31,7 +32,8 @@ function sincronizaBase(f) {
     .filter((id) => !manter.some((c) => c.catalogo === id || mesmoNome(c.nome, porId(id)?.nome)))
     .map((id) => {
       const x = porId(id);
-      return { id: uid(), catalogo: id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, base: true };
+      // Id fixo: duas telas abertas criam a mesma característica, e não duas iguais.
+      return { id: 'base_' + id, catalogo: id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, base: true };
     });
   return [...faltam, ...manter];
 }
@@ -149,7 +151,7 @@ function normaliza(data) {
   const bafos = (f.caracteristicas || []).filter(ehBafoEspecifico);
   if (bafos.length) {
     f.caracteristicas = f.caracteristicas.filter((c) => !ehBafoEspecifico(c));
-    f.magias = [...(f.magias || []), ...bafos.map((c) => ({ id: uid(), nome: c.nome.trim(), custo: 1, acao: 'Comum', dano: '1d12', descricao: c.descricao || '', racial: true, bafo: true, extra: false }))];
+    f.magias = [...(f.magias || []), ...bafos.map((c) => ({ id: 'bafo_' + (c.id || semAcentoNome(c.nome)), nome: c.nome.trim(), custo: 1, acao: 'Comum', dano: '1d12', descricao: c.descricao || '', racial: true, bafo: true, extra: false }))];
   }
   return f;
 }
@@ -193,26 +195,92 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const [calcAberto, setCalcAberto] = useState(null); // status com o cálculo aberto (seta)
   const [novaPericia, setNovaPericia] = useState({ nome: '', atributo: 'for' });
   const saveTimer = useRef(null);
-  const dirty = useRef(false);
+  // Ficha ao vivo: `atual` é o que está nesta tela, `base` é a última versão que veio do servidor.
+  const atual = useRef(null);
+  const base = useRef(null);
+  const versao = useRef(-1);
+  const salvando = useRef(false);
+
+  // Junta a versão do servidor com o que ainda não foi salvo aqui. Devolve se algo mudou nesta tela.
+  function recebe(c) {
+    // Resposta atrasada, mais velha do que a que já está na tela.
+    if (c.versao < versao.current) return false;
+    const nova = normaliza(c.data);
+    const junta = atual.current ? mescla(base.current, atual.current, nova) : nova;
+    const mudou = !!atual.current && !igual(junta, atual.current);
+    base.current = nova;
+    versao.current = c.versao;
+    atual.current = junta;
+    setFicha(junta);
+    return mudou;
+  }
 
   useEffect(() => {
     let alive = true;
+    let limpaStatus;
+    let ronda;
+    let podeEditar;
+    let ultimaAtividade = Date.now();
     const load = () =>
       api('/characters/' + charId)
         .then((c) => {
-          if (!alive || dirty.current) return;
-          setFicha(normaliza(c.data));
+          if (!alive) return;
+          if (recebe(c)) {
+            ultimaAtividade = Date.now();
+            setStatus('Atualizada agora');
+            clearTimeout(limpaStatus);
+            limpaStatus = setTimeout(() => setStatus((x) => (x === 'Atualizada agora' ? '' : x)), 4000);
+          }
+          podeEditar = c.can_edit;
           setMeta(c);
           onLoaded?.(c);
+          setError('');
         })
-        .catch((e) => setError(e.message));
+        .catch((e) => {
+          // Sem internet por um instante: mantém a ficha na tela. Sem acesso ou ficha apagada: mostra o aviso.
+          if (alive && (!atual.current || [401, 403, 404].includes(e.status))) setError(e.message);
+        });
     load();
     const s = getSocket();
-    const onUpd = ({ id }) => id === Number(charId) && load();
+    // Mudança de permissão vem com a mesma versão, então só ignora aviso mais velho do que a tela.
+    const onUpd = ({ id, versao: v }) => id === Number(charId) && !(v < versao.current) && load();
+    // Garantia para quando o aviso ao vivo não chega: confere a versão com a aba visível.
+    // Para depois de 10 minutos sem ninguém mexer, para não gastar o banco com uma aba esquecida.
+    const confere = async () => {
+      let espera = 4000;
+      if (document.visibilityState === 'visible' && !salvando.current && Date.now() - ultimaAtividade < 600_000) {
+        try {
+          const r = await api('/characters/' + charId + '/versao');
+          espera = r.proxima;
+          if (alive && (r.versao > versao.current || r.can_edit !== podeEditar)) await load();
+        } catch (e) {
+          if (alive && [401, 403, 404].includes(e.status)) await load();
+        }
+      }
+      if (alive) ronda = setTimeout(confere, espera);
+    };
+    ronda = setTimeout(confere, 4000);
+    const onAtividade = () => (ultimaAtividade = Date.now());
+    // Ao voltar para a aba ou reconectar, pega o que mudou enquanto estava fora.
+    const onVolta = () => {
+      if (document.visibilityState !== 'visible') return;
+      onAtividade();
+      load();
+    };
+    window.addEventListener('pointerdown', onAtividade);
+    window.addEventListener('keydown', onAtividade);
     s.on('character:updated', onUpd);
+    s.on('connect', load);
+    document.addEventListener('visibilitychange', onVolta);
     return () => {
       alive = false;
+      clearTimeout(limpaStatus);
+      clearTimeout(ronda);
+      window.removeEventListener('pointerdown', onAtividade);
+      window.removeEventListener('keydown', onAtividade);
       s.off('character:updated', onUpd);
+      s.off('connect', load);
+      document.removeEventListener('visibilitychange', onVolta);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [charId]);
@@ -247,23 +315,46 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   function update(patch) {
     // Ficha compartilhada: quem recebeu só vê, nada muda nem é salvo.
     if (somenteLeitura) return;
-    setFicha((f) => {
-      const next = typeof patch === 'function' ? patch(f) : { ...f, ...patch };
-      dirty.current = true;
-      setStatus('Salvando…');
-      clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(async () => {
+    const f = atual.current;
+    atual.current = typeof patch === 'function' ? patch(f) : { ...f, ...patch };
+    setFicha(atual.current);
+    setStatus('Salvando…');
+    agendaSalvar(400);
+  }
+
+  function agendaSalvar(ms) {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(salvar, ms);
+  }
+
+  // Um salvamento por vez. Se outra pessoa salvou antes, junta as duas mudanças e tenta de novo.
+  async function salvar() {
+    if (salvando.current) return agendaSalvar(150);
+    salvando.current = true;
+    try {
+      for (let i = 0; i < 10 && !igual(atual.current, base.current); i++) {
+        const enviada = atual.current;
         try {
-          await api('/characters/' + charId, { method: 'PUT', body: { data: next } });
-          setStatus('Salvo');
+          const c = await api('/characters/' + charId, { method: 'PUT', body: { data: enviada, versao: versao.current } });
+          // O que foi enviado agora é a base; o que a pessoa mudou durante o envio continua pendente.
+          // (Se uma versão ainda mais nova já chegou, ela já é a base.)
+          if (c.versao > versao.current) base.current = enviada;
+          recebe(c);
+          break;
         } catch (e) {
-          setStatus('Erro ao salvar: ' + e.message);
-        } finally {
-          dirty.current = false;
+          if (e.status !== 409 || !e.data?.atual) throw e;
+          recebe(e.data.atual);
         }
-      }, 700);
-      return next;
-    });
+      }
+      if (igual(atual.current, base.current)) setStatus('Salvo');
+      else agendaSalvar(150);
+    } catch (e) {
+      setStatus('Erro ao salvar: ' + e.message);
+      // Sem conexão ou servidor fora: a mudança continua na tela e tenta de novo.
+      if (!e.status || e.status >= 500) agendaSalvar(5000);
+    } finally {
+      salvando.current = false;
+    }
   }
 
   if (error) return <div className="error">{error}</div>;

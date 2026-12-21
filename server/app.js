@@ -287,7 +287,7 @@ app.get('/api/auth/me', async (req, res) => {
 });
 
 // ---------- Fichas ----------
-const charRow = (r) => r && { id: r.id, user_id: r.user_id, name: r.name, data: JSON.parse(r.data), updated_at: r.updated_at };
+const charRow = (r) => r && { id: r.id, user_id: r.user_id, name: r.name, data: JSON.parse(r.data), versao: Number(r.versao) || 0, updated_at: r.updated_at };
 const getChar = (id) => db.get('SELECT * FROM characters WHERE id = ?', [id]);
 
 // Pode ver/editar: o dono, ou o mestre de uma mesa em que o personagem está.
@@ -303,6 +303,21 @@ async function canAccessChar(userId, charId) {
   const shared = await db.get('SELECT pode_editar FROM character_shares WHERE character_id = ? AND user_id = ?', [charId, userId]);
   return { c, owner: false, master: !!asMaster, shared: !!shared, sharedEdit: !!Number(shared?.pode_editar) };
 }
+
+// Avisa na hora quem pode estar com a ficha aberta: o dono, com quem ela foi compartilhada e as mesas em que ela está.
+// Vai só o id e a versão; cada tela busca a ficha de novo, e aí a permissão é conferida.
+async function salasDaFicha(c) {
+  const shares = await db.all('SELECT user_id FROM character_shares WHERE character_id = ?', [c.id]);
+  const mesas = await db.all(
+    "SELECT t.id, t.master_id FROM table_members m JOIN tables t ON t.id = m.table_id WHERE m.character_id = ? AND m.status = 'member'",
+    [c.id]
+  );
+  const pessoas = [c.user_id, ...shares.map((s) => s.user_id), ...mesas.map((m) => m.master_id)];
+  return [...new Set([...pessoas.map((u) => 'user:' + u), ...mesas.map((m) => 'table:' + m.id)])];
+}
+// Uma emissão só para todas as salas: quem está em mais de uma recebe uma vez.
+const emiteFicha = (c, salas) => io.to(salas).emit('character:updated', { id: c.id, versao: Number(c.versao) || 0 });
+const avisaFicha = async (c, extras = []) => emiteFicha(c, [...(await salasDaFicha(c)), ...extras.map((u) => 'user:' + u)]);
 
 // ---------- Compartilhar fichas (só para ver) ----------
 app.get('/api/characters/shared', requireAuth, async (req, res) => {
@@ -345,6 +360,7 @@ app.post('/api/characters/:id/shares', requireAuth, async (req, res) => {
   if (ja) await db.run('UPDATE character_shares SET pode_editar = ? WHERE character_id = ? AND user_id = ?', [editar, c.id, u.id]);
   else await db.run('INSERT INTO character_shares (character_id, user_id, pode_editar) VALUES (?, ?, ?)', [c.id, u.id, editar]);
   io.to('user:' + u.id).emit('lobby:changed');
+  await avisaFicha(c);
   res.json({ ok: true, id: u.id, username: u.username });
 });
 app.delete('/api/characters/:id/shares/:userId', requireAuth, async (req, res) => {
@@ -352,6 +368,7 @@ app.delete('/api/characters/:id/shares/:userId', requireAuth, async (req, res) =
   if (!c) return;
   await db.run('DELETE FROM character_shares WHERE character_id = ? AND user_id = ?', [c.id, Number(req.params.userId)]);
   io.to('user:' + Number(req.params.userId)).emit('lobby:changed');
+  await avisaFicha(c, [Number(req.params.userId)]);
   res.json({ ok: true });
 });
 
@@ -388,23 +405,43 @@ app.get('/api/characters/:id', requireAuth, async (req, res) => {
   res.json({ ...charRow(c), owner_name: u?.username, can_edit: !!(owner || master || sharedEdit), is_owner: !!owner });
 });
 
+// Checagem leve para a ficha aberta: diz se há versão nova sem mandar a ficha inteira.
+// Na Vercel sem Redis, o aviso ao vivo não passa de uma instância para outra, então a tela confere a cada 4 s.
+app.get('/api/characters/:id/versao', requireAuth, async (req, res) => {
+  const { c, owner, master, shared, sharedEdit } = await canAccessChar(req.user.id, Number(req.params.id));
+  if (!c) return res.status(404).json({ error: 'Ficha não encontrada.' });
+  if (!owner && !master && !shared) return res.status(403).json({ error: 'Sem acesso a esta ficha.' });
+  res.set('Cache-Control', 'private, no-store');
+  const avisoChega = !process.env.VERCEL || presence.redis()?.isReady;
+  res.json({ versao: Number(c.versao) || 0, can_edit: !!(owner || master || sharedEdit), proxima: avisoChega ? 30000 : 4000 });
+});
+
 app.put('/api/characters/:id', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   const { c, owner, master, sharedEdit } = await canAccessChar(req.user.id, id);
   if (!c) return res.status(404).json({ error: 'Ficha não encontrada.' });
   if (!owner && !master && !sharedEdit) return res.status(403).json({ error: 'Sem permissão para editar esta ficha.' });
   const data = req.body.data || {};
-  await db.run('UPDATE characters SET name = ?, data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
-    String(data.nome || 'Sem nome').slice(0, 80), JSON.stringify(data), id,
-  ]);
-  const mesas = await db.all("SELECT table_id FROM table_members WHERE character_id = ? AND status = 'member'", [id]);
-  mesas.forEach((m) => io.to('table:' + m.table_id).emit('character:updated', { id }));
-  res.json(charRow(await getChar(id)));
+  // O navegador diz em cima de qual versão editou. Se alguém salvou no meio do caminho, devolve a versão atual
+  // para ele juntar as duas mudanças e tentar de novo. Sem versão (página antiga ainda aberta), grava direto.
+  const versao = Number.isInteger(req.body.versao) ? req.body.versao : null;
+  const r = await db.run(
+    `UPDATE characters SET name = ?, data = ?, versao = versao + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?${versao === null ? '' : ' AND versao = ?'}`,
+    [String(data.nome || 'Sem nome').slice(0, 80), JSON.stringify(data), id, ...(versao === null ? [] : [versao])]
+  );
+  const atual = await getChar(id);
+  if (!atual) return res.status(404).json({ error: 'Ficha não encontrada.' });
+  if (!r.changes) return res.status(409).json({ error: 'A ficha mudou enquanto você editava.', atual: charRow(atual) });
+  await avisaFicha(atual);
+  res.json(charRow(atual));
 });
 
 app.delete('/api/characters/:id', requireAuth, async (req, res) => {
-  const r = await db.run('DELETE FROM characters WHERE id = ? AND user_id = ?', [Number(req.params.id), req.user.id]);
-  if (!r.changes) return res.status(404).json({ error: 'Ficha não encontrada.' });
+  const c = await donoDaFicha(req, res);
+  if (!c) return;
+  const salas = await salasDaFicha(c);
+  await db.run('DELETE FROM characters WHERE id = ? AND user_id = ?', [c.id, req.user.id]);
+  emiteFicha(c, salas);
   res.json({ ok: true });
 });
 
@@ -690,6 +727,7 @@ app.use('/api', (err, _req, res, _next) => {
 
 // ---------- Tempo real ----------
 io.use(async (socket, next) => {
+  await presence.pronto();
   const user = await userFromToken(parseCookieHeader(socket.handshake.headers.cookie)[COOKIE]);
   if (!user) return next(new Error('unauthorized'));
   socket.user = user;

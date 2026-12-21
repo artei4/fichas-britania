@@ -5,6 +5,7 @@ const REDIS_URL = process.env.REDIS_URL || process.env.KV_URL;
 
 const local = new Map();
 let pub = null;
+let pronto = Promise.resolve();
 
 if (REDIS_URL) {
   const { createClient } = require('redis');
@@ -17,9 +18,12 @@ function attachAdapter(io) {
   const { createAdapter } = require('@socket.io/redis-adapter');
   const sub = pub.duplicate();
   sub.on('error', (e) => console.error('redis sub', e.message));
-  Promise.all([pub.connect(), sub.connect()])
+  const ligado = Promise.all([pub.connect(), sub.connect()])
     .then(() => io.adapter(createAdapter(pub, sub)))
     .catch((e) => console.error('Falha ao conectar no Redis:', e.message));
+  // Trocar o adaptador esvazia as salas: quem conecta antes disso pararia de receber as novidades.
+  // Por isso as conexões esperam o Redis (no máximo 5 s, para o site não travar se ele estiver fora do ar).
+  pronto = Promise.race([ligado, new Promise((r) => setTimeout(r, 5000).unref())]);
 }
 
 const key = (uid) => 'britania:online:' + uid;
@@ -47,4 +51,4 @@ async function onlineMany(uids) {
   return new Set(ids.filter((id) => (local.get(id) || 0) > 0));
 }
 
-module.exports = { attachAdapter, connect, disconnect, onlineMany, redis: () => pub };
+module.exports = { attachAdapter, pronto: () => pronto, connect, disconnect, onlineMany, redis: () => pub };

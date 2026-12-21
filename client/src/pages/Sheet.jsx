@@ -43,7 +43,7 @@ export default function Sheet() {
         )}
       </div>
       {owner && compartilhar && <Compartilhar id={id} onClose={() => setCompartilhar(false)} />}
-      <SheetEditor charId={id} onRoll={onRoll} onLoaded={(c) => setOwner(c.is_owner)} onRaca={setRaca} />
+      <SheetEditor key={id} charId={id} onRoll={onRoll} onLoaded={(c) => setOwner(c.is_owner)} onRaca={setRaca} />
       {log.length > 0 && (
         <div className="roll-toast" aria-live="polite">
           {log.slice(0, 3).map((r, i) => (
