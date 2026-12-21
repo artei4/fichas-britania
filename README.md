@@ -41,3 +41,55 @@ npm start          # abre em http://localhost:3000
 
 ## Regras
 Todas as regras e suposições estão em `client/src/rules.js` e na página **Regras** do site.
+
+## Atualizações por dia
+Resumo do que foi feito em cada dia, do mais recente para o mais antigo.
+
+### 21/12/2026
+- **Ficha ao vivo:** as mudanças aparecem sem recarregar para todos que estão com a ficha aberta, e duas pessoas podem editar ao mesmo tempo.
+- **Dano:** blocos de dano físico, parcialmente mágico e mágico, cada um com seu dado para rolar, e um bloco de dados somados.
+- **Armas:** margem crítica e multiplicador, já mostrando o valor final com os bônus.
+- **Magias:** cada bônus pode ser ligado ou desligado separadamente, inclusive pelo quadro de combate.
+- **Seta de cálculo:** PV, PE, CA, RD, CD, Atenção, Iniciativa e perícias mostram o que soma em cada um. A Iniciativa pode ser automática ou manual.
+- **O Escolhido e as características de Rei Herói** no catálogo restrito, com Sab + Int em tudo que soma Sab ou Int.
+- **Predestinado pelo Sangue:** perícias de Destreza usam Força com o dobro do modificador.
+- **Domador de Magia:** até 2 magias gastam 2 PE a menos, e o bônus de ⅓ do PE máximo fica fixo no nível em que foi pego.
+- **Mesclado:** a metade do modificador mental no PE por nível tem mínimo de +1. Com O Escolhido, soma metade de Sab e metade de Int.
+
+### 20/12/2026
+- **Segurança:** limite de tentativas no login, no cadastro e na troca de senha, senha mínima de 8 caracteres e permissões mais rígidas em mesas e imagens. Redefinir a senha desconecta as sessões antigas.
+- **Mesa:** o mestre pode retirar o mapa, os tokens ou limpar tudo.
+- **Governante da Noite (Única):** regeneração 50% maior e RD de Nível + Con só à noite.
+
+### 17/12/2026
+- **Alcance físico e mágico** na ficha, automático pela raça, classe e arma equipada, ou digitado à mão.
+- **Magias acima do custo máximo** podem usar ações extras.
+
+### 09/12/2026
+- **Catálogo restrito:** o administrador libera características para todos ou para pessoas específicas e pode adicionar outras à mão.
+- **Novas características:** Autoridade da Ira, Poder do Ódio, Vampiro Primordial, Dragão Original e Mesclado Dracônico (Maré Dracônica, com 12 habilidades).
+- **Calculador de dano:** Resistência Superior e soma de várias resistências.
+- **CA:** a base soma o nível do personagem, e o bônus de armaduras e escudos não conta no Nível de Poder.
+- **Raças:** as evoluções entram sozinhas e as escolhas abrem uma janela com as opções.
+- **Bafos:** limite de usos e botão de descanso curto.
+- **Anel da Solidão Eterna:** a lua cheia é uma caixinha, e o PE temporário entra no PE máximo e no Nível de Poder.
+- **Dança da Terra:** só a maior evolução vale, com o limite de acertos visível.
+- **Mestre** em Vontade, Reflexo e Fortitude, e tipos mágicos ligados à inata.
+
+### 02/12/2026
+- **Compartilhar fichas** com o mestre ou outros jogadores, só para ver ou também para editar.
+- **Resistências** no calculador de dano, uma por tipo de dano.
+- **Dragônico:** Forma Humanoide ou Bestial, e cada bafo com elemento vai para Magias.
+- **Vampiro:** Forma Original, Sede de Sangue e Filhos da Noite com botões de cura.
+- **Magias ativas** somam bônus na ficha e podem ter stacks.
+- **Características em abas** por escala, e itens equipados somam bônus.
+
+### 01/12/2026
+- **Primeira versão do site:** login, fichas com cálculo de poder automático, perícias com treino e maestria, mesas livres e fechadas, mapa com tokens e rolagens.
+- **Publicação na Vercel**, com banco de dados, imagens e tempo real.
+- **Visual de Britânia** em todas as telas, com cores e cenários por raça.
+- **Contas:** e-mail no cadastro e redefinição de senha por e-mail.
+- **Criação guiada do nível 1**, slots de magia, catálogo de características do livro e aba de Itens.
+- **Efeitos das características** entram nos cálculos da ficha, com botão para ativar.
+- **Calculador de dano recebido** e ajustes pessoais no Nível de Poder.
+- **Bênçãos** visíveis só para o administrador e quem ele autorizar.
