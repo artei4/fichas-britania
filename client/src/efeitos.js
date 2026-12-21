@@ -186,6 +186,13 @@ export const EFEITOS = {
   },
 
   // ---------- Dragônico ----------
+  // Predestinado pelo Sangue (restrita de raça): o Reflexo de mestre com Força fica em rules.js (bonusPericia).
+  'predestinado-sangue': {
+    efeito: ({ nivel, M }) => ({
+      pe: nivel, rd: 2 * nivel + M('for'), ca: M('for'),
+      notas: [`Predestinado pelo Sangue: +${nivel} PE, +${2 * nivel + M('for')} RD e ${M('for') >= 0 ? '+' : ''}${M('for')} CA (já somados); mestre em Reflexo usando a Força.`],
+    }),
+  },
   formas: {
     ativavel: { rotulo: 'Transformar', escolha: { humanoide: 'Forma Humanoide (híbrida)', bestial: 'Forma Bestial (completa)' }, padraoEscolha: 'humanoide' },
     efeito: ({ nivel, opcao, tem }) => {

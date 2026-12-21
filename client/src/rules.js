@@ -333,6 +333,13 @@ export function bonusPericia(ficha, p) {
   const m = mod(valorAtributo(ficha, p.atributo));
   const outros = Number(p.outros) || 0;
   const ef = efeitosPassivos(ficha).pericias[p.id] || 0;
+  // Predestinado pelo Sangue: mestre em Reflexo com a Força no lugar da Destreza (+5, +3 fixo, dobro do mod., +1 por nível desde que pegou).
+  const predestinado = p.id === 'reflexo' && (ficha.caracteristicas || []).find((x) => x.catalogo === 'predestinado-sangue');
+  if (predestinado) {
+    const nivel = Number(ficha.nivel) || 1;
+    const desde = Number(predestinado.nivelPego) || nivel;
+    return 2 * mod(valorAtributo(ficha, 'for')) + 8 + Math.max(0, nivel - desde) + outros + ef;
+  }
   // O Escolhido: Feitiçaria somada no acerto (Luta).
   const escolhido = p.id === 'luta' && temCarac(ficha, 'o-escolhido') ? bonusFeiticaria(ficha) : 0;
   if (p.mestre) {

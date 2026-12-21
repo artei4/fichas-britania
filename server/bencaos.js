@@ -26,4 +26,5 @@ module.exports = [
   }),
   // Indeciso: restrita por conta própria (fora do grupo de O Escolhido), com permissão própria.
   c('indeciso', 'Indeciso', 'unica', 'Restrita', 'Descrição ainda não definida.'),
+  c('predestinado-sangue', 'Predestinado pelo Sangue', 'raca', 'Dragônico', 'Soma seu nível na quantidade máxima de PE. Mestre em Reflexo: além do +5 ganha +3 fixo e soma o dobro do bônus do atributo, com a Força substituindo a Destreza, e a cada nível ganha +1. Soma o dobro do nível na RD e soma a Força na CA e na RD.', { raca: 'dragonico' }),
 ];
