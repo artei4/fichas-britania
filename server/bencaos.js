@@ -26,5 +26,5 @@ module.exports = [
   }),
   // Indeciso: restrita por conta própria (fora do grupo de O Escolhido), com permissão própria.
   c('indeciso', 'Indeciso', 'unica', 'Restrita', 'Descrição ainda não definida.'),
-  c('predestinado-sangue', 'Predestinado pelo Sangue', 'raca', 'Dragônico', 'Soma seu nível na quantidade máxima de PE. Vira mestre em Reflexo. Soma o dobro do nível na RD e soma a Força na CA e na RD.', { raca: 'dragonico', mestreEm: ['reflexo'] }),
+  c('predestinado-sangue', 'Predestinado pelo Sangue', 'raca', 'Dragônico', 'Soma seu nível na quantidade máxima de PE. Vira mestre em Reflexo. Em todas as perícias que usam Destreza, a Força substitui a Destreza e soma o dobro do modificador. Soma o dobro do nível na RD e soma a Força na CA e na RD.', { raca: 'dragonico', mestreEm: ['reflexo'] }),
 ];

@@ -330,7 +330,10 @@ export function pontosGastos(ficha) {
 // Valor total de uma perícia.
 // Sem treino: mod. Treinado: mod + 5. Mestre: 2×mod + 8 + (nível atual − nível em que virou mestre).
 export function bonusPericia(ficha, p) {
-  const m = mod(valorAtributo(ficha, p.atributo));
+  // Predestinado pelo Sangue: perícias de Destreza usam a Força e somam o dobro do modificador
+  // (no mestre, que já soma o dobro, continua o dobro).
+  const predestinado = p.atributo === 'des' && temCarac(ficha, 'predestinado-sangue');
+  const m = predestinado ? mod(valorAtributo(ficha, 'for')) * (p.mestre ? 1 : 2) : mod(valorAtributo(ficha, p.atributo));
   const outros = Number(p.outros) || 0;
   const ef = efeitosPassivos(ficha).pericias[p.id] || 0;
   // O Escolhido: Feitiçaria somada no acerto (Luta).

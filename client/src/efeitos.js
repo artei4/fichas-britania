@@ -190,7 +190,7 @@ export const EFEITOS = {
   'predestinado-sangue': {
     efeito: ({ nivel, M }) => ({
       pe: nivel, rd: 2 * nivel + M('for'), ca: M('for'),
-      notas: [`Predestinado pelo Sangue: +${nivel} PE, +${2 * nivel + M('for')} RD e ${M('for') >= 0 ? '+' : ''}${M('for')} CA (já somados); mestre em Reflexo.`],
+      notas: [`Predestinado pelo Sangue: +${nivel} PE, +${2 * nivel + M('for')} RD e ${M('for') >= 0 ? '+' : ''}${M('for')} CA (já somados); mestre em Reflexo; perícias de Destreza usam a Força e somam o dobro do modificador.`],
     }),
   },
   formas: {
