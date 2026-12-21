@@ -24,6 +24,11 @@ presence.attachAdapter(io);
 
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
+// Instância recém-ligada: espera o Redis conectar, senão os avisos ao vivo deste pedido não chegam às outras instâncias.
+app.use('/api', async (_req, _res, next) => {
+  await presence.pronto();
+  next();
+});
 if (!BLOB) app.use('/uploads', express.static(UPLOADS, { maxAge: '7d' }));
 
 // Imagens da loja privada do Vercel Blob, entregues pelo próprio site (só para quem está logado).
