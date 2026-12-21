@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api, carregaBencaos, getSocket, uploadImage } from '../api';
 import { igual, mescla } from '../mescla';
 import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
 import { d20Expr } from '../dice';
 import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
-  bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
+  bonusPericia, temCarac, explicaPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
   pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
   blocosDano, exprDano, criticoDaArma,
@@ -363,7 +363,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const raca = RACAS[ficha.raca];
   const tema = TEMAS_RACA[ficha.raca];
   const slots = slotsMagia(ficha);
-  const predestinado = (ficha.caracteristicas || []).some((c) => c.catalogo === 'predestinado-sangue');
+  const predestinado = temCarac(ficha, 'predestinado-sangue');
   const gastos = pontosGastos(ficha);
   const limite = limitePericiasTreinadas(ficha);
   const gratis = periciasGratisDaRaca(ficha);
@@ -844,8 +844,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               const b = bonusPericia(ficha, p) + (d.combate.pericias[p.id] || 0);
               // Predestinado pelo Sangue: nas perícias, a Destreza vira Força (somando o dobro do modificador).
               const rotuloAtr = (a) => (a === 'des' && predestinado ? 'FOR ×2' : a.toUpperCase());
+              const idCalc = 'per:' + p.id;
               return (
-                <div key={p.id} className={'skill' + (p.mestre ? ' master' : p.treinado ? ' trained' : '')}>
+                <Fragment key={p.id}>
+                <div className={'skill' + (p.mestre ? ' master' : p.treinado ? ' trained' : '')}>
                   <button className="skill-roll" onClick={() => roll(p.nome + (p.especializacao ? ` (${p.especializacao})` : ''), b)} aria-label={'Rolar ' + p.nome}>
                     <span className="skill-bonus">{fmt(b)}</span>
                     <span className="skill-name">
@@ -853,6 +855,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       {p.id === 'oficio' && <>({p.especializacao || '__'})</>}
                     </span>
                   </button>
+                  <SetaCalculo id={idCalc} nome={p.nome} aberto={calcAberto} setAberto={setCalcAberto} />
                   <div className="skill-ctrl">
                     {p.id === 'oficio' && (
                       <input className="mini" placeholder="qual?" value={p.especializacao || ''} onChange={(e) => setPericia(p.id, { especializacao: e.target.value })} />
@@ -907,6 +910,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     )}
                   </div>
                 </div>
+                {calcAberto === idCalc && <CalculoStatus nome={p.nome} e={explicaPericia(ficha, p, d)} onFechar={() => setCalcAberto(null)} />}
+                </Fragment>
               );
             })}
           </div>

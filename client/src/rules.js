@@ -201,7 +201,20 @@ Object.assign(ID_POR_NOME, {
   'bencao da protecao dos espiritos': 'bencao-protecao-espiritos',
   'autoridade da ira': 'autoridade-ira',
   'poder do odio': 'poder-odio',
+  // Restritas de O Escolhido e afins (para fichas em que foram escritas à mão, sem vir do catálogo).
+  'o escolhido': 'o-escolhido',
+  'ultimo dragonico': 'ultimo-dragonico',
+  'rei heroi': 'rei-heroi',
+  'forca incomparavel': 'forca-incomparavel',
+  'domador de magia': 'domador-magia',
+  'raizes fortes': 'raizes-fortes',
+  'lider louvado': 'lider-louvado',
+  'aura de rei': 'aura-rei',
+  'predestinado pelo sangue': 'predestinado-sangue',
 });
+// Id da característica: o do catálogo ou, se foi escrita à mão, o achado pelo nome.
+// Também aceita o nome com observações entre parênteses ou depois de ":" (ex.: "O Escolhido (Única)").
+const idCarac = (x) => x.catalogo || ID_POR_NOME[semAcento(x.nome)] || ID_POR_NOME[semAcento(String(x.nome || '').replace(/\(.*?\)/g, '').split(':')[0])];
 export function efeitoDe(c) {
   const id = c.catalogo || ID_POR_NOME[semAcento(c.nome)];
   return id ? EFEITOS[id] : null;
@@ -229,7 +242,7 @@ export function ctxEfeitos(ficha) {
     peClasse: c.pePorNivel, vidaBase: c.vidaBase,
     vidaNivel: (r.vida || 0) + (sub.vida || 0) + M('con'),
     racaVida: (r.vida || 0) + (sub.vida || 0), racaPe: (r.pe || 0) + (sub.pe || 0),
-    tem: (id) => (ficha.caracteristicas || []).some((x) => x.catalogo === id),
+    tem: (id) => (ficha.caracteristicas || []).some((x) => idCarac(x) === id),
   };
 }
 // Regra do Arthur: "acerto" é a perícia Luta.
@@ -349,8 +362,42 @@ export function bonusPericia(ficha, p) {
   if (p.treinado) return m + 5 + outros + ef + escolhido;
   return m + outros + ef + escolhido;
 }
-const temCarac = (ficha, id) => (ficha.caracteristicas || []).some((x) => x.catalogo === id);
+export const temCarac = (ficha, id) => (ficha.caracteristicas || []).some((x) => idCarac(x) === id);
 const bonusFeiticaria = (ficha) => bonusPericia(ficha, periciaPorId(ficha, 'feiticaria') || { id: 'feiticaria', atributo: 'sab' });
+
+// Como uma perícia foi calculada, linha por linha (a seta "ver cálculo" das perícias).
+// Mesmo formato do cálculo dos status: { base, manual, sugerido, combate, total }.
+export function explicaPericia(ficha, p, d) {
+  const base = [];
+  const S = (texto, valor) => base.push({ texto, valor: valor || 0 });
+  const L = (lista, texto, valor) => { if (valor) lista.push({ texto, valor }); };
+  const NOME = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };
+  const Mv = (a) => mod(valorAtributo(ficha, a));
+  const predestinado = p.atributo === 'des' && temCarac(ficha, 'predestinado-sangue');
+  const escolhidoMental = (p.atributo === 'sab' || p.atributo === 'int') && temCarac(ficha, 'o-escolhido');
+  let txt, m;
+  if (predestinado) { m = Mv('for') * (p.mestre ? 1 : 2); txt = `Mod. Força ${fmt(Mv('for'))}${p.mestre ? '' : ' × 2'} (Predestinado pelo Sangue, no lugar da Destreza)`; }
+  else if (escolhidoMental) { m = Mv('sab') + Mv('int'); txt = `Mod. Sabedoria ${fmt(Mv('sab'))} + mod. Inteligência ${fmt(Mv('int'))} (O Escolhido)`; }
+  else { m = Mv(p.atributo); txt = `Mod. ${NOME[p.atributo] || p.atributo}`; }
+  if (p.mestre) {
+    const nivel = Number(ficha.nivel) || 1;
+    const desde = Number(p.nivelMestre ?? ficha.nivel) || 0;
+    S(`${txt} × 2 (Mestre)`, 2 * m);
+    S('Mestre', 8);
+    L(base, `Níveis desde que virou mestre (Nv ${desde} → ${nivel})`, Math.max(0, nivel - desde));
+  } else {
+    S(txt, m);
+    if (p.treinado) S('Treinado', 5);
+  }
+  L(base, 'Outros (somado à mão)', Number(p.outros) || 0);
+  for (const f of efeitosPassivos(ficha).fontesPericias || []) if (f.id === p.id) L(base, f.nome, f.valor);
+  if (p.id === 'luta' && temCarac(ficha, 'o-escolhido')) L(base, 'O Escolhido: Feitiçaria no acerto', bonusFeiticaria(ficha));
+  const sugerido = bonusPericia(ficha, p);
+  const combate = [];
+  for (const f of d?.combate?.fontesPericias || []) if (f.id === p.id) L(combate, f.nome, f.valor);
+  const extraCombate = d?.combate?.pericias?.[p.id] || 0;
+  return { base, manual: null, sugerido, combate, total: sugerido + extraCombate };
+}
 
 export function periciaPorId(ficha, id) {
   return ficha.pericias?.find((p) => p.id === id);
@@ -498,6 +545,7 @@ export function derivados(ficha) {
     cd: out.cd + ea.cd,
     atencao: out.atencao + ea.atencao + (ea.pericias.percepcao || 0),
     pericias: ea.pericias,
+    fontesPericias: ea.fontesPericias,
     acerto: ep.acerto + ea.acerto,
     dano: ep.dano + ea.dano,
     danoFisico: ep.danoFisico + ea.danoFisico,
@@ -577,7 +625,8 @@ function explicaStatus(x) {
   const fontes = (lista, fs, k, sufixo = '') => { for (const f of fs || []) L(lista, f.nome + sufixo, f[k] || 0); };
   const manualDe = (k) => (man[k] !== null && man[k] !== undefined && man[k] !== '' ? Number(man[k]) : null);
   const nomeRaca = [r.nome, sub.nome].filter(Boolean).join(' · ') || 'raça';
-  const maiorMental = M('int') >= M('sab') ? 'Int' : 'Sab';
+  const escolhido = temCarac(ficha, 'o-escolhido');
+  const maiorMental = escolhido ? 'Sab + Int, O Escolhido' : M('int') >= M('sab') ? 'Int' : 'Sab';
 
   // PV
   const pv = [];
@@ -596,13 +645,13 @@ function explicaStatus(x) {
   const pe = [];
   L(pe, 'PE base (todo ser)', PE_BASE);
   L(pe, `PE por nível da classe (${c.nome}: ${c.pePorNivel}) × Nv ${nivel}`, c.pePorNivel * nivel);
-  if (ficha.classe === 'mesclado') S(pe, `Mesclado: metade do maior mod. mental, mínimo 1 (${maiorMental} ${fmt(mental)} → ${peMesclado(mental)}) × Nv ${nivel}`, peMesclado(mental) * nivel);
-  if (ficha.classe === 'mago') L(pe, `Mago: maior mod. mental (${maiorMental} ${fmt(mental)}) × Nv ${nivel}`, mental * nivel);
+  if (ficha.classe === 'mesclado') S(pe, `Mesclado: metade do ${escolhido ? '' : 'maior '}mod. mental, mínimo 1 (${maiorMental} ${fmt(mental)} → ${peMesclado(mental)}) × Nv ${nivel}`, peMesclado(mental) * nivel);
+  if (ficha.classe === 'mago') L(pe, `Mago: ${escolhido ? '' : 'maior '}mod. mental (${maiorMental} ${fmt(mental)}) × Nv ${nivel}`, mental * nivel);
   L(pe, `PE da raça (${nomeRaca})`, (r.pe || 0) + (sub.pe || 0));
   L(pe, `PE por nível da raça (${x.peRacaNivel}) × Nv ${nivel}`, x.peRacaNivel * nivel);
   if (x.brancoSuperior) L(pe, 'Demônio Branco Superior', 10);
   if (r.peSomaMental) {
-    L(pe, `${r.nome}: maior mod. mental (${maiorMental})`, mental);
+    L(pe, `${r.nome}: ${escolhido ? '' : 'maior '}mod. mental (${maiorMental})`, mental);
     if (nivel >= 6) L(pe, `${r.nome} (Nv 6+): 2 × Nv ${nivel}`, 2 * nivel);
   }
   L(pe, 'Ajuste na aba Ajustes', Number(aj.pe) || 0);
@@ -630,7 +679,7 @@ function explicaStatus(x) {
   const rd = [];
   if (ficha.classe === 'lutador') { L(rd, 'Lutador: Nível', nivel); L(rd, `Lutador: mod. Des`, M('des')); L(rd, `Lutador: mod. Con`, M('con')); }
   if (ficha.classe === 'mesclado') L(rd, 'Mesclado: mod. Des', M('des'));
-  if (ficha.classe === 'mago' && nivel >= 4) L(rd, `Mago (Nv 4+): maior mod. mental (${maiorMental})`, mental);
+  if (ficha.classe === 'mago' && nivel >= 4) L(rd, `Mago (Nv 4+): ${escolhido ? '' : 'maior '}mod. mental (${maiorMental})`, mental);
   if (ficha.classe === 'desbravador' && nivel >= 4 && ficha.desbravadorDes) L(rd, 'Desbravador (Nv 4+): Nível', nivel);
   if (ficha.raca === 'gigante') { L(rd, 'Pele de Ferro (Gigante)', 5); L(rd, 'Pele de Ferro: Nível', nivel); L(rd, 'Pele de Ferro: mod. For', M('for')); }
   L(rd, `${nomeRaca}`, sub.rd || 0);
@@ -641,9 +690,12 @@ function explicaStatus(x) {
   const cd = [];
   L(cd, 'Base', 10);
   L(cd, mestreEm('vontade') ? `Nível × 3 (Mestre em Vontade)` : 'Nível × 2', (mestreEm('vontade') ? 3 : 2) * nivel);
-  S(cd, `Mod. ${NOME_ATR[x.cdA] || x.cdA}`, M(x.cdA));
-  S(cd, `Mod. ${NOME_ATR[x.cdB] || x.cdB}`, M(x.cdB));
-  if (ficha.classe === 'mesclado') L(cd, `Mesclado: maior mod. mental (${maiorMental})`, mental);
+  if (escolhido && ['int', 'sab'].includes(x.cdA) && ['int', 'sab'].includes(x.cdB)) S(cd, 'Mod. Sab + Int (O Escolhido)', M('int') + M('sab'));
+  else for (const a of [x.cdA, x.cdB]) {
+    const mental2 = escolhido && (a === 'int' || a === 'sab');
+    S(cd, mental2 ? `Mod. ${NOME_ATR[a]} → Sab + Int (O Escolhido)` : `Mod. ${NOME_ATR[a] || a}`, mental2 ? M('int') + M('sab') : M(a));
+  }
+  if (ficha.classe === 'mesclado') L(cd, `Mesclado: ${escolhido ? '' : 'maior '}mod. mental (${maiorMental})`, mental);
   if (ficha.classe === 'mago') { L(cd, 'Mago: mod. Int', M('int')); L(cd, 'Mago: mod. Sab', M('sab')); }
   if (ficha.classe === 'desbravador' && ficha.desbravadorInt) L(cd, 'Desbravador: mod. Int', M('int'));
   L(cd, 'Ajuste na aba Ajustes', Number(aj.cd) || 0);

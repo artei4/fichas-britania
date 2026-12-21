@@ -333,7 +333,7 @@ function danca(porAcerto, limite, comDefesa) {
 export const CHAVES_SOMA = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico', 'pePct', 'slots'];
 export const CHAVES_DANO = ['dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico'];
 export const CHAVES_STATUS = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'pePct'];
-export const VAZIO = () => ({ ...Object.fromEntries(CHAVES_SOMA.map((k) => [k, 0])), atributos: {}, pericias: {}, notas: [], fontesDano: [], fontesStatus: [] });
+export const VAZIO = () => ({ ...Object.fromEntries(CHAVES_SOMA.map((k) => [k, 0])), atributos: {}, pericias: {}, notas: [], fontesDano: [], fontesStatus: [], fontesPericias: [] });
 
 // Guarda de onde veio cada bônus de dano/crítico, para mostrar na aba Atributos.
 export function marcaFonte(nome, r) {
@@ -346,6 +346,11 @@ export function marcaFonte(nome, r) {
   for (const k of CHAVES_STATUS) if (Number(r[k])) st[k] = Number(r[k]);
   if (Number(r.pericias?.percepcao)) st.percepcao = Number(r.pericias.percepcao);
   if (Object.keys(st).length) r.fontesStatus = [...(r.fontesStatus || []), { nome, ...st }];
+  // E de onde veio cada bônus de perícia (o acerto entra na Luta), para mostrar o cálculo das perícias.
+  const per = { ...(r.pericias || {}) };
+  if (Number(r.acerto)) per.luta = (Number(per.luta) || 0) + Number(r.acerto);
+  const fp = Object.entries(per).filter(([, v]) => Number(v)).map(([id, v]) => ({ nome, id, valor: Number(v) }));
+  if (fp.length) r.fontesPericias = [...(r.fontesPericias || []), ...fp];
   return r;
 }
 
@@ -357,5 +362,6 @@ export function soma(a, b) {
   if (b.notas) a.notas.push(...b.notas);
   if (b.fontesDano) a.fontesDano.push(...b.fontesDano);
   if (b.fontesStatus) a.fontesStatus.push(...b.fontesStatus);
+  if (b.fontesPericias) a.fontesPericias.push(...b.fontesPericias);
   return a;
 }
