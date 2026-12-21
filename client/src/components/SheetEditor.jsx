@@ -598,7 +598,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <span className="stat-label">Iniciativa</span><span className="stat-val">🎲 {fmt(mod(valorAtributo(ficha, 'des')))}</span>
           </button>
         </div>
-        {(ativaveis.length > 0 || cb.notas.length > 0 || cb.acerto || cb.dano || cb.dados || cb.danoFisico || cb.danoParcial || cb.danoMagico || cb.margemCritica || cb.multCritico) && (
+        {(ativaveis.length > 0 || cb.notas.length > 0 || ficha.magias.some((m) => m.ativa && (m.bonus || []).length > 1) || cb.acerto || cb.dano || cb.dados || cb.danoFisico || cb.danoParcial || cb.danoMagico || cb.margemCritica || cb.multCritico) && (
           <div className="effects">
             {ativaveis.length > 0 && (
               <div className="effect-toggles">
@@ -607,6 +607,20 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 ))}
               </div>
             )}
+            {ficha.magias.filter((m) => m.ativa && (m.bonus || []).length > 1).map((m) => (
+              <div key={'b' + m.id} className="effect-toggle on magia-bonus-chips">
+                <strong className="small">{m.nome || 'Magia'}</strong>
+                <div className="chips">
+                  {m.bonus.map((b, i) => (
+                    <button key={i} type="button" className={'chip' + (b.ligado === false ? '' : ' on')} aria-pressed={b.ligado !== false}
+                      title={b.ligado === false ? 'Desligado: clique para somar' : 'Ligado: clique para tirar'}
+                      onClick={() => update((f) => ({ ...f, magias: f.magias.map((x) => (x.id === m.id ? { ...x, bonus: x.bonus.map((y, j) => (j === i ? { ...y, ligado: y.ligado === false } : y)) } : x)) }))}>
+                      {fmt(Number(b.valor) || 0)} {b.alvo?.startsWith('per:') ? (ficha.pericias.find((p) => p.id === b.alvo.slice(4))?.nome || b.alvo.slice(4)) : BONUS_MAGIA[b.alvo]}{b.quando ? ` · ${b.quando}` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
             {ficha.magias.filter((m) => m.ativa && m.acumula).map((m) => (
               <div key={m.id} className="effect-toggle on">
                 <strong className="small">{m.nome || 'Magia'}</strong>
@@ -1656,12 +1670,18 @@ function BonusMagia({ m, ficha, set }) {
           {m.acumula && <span className="tiny muted">bônus × {Math.max(1, Number(m.stacks) || 1)}</span>}
         </div>
       )}
+      {lista.length > 1 && <span className="tiny muted">Desligue os bônus que não valem do jeito que você usou a magia. Só os ligados somam na ficha.</span>}
       {lista.map((b, i) => (
-        <div key={i} className="field-row small">
+        <div key={i} className={'field-row small bonus-linha' + (b.ligado === false ? ' desligado' : '')}>
+          <label className="switch" title={b.ligado === false ? 'Desligado: não soma' : 'Ligado: soma quando a magia está ativa'}>
+            <input type="checkbox" checked={b.ligado !== false} aria-label="Bônus ligado" onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, ligado: e.target.checked } : x)))} />
+            <span>{b.ligado === false ? 'Desligado' : 'Ligado'}</span>
+          </label>
           <select aria-label="O que a magia soma" value={b.alvo} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, alvo: e.target.value } : x)))}>
             {opcoes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
           <input className="mini num" type="number" aria-label="Quanto soma" value={b.valor} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value) || 0 } : x)))} />
+          <input className="bonus-quando" aria-label="Quando vale" placeholder="Quando vale (ex.: forma de escudo)" value={b.quando || ''} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, quando: e.target.value } : x)))} />
           <button type="button" className="icon-btn" aria-label="Tirar bônus" onClick={() => setLista(lista.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}

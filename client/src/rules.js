@@ -264,6 +264,7 @@ export function bonusDaMagia(m) {
   const t = VAZIO();
   const n = stacksDaMagia(m);
   for (const b of m.bonus || []) {
+    if (b.ligado === false) continue; // bônus desligado (a magia foi usada de outra forma)
     const v = (Number(b.valor) || 0) * n;
     if (!v || !b.alvo) continue;
     if (b.alvo.startsWith('per:')) t.pericias[b.alvo.slice(4)] = (t.pericias[b.alvo.slice(4)] || 0) + v;
@@ -299,7 +300,7 @@ function efeitosAtivos(ficha, base) {
   for (const m of ficha.magias || []) {
     if (!m.ativa || !(m.bonus || []).length) continue;
     const b = bonusDaMagia(m);
-    const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo).map((x) => {
+    const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo && x.ligado !== false).map((x) => {
       const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
       return `${fmt(Number(x.valor) * stacksDaMagia(m))} ${nome}`;
     });
