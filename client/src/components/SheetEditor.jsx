@@ -5,7 +5,7 @@ import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
 import { d20Expr } from '../dice';
 import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
-  bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
+  bonusPericia, temCarac, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
   pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
   blocosDano, exprDano, criticoDaArma,
@@ -363,7 +363,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const raca = RACAS[ficha.raca];
   const tema = TEMAS_RACA[ficha.raca];
   const slots = slotsMagia(ficha);
-  const predestinado = (ficha.caracteristicas || []).some((c) => c.catalogo === 'predestinado-sangue');
+  const predestinado = temCarac(ficha, 'predestinado-sangue');
   const gastos = pontosGastos(ficha);
   const limite = limitePericiasTreinadas(ficha);
   const gratis = periciasGratisDaRaca(ficha);
