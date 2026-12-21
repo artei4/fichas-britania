@@ -2,10 +2,11 @@
 // - Passivos: valem sempre que a característica está na ficha (e entram no Nível de Poder).
 // - Ativáveis: só valem com "Ativar" ligado; mudam os valores de combate, não o Nível de Poder.
 //
-// Cada efeito recebe ctx = { nivel, M(attr), valor, opcao, base } e devolve modificadores:
+// Cada efeito recebe ctx = { nivel, M(attr), valor, opcao, base, nivelPego } e devolve modificadores:
 //   pv, pe, ca, rd, cd, atencao, atributos: {for: n}, pericias: {id: n},
 //   acerto, dano (fixo), dados (dados de dano extras), notas: [texto]
 // `base` (só nos ativáveis) traz os valores já calculados: pvMax, peMax, ca, rd, cd e pericia(id).
+// `passivo` (opcional, nos ativáveis) é a parte que vale sempre, mesmo desligado.
 
 const metade = (n) => Math.floor(n / 2);
 
@@ -124,6 +125,65 @@ export const EFEITOS = {
   // ---------- Restritas (só com permissão) ----------
   'poder-odio': poderDoOdio('Poder do Ódio'),
   'autoridade-ira': poderDoOdio('Autoridade da Ira'),
+
+  // ---------- O Escolhido e Rei Herói (restritas) ----------
+  // O Escolhido: Feitiçaria no acerto (Luta) e na CD fica em rules.js (bonusPericia e derivados).
+  'o-escolhido': {
+    efeito: ({ M }) => ({
+      slots: 1,
+      pericias: { feiticaria: M('sab') + M('int') },
+      notas: ['O Escolhido: +1 slot de magia, Sab + Int em Feitiçaria e Feitiçaria somada no acerto (Luta) e na CD. Ao vencer um inimigo de nível próximo ou maior, role 1d20 para tentar ganhar uma característica de Rei Herói.'],
+    }),
+  },
+  'ultimo-dragonico': {
+    efeito: ({ M }) => ({
+      rd: M('con'), acerto: M('sab'),
+      notas: ['Último Dragônico: + Con na RD e + Sab no acerto (já somados). Adicione a Resistência da afinidade escolhida pelo catálogo. Modo Selvagem como ação comum (buffs da forma bestial sem perder os da humanoide); ao entrar, teste de Vontade contra a sua CD: se falhar, 2 turnos controlado pelo Mestre.'],
+    }),
+  },
+  'rei-heroi': {
+    ativavel: { rotulo: 'Em combate', valor: 'Inimigos', padrao: () => 1 },
+    passivo: () => ({ notas: ['Rei Herói: mestre em uma perícia que você possua (menos Luta). Perdeu um teste de Vontade: pague 2 PE e role de novo com vantagem (não acumula). Imune a Sugar Alma.'] }),
+    efeito: ({ valor }) => {
+      const n = Math.max(0, Number(valor) || 0);
+      return { dados: n, notas: [`Rei Herói: +${n} dado(s) de dano (1 por inimigo enfrentado).`] };
+    },
+  },
+  'forca-incomparavel': {
+    // +1 de Força ao pegar e +1 a cada dois níveis subidos depois disso (pode passar de 30, até 35).
+    efeito: ({ nivel, nivelPego }) => {
+      const desde = Math.max(1, Number(nivelPego) || nivel);
+      const forca = 1 + metade(Math.max(0, nivel - desde));
+      return {
+        atributos: { for: forca },
+        notas: [`Força Incomparável: +${forca} de Força (limite 35). Testes que usam Des podem usar o dobro da For; testes de For e Con somam o dobro do modificador (o triplo se já somavam o dobro). Ganha um estilo de luta se não tiver. Imune a Purificar Alma.`],
+      };
+    },
+  },
+  'domador-magia': {
+    efeito: () => ({
+      slots: 1, pePct: 1 / 3,
+      notas: ['Domador de Magia: +1 slot de magia e +⅓ de PE (já somados). Duas magias à sua escolha custam 2 PE a menos (mantêm Nível de Custo e Cálculo de Magia). Uma vez por sessão: uma magia de ação comum a mais no turno (totalmente mágica). Imune a Ler Mente.'],
+    }),
+  },
+  'raizes-fortes': {
+    ativavel: { rotulo: 'Em floresta, montanha ou lago' },
+    passivo: ({ nivel }) => ({ rd: nivel, notas: [`Raízes Fortes: +${nivel} de RD (já somado). Magias da Natureza custam 1 PE a menos, com efeito 1 nível acima, e você tem +1 ação comum só para elas.`] }),
+    efeito: () => ({ pe: 10, pericias: { feiticaria: 10 }, notas: ['Raízes Fortes: +10 PE e +10 em Feitiçaria (floresta, montanha ou lago).'] }),
+  },
+  'lider-louvado': {
+    efeito: () => ({ notas: ['Líder Louvado: uma vez por descanso longo, troque 1 Status com cada liderado que te aceita como líder (destroca no próximo descanso longo). Imune a Sugar Sangue.'] }),
+  },
+  'aura-rei': {
+    efeito: ({ nivel, nivelPego }) => {
+      const desde = Math.max(1, Number(nivelPego) || nivel);
+      const porNivel = Math.max(0, nivel - desde);
+      return {
+        pe: porNivel, pePct: 0.3, margemCritica: 1,
+        notas: [`Aura de Rei: +30% de PE${porNivel ? ` e +${porNivel} PE dos níveis subidos` : ''} (já somados), margem de crítico −1. Imune a Desastre.`],
+      };
+    },
+  },
 
   // ---------- Dragônico ----------
   formas: {
@@ -262,7 +322,8 @@ function danca(porAcerto, limite, comDefesa) {
 
 // Chaves numéricas que se somam. `dano` vale para os três tipos; danoFisico/danoParcial/danoMagico só para o seu.
 // margemCritica: quanto a margem de crítico das armas diminui; multCritico: quanto o multiplicador aumenta.
-export const CHAVES_SOMA = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico'];
+// pePct: fração do PE total somada no fim (ex.: 0.3 = +30%); slots: slots de magia extras.
+export const CHAVES_SOMA = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico', 'pePct', 'slots'];
 export const CHAVES_DANO = ['dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico'];
 export const VAZIO = () => ({ ...Object.fromEntries(CHAVES_SOMA.map((k) => [k, 0])), atributos: {}, pericias: {}, notas: [], fontesDano: [] });
 

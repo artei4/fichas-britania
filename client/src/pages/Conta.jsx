@@ -211,7 +211,7 @@ function CatalogoRestrito() {
           {dados.fixas.map((x) => (
             <li key={x.id} className="restrita-item">
               <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria} (fixa)</span></span>
-              {quemVe(x)}
+              {x.ligadaA ? <div className="quem-ve small"><span className="muted">Segue a permissão de “{x.ligadaA}”: quem vê “{x.ligadaA}” vê esta também.</span></div> : quemVe(x)}
             </li>
           ))}
         </ul>
