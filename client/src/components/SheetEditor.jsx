@@ -816,7 +816,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.{ficha.raca === 'dragonico' && ' Cada bafo com elemento (ex.: Bafo de Fogo) fica na aba Magias.'}{' '}
             Evoluções com o mesmo nome (v3, v6) contam uma vez só.
           </p>
-          <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({ ...f, caracteristicas: [...f.caracteristicas, { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse }] }))} />
+          <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({
+            ...f,
+            // Características que substituem outra (ex.: Aura de Rei no lugar de O Escolhido) tiram a antiga da ficha.
+            // Características que deixam uma perícia em mestre (ex.: Predestinado pelo Sangue → Reflexo).
+            pericias: (f.pericias || []).map((p) => ((x.mestreEm || []).includes(p.id) && !p.mestre ? { ...p, treinado: true, mestre: true, nivelMestre: Math.max(1, Number(f.nivel) || 1) } : p)),
+            caracteristicas: [...f.caracteristicas.filter((c) => !x.substitui || c.catalogo !== x.substitui), { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse, nivelPego: Math.max(1, Number(f.nivel) || 1) }],
+          }))} />
           <div className="tabs-escala" role="tablist" aria-label="Escala das características">
             {[{ id: 'todas', nome: 'Todas', tipos: null }, ...ESCALAS_CARACTERISTICA].map((e) => {
               const n = e.tipos ? ficha.caracteristicas.filter((c) => e.tipos.includes(tipoEfetivo(c))).length : ficha.caracteristicas.length;
@@ -1070,7 +1076,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               })}
             </div>
             <p className="tiny muted">
-              {slots.branco ? 'Demônio Branco: no máximo 1 Magia Derivada.' : `${SLOTS_INICIAIS} iniciais + ${slots.porNivel} por nível par${slots.racial ? ` + ${slots.racial} da raça` : ''}${slots.ajuste ? ` ${fmt(slots.ajuste)} de ajuste` : ''}`}
+              {slots.branco ? 'Demônio Branco: no máximo 1 Magia Derivada.' : `${SLOTS_INICIAIS} iniciais + ${slots.porNivel} por nível par${slots.racial ? ` + ${slots.racial} da raça` : ''}${slots.slotsCarac ? ` + ${slots.slotsCarac} de características` : ''}${slots.ajuste ? ` ${fmt(slots.ajuste)} de ajuste` : ''}`}
               {' · '}No nível {slots.proximoNivel} você ganha {slots.ganhoProximo === 2 ? 'mais 2 slots' : 'mais 1 slot'}.
             </p>
             <div className="field-row small">
@@ -1331,8 +1337,13 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
   const [tipos, setTipos] = useState({});
   const tem = new Set((ficha.caracteristicas || []).map((c) => c.catalogo).filter(Boolean));
   const q = busca.trim().toLowerCase();
+  // Substituídas (ex.: O Escolhido depois de pegar a Aura de Rei) não voltam a aparecer.
+  const substituidas = new Set(catalogo.filter((k) => k.substitui && tem.has(k.id)).map((k) => k.substitui));
+  // Pré-requisitos do catálogo restrito (ex.: Aura de Rei pede todas as outras de Rei Herói na ficha).
+  const faltam = (x) => (x.requer || []).filter((id) => !tem.has(id)).map((id) => catalogo.find((k) => k.id === id)?.nome || id);
   const lista = catalogo.filter((x) => {
     if (tem.has(x.id) && !x.repetivel) return false;
+    if (substituidas.has(x.id)) return false;
     // Variações elementais (Maré Dracônica): pegou uma, as outras só depois do nível 8.
     if (x.grupo && Number(ficha.nivel) < 8 && catalogo.some((k) => k.grupo === x.grupo && k.id !== x.id && tem.has(k.id))) return false;
     if (q) return (x.nome + ' ' + x.categoria + ' ' + x.descricao).toLowerCase().includes(q);
@@ -1375,6 +1386,11 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
                 <input style={{ width: 150 }} aria-label={x.pedeTipo} placeholder={x.pedeTipo + ' (ex.: Fogo)'} value={tipos[x.id] || ''} onChange={(e) => setTipos({ ...tipos, [x.id]: e.target.value })} />
                 <button className="btn small" disabled={!(tipos[x.id] || '').trim()}>Adicionar</button>
               </form>
+            ) : faltam(x).length ? (
+              <span className="tiny muted" style={{ maxWidth: 220 }}>
+                <button className="btn small" disabled title="Pegue as características que faltam primeiro">Adicionar</button>
+                <br />Falta na ficha: {faltam(x).join(', ')}.
+              </span>
             ) : (
               <button className="btn small" onClick={() => onAdd(x)}>Adicionar</button>
             )}

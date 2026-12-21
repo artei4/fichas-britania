@@ -207,7 +207,10 @@ app.get('/api/catalogo/bencaos', requireAuth, async (req, res) => {
   const minhas = new Set(acessos.filter((a) => Number(a.user_id) === Number(req.user.id)).map((a) => a.carac_id));
   const exclusivas = new Set(acessos.map((a) => a.carac_id));
   const geral = await podeVerBencaos(req.user);
-  res.json(todas.filter((c) => minhas.has(c.id) || (geral && !exclusivas.has(c.id))));
+  const ve = (c) => minhas.has(c.id) || (geral && !exclusivas.has(c.id));
+  // As ligadas (ex.: as de Rei Herói) não têm permissão própria: seguem a característica a que estão ligadas.
+  const visiveis = new Set(todas.filter((c) => !c.ligadaA && ve(c)).map((c) => c.id));
+  res.json(todas.filter((c) => (c.ligadaA ? visiveis.has(c.ligadaA) : visiveis.has(c.id))));
 });
 app.get('/api/admin/catalogo-acesso', requireAuth, requireAdmin, async (_req, res) => {
   res.json(await db.all('SELECT a.carac_id, u.id AS user_id, u.username FROM catalogo_acesso a JOIN users u ON u.id = a.user_id ORDER BY lower(u.username)'));
@@ -216,6 +219,11 @@ app.put('/api/admin/catalogo-acesso', requireAuth, requireAdmin, async (req, res
   const caracId = String(req.body.caracId || '');
   const existe = BENCAOS.some((c) => c.id === caracId) || (await restritasDoBanco()).some((c) => c.id === caracId);
   if (!existe) return res.status(404).json({ error: 'Característica não encontrada.' });
+  const ligada = BENCAOS.find((c) => c.id === caracId)?.ligadaA;
+  if (ligada) {
+    const mae = BENCAOS.find((c) => c.id === ligada)?.nome || ligada;
+    return res.status(400).json({ error: `Essa característica segue a permissão de “${mae}”: libere “${mae}” para a pessoa.` });
+  }
   const nome = String(req.body.username || '').trim().toLowerCase();
   const u = await db.get('SELECT id, username FROM users WHERE lower(username) = ?', [nome]);
   if (!u) return res.status(404).json({ error: 'Não achei nenhuma conta com esse nome de usuário.' });
@@ -231,7 +239,7 @@ const restritasDoBanco = async () =>
   }));
 app.get('/api/admin/catalogo-restrito', requireAuth, requireAdmin, async (_req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  res.json({ fixas: BENCAOS.map(({ id, nome, tipo, categoria }) => ({ id, nome, tipo, categoria })), manuais: await restritasDoBanco() });
+  res.json({ fixas: BENCAOS.map(({ id, nome, tipo, categoria, ligadaA }) => ({ id, nome, tipo, categoria, ligadaA: ligadaA && (BENCAOS.find((c) => c.id === ligadaA)?.nome || ligadaA) })), manuais: await restritasDoBanco() });
 });
 app.post('/api/admin/catalogo-restrito', requireAuth, requireAdmin, async (req, res) => {
   const nome = String(req.body.nome || '').trim().slice(0, 120);

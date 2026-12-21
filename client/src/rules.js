@@ -245,7 +245,10 @@ export function efeitosPassivos(ficha) {
   const ctx = ctxEfeitos(ficha);
   for (const c of ficha.caracteristicas || []) {
     const e = efeitoDe(c);
-    if (e && !e.ativavel && !superadaPorEvolucao(ficha, c)) soma(total, marcaFonte(c.nome || 'Característica', e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao })));
+    if (!e || superadaPorEvolucao(ficha, c)) continue;
+    const cx = { ...ctx, valor: c.valor, opcao: c.opcao, nivelPego: c.nivelPego };
+    if (!e.ativavel) soma(total, marcaFonte(c.nome || 'Característica', e.efeito(cx)));
+    else if (e.passivo) soma(total, marcaFonte(c.nome || 'Característica', e.passivo(cx)));
   }
   acertoEmLuta(total);
   cachePassivos.set(ficha, total);
@@ -280,7 +283,7 @@ function efeitosAtivos(ficha, base) {
     const e = efeitoDe(c);
     if (e?.ativavel && c.ativo && !superadaPorEvolucao(ficha, c)) {
       const valor = c.valor ?? e.ativavel.padrao?.(base);
-      soma(total, marcaFonte(`${c.nome || 'Característica'} (ativa)`, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base })));
+      soma(total, marcaFonte(`${c.nome || 'Característica'} (ativa)`, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base, nivelPego: c.nivelPego })));
     }
   }
   // Itens equipados com bônus.
@@ -327,16 +330,23 @@ export function pontosGastos(ficha) {
 // Valor total de uma perícia.
 // Sem treino: mod. Treinado: mod + 5. Mestre: 2×mod + 8 + (nível atual − nível em que virou mestre).
 export function bonusPericia(ficha, p) {
-  const m = mod(valorAtributo(ficha, p.atributo));
+  // Predestinado pelo Sangue: perícias de Destreza usam a Força e somam o dobro do modificador
+  // (no mestre, que já soma o dobro, continua o dobro).
+  const predestinado = p.atributo === 'des' && temCarac(ficha, 'predestinado-sangue');
+  const m = predestinado ? mod(valorAtributo(ficha, 'for')) * (p.mestre ? 1 : 2) : mod(valorAtributo(ficha, p.atributo));
   const outros = Number(p.outros) || 0;
   const ef = efeitosPassivos(ficha).pericias[p.id] || 0;
+  // O Escolhido: Feitiçaria somada no acerto (Luta).
+  const escolhido = p.id === 'luta' && temCarac(ficha, 'o-escolhido') ? bonusFeiticaria(ficha) : 0;
   if (p.mestre) {
     const desde = Number(p.nivelMestre ?? ficha.nivel) || 0;
-    return 2 * m + 8 + Math.max(0, (Number(ficha.nivel) || 1) - desde) + outros + ef;
+    return 2 * m + 8 + Math.max(0, (Number(ficha.nivel) || 1) - desde) + outros + ef + escolhido;
   }
-  if (p.treinado) return m + 5 + outros + ef;
-  return m + outros + ef;
+  if (p.treinado) return m + 5 + outros + ef + escolhido;
+  return m + outros + ef + escolhido;
 }
+const temCarac = (ficha, id) => (ficha.caracteristicas || []).some((x) => x.catalogo === id);
+const bonusFeiticaria = (ficha) => bonusPericia(ficha, periciaPorId(ficha, 'feiticaria') || { id: 'feiticaria', atributo: 'sab' });
 
 export function periciaPorId(ficha, id) {
   return ficha.pericias?.find((p) => p.id === id);
@@ -436,6 +446,10 @@ export function derivados(ficha) {
   // Efeitos passivos das características
   const ep = efeitosPassivos(ficha);
   pv += ep.pv; pe += ep.pe; ca += ep.ca; rd += ep.rd; cd += ep.cd;
+  // Aumentos em porcentagem do PE total (Aura de Rei +30%, Domador de Magia +⅓), por cima de tudo.
+  if (ep.pePct) pe += Math.floor(pe * ep.pePct);
+  // O Escolhido: Feitiçaria somada na CD.
+  if (temCarac(ficha, 'o-escolhido')) cd += bonusFeiticaria(ficha);
 
   const man = ficha.manual || {};
   const pick = (k, val) => (man[k] !== null && man[k] !== undefined && man[k] !== '' ? Number(man[k]) : val);
@@ -595,14 +609,16 @@ export function slotsMagia(ficha) {
   const ajuste = Number(ficha.ajustes?.slots) || 0;
   // Itens equipados que dão slots de magia (ex.: Anel da Solidão Eterna).
   const slotsItens = (ficha.itens || []).filter((i) => i.equipado).reduce((t, i) => t + (i.bonus || []).filter((b) => b.alvo === 'slots').reduce((u, b) => u + (Number(b.valor) || 0), 0), 0);
-  let total = SLOTS_INICIAIS + porNivel + racial + ajuste + slotsItens;
+  // Características que dão slots (O Escolhido, Domador de Magia).
+  const slotsCarac = efeitosPassivos(ficha).slots || 0;
+  let total = SLOTS_INICIAIS + porNivel + racial + ajuste + slotsItens + slotsCarac;
   const branco = ficha.raca === 'demonio' && ficha.subtipo === 'branco';
   if (branco) total = Math.min(total, 1);
   const melhorias = Math.max(0, Number(ficha.slotsMelhoria) || 0);
   const magias = (ficha.magias || []).filter((m) => !m.racial).length;
   const proximoNivel = nivel % 2 === 0 ? nivel + 2 : nivel + 1;
   const ganhoProximo = ficha.raca === 'fada' && proximoNivel >= 6 ? 2 : 1;
-  return { total, porNivel, racial, ajuste, slotsItens, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
+  return { total, porNivel, racial, ajuste, slotsItens, slotsCarac, branco, melhorias, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
 }
 
 // Custo máximo de uma magia NOVA criada num slot: máximo − 1 (Magos podem criar já no máximo).
@@ -630,8 +646,11 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
   } else {
     // Depois do nível 1: só avisa se algum atributo passar do limite (30, ou o que a ficha definir).
     const lim = Math.max(MAX_ATRIBUTO, Number(ficha.limiteAtributo) || MAX_ATRIBUTO);
-    const acima = ATRIBUTOS.filter((a) => valorBruto(ficha, a.id) > lim).map((a) => a.nome);
+    // Força Incomparável: a Força pode ir até 35.
+    const forca35 = temCarac(ficha, 'forca-incomparavel');
+    const acima = ATRIBUTOS.filter((a) => valorBruto(ficha, a.id) > lim && !(forca35 && a.id === 'for')).map((a) => a.nome);
     if (acima.length) out.push({ aba: 'atributos', texto: `${acima.join(', ')} passa${acima.length > 1 ? 'm' : ''} do limite de ${lim}.` });
+    if (forca35 && valorAtributo(ficha, 'for') > Math.max(lim, 35)) out.push({ aba: 'atributos', texto: `Força passa do limite de ${Math.max(lim, 35)} (Força Incomparável).` });
   }
   const gratis = periciasGratisDaRaca(ficha);
   const escolhidas = (ficha.pericias || []).filter((p) => (p.treinado || p.mestre) && !gratis.includes(p.id)).length;
