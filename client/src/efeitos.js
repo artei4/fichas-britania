@@ -162,8 +162,8 @@ export const EFEITOS = {
   },
   'domador-magia': {
     efeito: () => ({
-      slots: 1, pePct: 1 / 3,
-      notas: ['Domador de Magia: +1 slot de magia e +⅓ de PE (já somados). Duas magias à sua escolha custam 2 PE a menos ao usar (ligue o bloco do Domador na aba Magias; mantêm Nível de Custo e Cálculo de Magia). Uma vez por sessão: uma magia de ação comum a mais no turno (totalmente mágica). Imune a Ler Mente.'],
+      slots: 1,
+      notas: ['Domador de Magia: +1 slot de magia e +⅓ do PE máximo do nível em que foi pego (já somados; não cresce depois). Duas magias à sua escolha custam 2 PE a menos ao usar (ligue o bloco do Domador na aba Magias; mantêm Nível de Custo e Cálculo de Magia). Uma vez por sessão: uma magia de ação comum a mais no turno (totalmente mágica). Imune a Ler Mente.'],
     }),
   },
   'raizes-fortes': {
