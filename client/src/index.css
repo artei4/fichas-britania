@@ -390,6 +390,16 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .effect-toggle.on { border-color: var(--accent); background: color-mix(in srgb, var(--pale) 70%, var(--panel)); }
 .effect-toggle label { display: inline-flex; align-items: center; gap: .4rem; margin: 0; }
 .effect-sums { display: flex; gap: .4rem; flex-wrap: wrap; }
+.danos { margin-top: 1.2rem; }
+.dano-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin: .4rem 0 1rem; }
+.dano-bloco .attr-name { font-weight: 600; text-align: center; }
+.dano-bloco label.tiny input { width: 72px; }
+.dano-bloco select.mini { min-height: 32px; }
+.dano-conta { list-style: none; margin: 0; padding: 0; text-align: center; color: var(--text); }
+.dano-conta li { line-height: 1.35; }
+.badge.buffed { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 900px) { .dano-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 420px) { .dano-grid { grid-template-columns: 1fr; } }
 .effect-notes { margin: 0; padding-left: 1.1rem; color: var(--muted); }
 .stat.buffed { border-color: var(--accent); }
 .stat.buffed .stat-val { color: var(--accent); }

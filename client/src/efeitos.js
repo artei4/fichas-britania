@@ -260,13 +260,27 @@ function danca(porAcerto, limite, comDefesa) {
   };
 }
 
-export const VAZIO = () => ({ pv: 0, pe: 0, ca: 0, rd: 0, cd: 0, atencao: 0, atributos: {}, pericias: {}, acerto: 0, dano: 0, dados: 0, notas: [] });
+// Chaves numéricas que se somam. `dano` vale para os três tipos; danoFisico/danoParcial/danoMagico só para o seu.
+// margemCritica: quanto a margem de crítico das armas diminui; multCritico: quanto o multiplicador aumenta.
+export const CHAVES_SOMA = ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico'];
+export const CHAVES_DANO = ['dano', 'danoFisico', 'danoParcial', 'danoMagico', 'dados', 'margemCritica', 'multCritico'];
+export const VAZIO = () => ({ ...Object.fromEntries(CHAVES_SOMA.map((k) => [k, 0])), atributos: {}, pericias: {}, notas: [], fontesDano: [] });
+
+// Guarda de onde veio cada bônus de dano/crítico, para mostrar na aba Atributos.
+export function marcaFonte(nome, r) {
+  if (!r) return r;
+  const v = {};
+  for (const k of CHAVES_DANO) if (Number(r[k])) v[k] = Number(r[k]);
+  if (Object.keys(v).length) r.fontesDano = [...(r.fontesDano || []), { nome, ...v }];
+  return r;
+}
 
 export function soma(a, b) {
   if (!b) return a;
-  for (const k of ['pv', 'pe', 'ca', 'rd', 'cd', 'atencao', 'acerto', 'dano', 'dados']) a[k] += Number(b[k]) || 0;
+  for (const k of CHAVES_SOMA) a[k] += Number(b[k]) || 0;
   for (const k in b.atributos || {}) a.atributos[k] = (a.atributos[k] || 0) + b.atributos[k];
   for (const k in b.pericias || {}) a.pericias[k] = (a.pericias[k] || 0) + b.pericias[k];
   if (b.notas) a.notas.push(...b.notas);
+  if (b.fontesDano) a.fontesDano.push(...b.fontesDano);
   return a;
 }
