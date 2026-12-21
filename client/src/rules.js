@@ -1,5 +1,5 @@
 import { ehBencao, CARACTERISTICAS } from './catalogo.js';
-import { EFEITOS, VAZIO, soma } from './efeitos.js';
+import { EFEITOS, VAZIO, soma, marcaFonte } from './efeitos.js';
 
 // Regras do sistema de Britânia, tiradas do livro de regras do grupo.
 // Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
@@ -245,7 +245,7 @@ export function efeitosPassivos(ficha) {
   const ctx = ctxEfeitos(ficha);
   for (const c of ficha.caracteristicas || []) {
     const e = efeitoDe(c);
-    if (e && !e.ativavel && !superadaPorEvolucao(ficha, c)) soma(total, e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao }));
+    if (e && !e.ativavel && !superadaPorEvolucao(ficha, c)) soma(total, marcaFonte(c.nome || 'Característica', e.efeito({ ...ctx, valor: c.valor, opcao: c.opcao })));
   }
   acertoEmLuta(total);
   cachePassivos.set(ficha, total);
@@ -253,7 +253,9 @@ export function efeitosPassivos(ficha) {
 }
 // O que uma magia ativa pode somar na ficha.
 export const BONUS_MAGIA = {
-  acerto: 'Luta (acerto)', dano: 'Dano', dados: 'Dados de dano', rd: 'RD', ca: 'Defesa (CA)',
+  acerto: 'Luta (acerto)', dano: 'Dano (todos os tipos)', danoFisico: 'Dano físico', danoParcial: 'Dano parcialmente mágico',
+  danoMagico: 'Dano mágico', dados: 'Dados de dano', margemCritica: 'Margem de crítico (diminui)', multCritico: 'Multiplicador de crítico',
+  rd: 'RD', ca: 'Defesa (CA)',
   pv: 'Vida (PV máx.)', pe: 'PE máx.', cd: 'CD', atencao: 'Atenção',
 };
 // Magias que acumulam (stacks): o bônus é multiplicado pelo número de stacks.
@@ -262,6 +264,7 @@ export function bonusDaMagia(m) {
   const t = VAZIO();
   const n = stacksDaMagia(m);
   for (const b of m.bonus || []) {
+    if (b.ligado === false) continue; // bônus desligado (a magia foi usada de outra forma)
     const v = (Number(b.valor) || 0) * n;
     if (!v || !b.alvo) continue;
     if (b.alvo.startsWith('per:')) t.pericias[b.alvo.slice(4)] = (t.pericias[b.alvo.slice(4)] || 0) + v;
@@ -277,7 +280,7 @@ function efeitosAtivos(ficha, base) {
     const e = efeitoDe(c);
     if (e?.ativavel && c.ativo && !superadaPorEvolucao(ficha, c)) {
       const valor = c.valor ?? e.ativavel.padrao?.(base);
-      soma(total, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base }));
+      soma(total, marcaFonte(`${c.nome || 'Característica'} (ativa)`, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base })));
     }
   }
   // Itens equipados com bônus.
@@ -291,19 +294,19 @@ function efeitosAtivos(ficha, base) {
     if (partes.length) b.notas.push(`${it.nome || 'Item'} (equipado): ${partes.join(', ')}.`);
     if (it.especial === 'anel-solidao' && it.sozinho) b.notas.push(`${it.nome}: sozinho, sua Afinidade das Trevas vira Afinidade Superior das Trevas.`);
 
-    soma(total, b);
+    soma(total, marcaFonte(`${it.nome || 'Item'} (equipado)`, b));
   }
   // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).
   for (const m of ficha.magias || []) {
     if (!m.ativa || !(m.bonus || []).length) continue;
     const b = bonusDaMagia(m);
-    const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo).map((x) => {
+    const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo && x.ligado !== false).map((x) => {
       const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
       return `${fmt(Number(x.valor) * stacksDaMagia(m))} ${nome}`;
     });
     const st = m.acumula ? `, ${stacksDaMagia(m)} stack(s)` : '';
     if (partes.length) b.notas.push(`${m.nome || 'Magia'} (ativa${st}): ${partes.join(', ')}.`);
-    soma(total, b);
+    soma(total, marcaFonte(`${m.nome || 'Magia'} (magia ativa)`, b));
   }
   // Lua cheia do Anel da Solidão Eterna: metade do PE máximo do momento (já com os outros efeitos ligados).
   const anel = (ficha.itens || []).find((it) => it.equipado && it.especial === 'anel-solidao' && it.luaCheia);
@@ -470,7 +473,13 @@ export function derivados(ficha) {
     pericias: ea.pericias,
     acerto: ep.acerto + ea.acerto,
     dano: ep.dano + ea.dano,
+    danoFisico: ep.danoFisico + ea.danoFisico,
+    danoParcial: ep.danoParcial + ea.danoParcial,
+    danoMagico: ep.danoMagico + ea.danoMagico,
     dados: ep.dados + ea.dados,
+    margemCritica: ep.margemCritica + ea.margemCritica,
+    multCritico: ep.multCritico + ea.multCritico,
+    fontesDano: [...ep.fontesDano, ...ea.fontesDano],
     notas: [
       ...(mestreEm('vontade') ? [`Mestre em Vontade: nível ×3 na CD (+${nivel}).`] : []),
       ...(mestreEm('reflexo') ? ['Mestre em Reflexo: você tem uma Reação adicional.'] : []),
@@ -727,4 +736,53 @@ export const fmtMetros = (n) => String(n).replace('.', ',') + 'm';
 export const NIVEL_MAX_INFERIOR = 4;
 export function podeEvoluirSuperior(ficha) {
   return ficha.raca === 'demonio' && (ficha.classificacao || 'inferior') === 'inferior' && Number(ficha.nivel) >= NIVEL_MAX_INFERIOR && !!ficha.preSuperior;
+}
+
+// ---------- Blocos de dano (aba Atributos) ----------
+// Três tipos de dano; cada um soma o mod. de um atributo escolhido pelo jogador,
+// o bônus de dano geral (vale para todos), o bônus só daquele tipo e um valor extra manual.
+export const TIPOS_DANO = [
+  { id: 'fisico', nome: 'Dano físico', chave: 'danoFisico', atributo: 'for' },
+  { id: 'parcial', nome: 'Dano parcialmente mágico', chave: 'danoParcial', atributo: 'des' },
+  { id: 'magico', nome: 'Dano mágico', chave: 'danoMagico', atributo: 'int' },
+];
+export function blocosDano(ficha, d) {
+  const cb = d.combate;
+  const cfg = ficha.danos || {};
+  const tipos = TIPOS_DANO.map((t) => {
+    const c = cfg[t.id] || {};
+    const atributo = ATRIBUTOS.some((a) => a.id === c.atributo) ? c.atributo : t.atributo;
+    const modAttr = mod(valorAtributo(ficha, atributo));
+    const geral = cb.dano || 0;
+    const proprio = cb[t.chave] || 0;
+    const outros = Number(c.outros) || 0;
+    const fontes = cb.fontesDano.filter((f) => f.dano || f[t.chave]).map((f) => ({ nome: f.nome, valor: (f.dano || 0) + (f[t.chave] || 0) }));
+    return { ...t, atributo, mod: modAttr, geral, proprio, outros, dado: c.dado || '', fontes, total: modAttr + geral + proprio + outros };
+  });
+  const dadosOutros = Number(cfg.dadosOutros) || 0;
+  const dados = {
+    efeitos: cb.dados || 0,
+    outros: dadosOutros,
+    total: (cb.dados || 0) + dadosOutros,
+    fontes: cb.fontesDano.filter((f) => f.dados).map((f) => ({ nome: f.nome, valor: f.dados })),
+  };
+  return { tipos, dados };
+}
+// "1d10" + 2 dados extras → "3d10"; depois soma o bônus fixo.
+export function exprDano(dado, extras, bonus) {
+  let base = String(dado || '').replace(/\s+/g, '');
+  const m = base.match(/^(\d*)d(\d+)(.*)$/i);
+  if (m && extras) base = `${Math.max(1, Number(m[1] || 1) + extras)}d${m[2]}${m[3]}`;
+  return base + (bonus ? fmt(bonus) : '');
+}
+
+// ---------- Crítico das armas ----------
+// Margem: o menor número do d20 que já é crítico (20 = só no 20). Bônus de magias/itens diminuem a margem
+// e aumentam o multiplicador. A margem nunca passa de 2 (1 natural nunca é crítico).
+export function criticoDaArma(arma, cb) {
+  const margemBase = Math.min(20, Math.max(2, Number(arma.margemCritica) || 20));
+  const multBase = Math.max(1, Number(arma.multCritico) || 2);
+  const margem = Math.min(20, Math.max(2, margemBase - (cb?.margemCritica || 0)));
+  const mult = Math.max(1, multBase + (cb?.multCritico || 0));
+  return { margemBase, multBase, margem, mult, texto: `${margem < 20 ? `${margem}–20` : '20'} / ×${mult}` };
 }

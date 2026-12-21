@@ -7,6 +7,7 @@ import {
   bonusPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
   pendencias, tipoEfetivo, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  blocosDano, exprDano, criticoDaArma,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
 
@@ -597,7 +598,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <span className="stat-label">Iniciativa</span><span className="stat-val">🎲 {fmt(mod(valorAtributo(ficha, 'des')))}</span>
           </button>
         </div>
-        {(ativaveis.length > 0 || cb.notas.length > 0 || cb.acerto || cb.dano || cb.dados) && (
+        {(ativaveis.length > 0 || cb.notas.length > 0 || ficha.magias.some((m) => m.ativa && (m.bonus || []).length > 1) || cb.acerto || cb.dano || cb.dados || cb.danoFisico || cb.danoParcial || cb.danoMagico || cb.margemCritica || cb.multCritico) && (
           <div className="effects">
             {ativaveis.length > 0 && (
               <div className="effect-toggles">
@@ -606,6 +607,20 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 ))}
               </div>
             )}
+            {ficha.magias.filter((m) => m.ativa && (m.bonus || []).length > 1).map((m) => (
+              <div key={'b' + m.id} className="effect-toggle on magia-bonus-chips">
+                <strong className="small">{m.nome || 'Magia'}</strong>
+                <div className="chips">
+                  {m.bonus.map((b, i) => (
+                    <button key={i} type="button" className={'chip' + (b.ligado === false ? '' : ' on')} aria-pressed={b.ligado !== false}
+                      title={b.ligado === false ? 'Desligado: clique para somar' : 'Ligado: clique para tirar'}
+                      onClick={() => update((f) => ({ ...f, magias: f.magias.map((x) => (x.id === m.id ? { ...x, bonus: x.bonus.map((y, j) => (j === i ? { ...y, ligado: y.ligado === false } : y)) } : x)) }))}>
+                      {fmt(Number(b.valor) || 0)} {b.alvo?.startsWith('per:') ? (ficha.pericias.find((p) => p.id === b.alvo.slice(4))?.nome || b.alvo.slice(4)) : BONUS_MAGIA[b.alvo]}{b.quando ? ` · ${b.quando}` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
             {ficha.magias.filter((m) => m.ativa && m.acumula).map((m) => (
               <div key={m.id} className="effect-toggle on">
                 <strong className="small">{m.nome || 'Magia'}</strong>
@@ -616,11 +631,16 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 </div>
               </div>
             ))}
-            {(cb.acerto || cb.dano || cb.dados) ? (
+            {(cb.acerto || cb.dano || cb.dados || cb.danoFisico || cb.danoParcial || cb.danoMagico || cb.margemCritica || cb.multCritico) ? (
               <div className="effect-sums small">
                 {cb.acerto ? <span className="badge">Luta (acerto) {fmt(cb.acerto)}</span> : null}
                 {cb.dano ? <span className="badge">Dano {fmt(cb.dano)}</span> : null}
                 {cb.dados ? <span className="badge">+{cb.dados} dado(s) de dano</span> : null}
+                {cb.danoFisico ? <span className="badge">Dano físico {fmt(cb.danoFisico)}</span> : null}
+                {cb.danoParcial ? <span className="badge">Dano parc. mágico {fmt(cb.danoParcial)}</span> : null}
+                {cb.danoMagico ? <span className="badge">Dano mágico {fmt(cb.danoMagico)}</span> : null}
+                {cb.margemCritica ? <span className="badge">Margem de crítico −{cb.margemCritica}</span> : null}
+                {cb.multCritico ? <span className="badge">Multiplicador {fmt(cb.multCritico)}</span> : null}
               </div>
             ) : null}
             {cb.notas.length > 0 && <ul className="effect-notes tiny">{cb.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
@@ -678,6 +698,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {escolha && <span className="small muted">A escolher: {escolha}</span>}
           </div>
           {raca?.notas && <p className="small muted">{raca.notas}</p>}
+          <BlocosDano ficha={ficha} d={d} update={update} onRoll={onRoll} />
         </div>
       )}
 
@@ -901,7 +922,25 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 <div className="field-row">
                   {x.tipo === 'arma' && <label className="tiny">Dano<input value={x.dano || ''} onChange={(e) => set({ dano: e.target.value })} placeholder="1d10+Mod.For" /></label>}
                   {x.tipo === 'arma' && <label className="tiny">Alcance<input value={x.alcance || ''} onChange={(e) => set({ alcance: e.target.value })} /></label>}
-                  {(x.tipo === 'armadura' || x.tipo === 'escudo') && <label className="tiny">CA<input className="mini num" type="number" value={x.ca || 0} onChange={(e) => set({ ca: Number(e.target.value) || 0 })} /></label>}
+                  {x.tipo === 'arma' && (() => {
+                    // Os campos mostram o valor final (com bônus de magias, itens e características);
+                    // ao editar, guarda a base sem os bônus.
+                    const c = criticoDaArma(x, cb);
+                    const bm = cb.margemCritica || 0;
+                    const bx = cb.multCritico || 0;
+                    return (
+                      <>
+                        <label className="tiny" title={bm ? `Base ${c.margemBase}, ${bm > 0 ? '−' : '+'}${Math.abs(bm)} de bônus` : 'Menor número do d20 que já é crítico (20 = só no 20; 19 = 19 e 20)'}>
+                          Margem crítica{bm ? <span className="buff-tag">{c.margemBase} → {c.margem}</span> : null}
+                          <input className={'mini num' + (bm ? ' buffed' : '')} type="number" min={2} max={20} value={c.margem} onChange={(e) => set({ margemCritica: Math.min(20, Math.max(2, (Number(e.target.value) || 20) + bm)) })} />
+                        </label>
+                        <label className="tiny" title={bx ? `Base ×${c.multBase}, ${bx > 0 ? '+' : ''}${bx} de bônus` : 'Quantas vezes o dano é multiplicado no crítico'}>
+                          Multiplicador{bx ? <span className="buff-tag">×{c.multBase} → ×{c.mult}</span> : null}
+                          <input className={'mini num' + (bx ? ' buffed' : '')} type="number" min={1} value={c.mult} onChange={(e) => set({ multCritico: Math.max(1, (Number(e.target.value) || 2) - bx) })} />
+                        </label>
+                      </>
+                    );
+                  })()}
                   <label className="check tiny"><input type="checkbox" checked={!!x.equipado} onChange={(e) => set({ equipado: e.target.checked })} /> {x.tipo === 'arma' || x.tipo === 'armadura' || x.tipo === 'escudo' ? 'Equipado' : 'Em uso'}</label>
                 </div>
                 <textarea rows={2} aria-label="Efeitos do item" placeholder="Efeitos, pré-requisitos, aprimoramentos" value={x.notas || ''} onChange={(e) => set({ notas: e.target.value })} />
@@ -1637,15 +1676,73 @@ function BonusMagia({ m, ficha, set }) {
           {m.acumula && <span className="tiny muted">bônus × {Math.max(1, Number(m.stacks) || 1)}</span>}
         </div>
       )}
+      {lista.length > 1 && <span className="tiny muted">Desligue os bônus que não valem do jeito que você usou a magia. Só os ligados somam na ficha.</span>}
       {lista.map((b, i) => (
-        <div key={i} className="field-row small">
+        <div key={i} className={'field-row small bonus-linha' + (b.ligado === false ? ' desligado' : '')}>
+          <label className="switch" title={b.ligado === false ? 'Desligado: não soma' : 'Ligado: soma quando a magia está ativa'}>
+            <input type="checkbox" checked={b.ligado !== false} aria-label="Bônus ligado" onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, ligado: e.target.checked } : x)))} />
+            <span>{b.ligado === false ? 'Desligado' : 'Ligado'}</span>
+          </label>
           <select aria-label="O que a magia soma" value={b.alvo} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, alvo: e.target.value } : x)))}>
             {opcoes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
           <input className="mini num" type="number" aria-label="Quanto soma" value={b.valor} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, valor: Number(e.target.value) || 0 } : x)))} />
+          <input className="bonus-quando" aria-label="Quando vale" placeholder="Quando vale (ex.: forma de escudo)" value={b.quando || ''} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, quando: e.target.value } : x)))} />
           <button type="button" className="icon-btn" aria-label="Tirar bônus" onClick={() => setLista(lista.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
+    </div>
+  );
+}
+
+// Blocos de dano: físico, parcialmente mágico e mágico (cada um com o atributo escolhido) e os dados somados.
+function BlocosDano({ ficha, d, update, onRoll }) {
+  const b = blocosDano(ficha, d);
+  const setTipo = (id, patch) => update((f) => ({ ...f, danos: { ...(f.danos || {}), [id]: { ...(f.danos?.[id] || {}), ...patch } } }));
+  const extras = b.dados.total;
+  return (
+    <div className="danos">
+      <div className="section-head"><h3>Dano</h3></div>
+      <p className="small muted">Escolha o atributo que soma o modificador em cada tipo de dano. Bônus de magias ativas, itens equipados e características aparecem aqui sozinhos.</p>
+      <div className="dano-grid">
+        {b.tipos.map((t) => {
+          const expr = exprDano(t.dado, extras, t.total);
+          return (
+            <div key={t.id} className="attr dano-bloco">
+              <div className="attr-name">{t.nome}</div>
+              <div className="attr-mod" aria-label={`Bônus de ${t.nome}`}>{fmt(t.total)}</div>
+              <label className="tiny">
+                Atributo
+                <select className="mini" value={t.atributo} aria-label={'Atributo do ' + t.nome} onChange={(e) => setTipo(t.id, { atributo: e.target.value })}>
+                  {ATRIBUTOS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+                </select>
+              </label>
+              <ul className="dano-conta tiny">
+                <li>Mod. {t.atributo.toUpperCase()} {fmt(t.mod)}</li>
+                {t.fontes.map((f, i) => <li key={i}>{f.nome} {fmt(f.valor)}</li>)}
+                {t.outros ? <li>Outros {fmt(t.outros)}</li> : null}
+              </ul>
+              <label className="tiny">Outros<input type="number" value={t.outros || 0} onChange={(e) => setTipo(t.id, { outros: Number(e.target.value) || 0 })} /></label>
+              <label className="tiny">Dado<input value={t.dado} placeholder="1d10" onChange={(e) => setTipo(t.id, { dado: e.target.value })} /></label>
+              {t.dado && (
+                <button type="button" className="btn small" onClick={() => onRoll(t.nome, expr)}>🎲 {expr}</button>
+              )}
+            </div>
+          );
+        })}
+        <div className="attr dano-bloco">
+          <div className="attr-name">Dados somados</div>
+          <div className="attr-mod" aria-label="Dados de dano somados">+{extras}</div>
+          <span className="tiny muted">dado(s) a mais no dano</span>
+          <ul className="dano-conta tiny">
+            {b.dados.fontes.map((f, i) => <li key={i}>{f.nome} +{f.valor}</li>)}
+            {b.dados.outros ? <li>Outros {fmt(b.dados.outros)}</li> : null}
+            {!b.dados.fontes.length && !b.dados.outros && <li className="muted">Nenhum bônus agora</li>}
+          </ul>
+          <label className="tiny">Outros<input type="number" value={b.dados.outros || 0} onChange={(e) => update((f) => ({ ...f, danos: { ...(f.danos || {}), dadosOutros: Number(e.target.value) || 0 } }))} /></label>
+          <span className="tiny muted">Somam no dado de cada tipo (1d10 com +2 vira 3d10).</span>
+        </div>
+      </div>
     </div>
   );
 }

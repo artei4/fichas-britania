@@ -390,6 +390,18 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .effect-toggle.on { border-color: var(--accent); background: color-mix(in srgb, var(--pale) 70%, var(--panel)); }
 .effect-toggle label { display: inline-flex; align-items: center; gap: .4rem; margin: 0; }
 .effect-sums { display: flex; gap: .4rem; flex-wrap: wrap; }
+.danos { margin-top: 1.2rem; }
+.dano-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin: .4rem 0 1rem; }
+.dano-bloco .attr-name { font-weight: 600; text-align: center; }
+.dano-bloco label.tiny input { width: 72px; }
+.dano-bloco select.mini { min-height: 32px; }
+.dano-conta { list-style: none; margin: 0; padding: 0; text-align: center; color: var(--text); }
+.dano-conta li { line-height: 1.35; }
+.list-item input.buffed { border: 2px solid var(--accent); color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 8%, #fff); }
+.buff-tag { margin-left: .35rem; font-weight: 700; color: var(--accent); letter-spacing: 0; text-transform: none; }
+.badge.buffed { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 900px) { .dano-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 420px) { .dano-grid { grid-template-columns: 1fr; } }
 .effect-notes { margin: 0; padding-left: 1.1rem; color: var(--muted); }
 .stat.buffed { border-color: var(--accent); }
 .stat.buffed .stat-val { color: var(--accent); }
@@ -409,7 +421,14 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .share-card { margin-bottom: 1rem; }
 .user-suggest { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
 .spell-bonus { border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent); padding-top: .4rem; display: flex; flex-direction: column; gap: .3rem; }
-.spell-bonus select { width: auto; flex: 0 1 220px; } .spell-bonus input.num { flex: 0 0 72px; width: 72px; }
+.spell-bonus select { width: auto; flex: 0 1 220px; }
+.spell-bonus .bonus-quando { flex: 1 1 160px; min-width: 120px; }
+.bonus-linha.desligado select, .bonus-linha.desligado input.num, .bonus-linha.desligado .bonus-quando { opacity: .5; }
+.spell-bonus label.switch, .switch { flex-direction: row; display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; font-size: .8rem; min-width: 92px; }
+.switch input { width: auto; }
+.magia-bonus-chips .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
+.chip { font: inherit; font-size: .78rem; border: 1px solid var(--line); background: transparent; color: var(--muted, inherit); border-radius: 99px; padding: .2rem .6rem; cursor: pointer; text-decoration: line-through; opacity: .7; }
+.chip.on { border-color: var(--accent); color: var(--accent); text-decoration: none; opacity: 1; } .spell-bonus input.num { flex: 0 0 72px; width: 72px; }
 /* Abas de escala das características */
 .tabs-escala { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0; }
 .tabs-escala .chip { border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: transparent; border-radius: 999px; padding: .3rem .7rem; font-size: .85rem; cursor: pointer; color: inherit; min-height: 32px; }
