@@ -446,8 +446,12 @@ export function derivados(ficha) {
   // Efeitos passivos das características
   const ep = efeitosPassivos(ficha);
   pv += ep.pv; pe += ep.pe; ca += ep.ca; rd += ep.rd; cd += ep.cd;
-  // Aumentos em porcentagem do PE total (Aura de Rei +30%, Domador de Magia +⅓), por cima de tudo.
+  // Aumentos em porcentagem do PE total (Aura de Rei +30%), por cima de tudo.
   if (ep.pePct) pe += Math.floor(pe * ep.pePct);
+  // Domador de Magia (regra do Arthur): +⅓ do PE máximo que a ficha tinha no nível em que pegou a característica,
+  // depois de todas as somas daquele nível. O valor fica fixo e não cresce nos níveis seguintes.
+  const domador = domadorPe(ficha, nivel, pe);
+  pe += domador.valor;
   // O Escolhido: Feitiçaria somada na CD.
   if (temCarac(ficha, 'o-escolhido')) cd += bonusFeiticaria(ficha);
 
@@ -527,13 +531,25 @@ export function derivados(ficha) {
   out.iniciativa = iniciativa(ficha);
   out.explica = explicaStatus({
     ficha, nivel, M, mental, c, r, sub, aj, ep, ea, out, man, mestreEm,
-    vidaRaca, pvRacaNivel, peRacaNivel, brancoSuperior, pePorNivel, conCa, cdA, cdB, cdExtras,
+    vidaRaca, pvRacaNivel, peRacaNivel, brancoSuperior, pePorNivel, conCa, cdA, cdB, cdExtras, domador,
   });
   return out;
 }
 
 // Mesclado: soma por nível a metade do maior mod. mental (para baixo); com mod. positivo, no mínimo +1 (regra do Arthur).
 export const peMesclado = (mental) => (mental > 0 ? Math.max(1, Math.floor(mental / 2)) : Math.floor(mental / 2));
+
+// Domador de Magia: ⅓ do PE máximo (sem o próprio Domador) no nível em que foi pego.
+const ehDomador = (c) => c.catalogo === 'domador-magia' || semAcento(c.nome) === 'domador de magia';
+function domadorPe(ficha, nivel, peAgora) {
+  const c = (ficha.caracteristicas || []).find(ehDomador);
+  if (!c) return { valor: 0 };
+  const nivelPego = Math.min(nivel, Math.max(1, Number(c.nivelPego) || nivel));
+  const base = nivelPego === nivel
+    ? peAgora
+    : derivados({ ...ficha, nivel: nivelPego, manual: { ...(ficha.manual || {}), pe: null }, caracteristicas: (ficha.caracteristicas || []).filter((x) => !ehDomador(x)).map((x) => ({ ...x, ativo: false })) }).sugerido.pe;
+  return { valor: Math.floor(base / 3), base, nivel: nivelPego };
+}
 
 // Bônus de Iniciativa: automático (mod. de Destreza) ou digitado pela pessoa.
 export function iniciativa(ficha) {
@@ -587,6 +603,7 @@ function explicaStatus(x) {
     const nomes = (ep.fontesStatus || []).filter((f) => f.pePct).map((f) => `${f.nome} +${Math.round(f.pePct * 100)}%`).join(', ');
     L(pe, `${nomes} (sobre ${antes})`, Math.floor(antes * ep.pePct));
   }
+  if (x.domador.valor) L(pe, `Domador de Magia: ⅓ de ${x.domador.base} PE (PE máximo no Nv ${x.domador.nivel}, quando foi pego)`, x.domador.valor);
 
   // CA
   const ca = [];
@@ -759,7 +776,7 @@ export function slotsMagia(ficha) {
 // Só o PE gasto muda: o Nível de Custo e o PE da magia no Cálculo de Poder continuam o mesmo.
 export const DOMADOR_MAX = 2;
 export const DOMADOR_REDUCAO = 2;
-export const temDomador = (ficha) => (ficha.caracteristicas || []).some((c) => c.catalogo === 'domador-magia' || semAcento(c.nome) === 'domador de magia');
+export const temDomador = (ficha) => (ficha.caracteristicas || []).some(ehDomador);
 export function peGastoMagia(ficha, m) {
   const cheio = (Number(m.custo) || 0) * 2;
   return m.domador && temDomador(ficha) ? Math.max(0, cheio - DOMADOR_REDUCAO) : cheio;
