@@ -129,10 +129,10 @@ export const EFEITOS = {
   // ---------- O Escolhido e Rei Herói (restritas) ----------
   // O Escolhido: Feitiçaria no acerto (Luta) e na CD fica em rules.js (bonusPericia e derivados).
   'o-escolhido': {
-    efeito: ({ M }) => ({
+    // Sab + Int em tudo que soma Sab ou Int fica em rules.js (bonusPericia e derivados).
+    efeito: () => ({
       slots: 1,
-      pericias: { feiticaria: M('sab') + M('int') },
-      notas: ['O Escolhido: +1 slot de magia, Sab + Int em Feitiçaria e Feitiçaria somada no acerto (Luta) e na CD. Ao vencer um inimigo de nível próximo ou maior, role 1d20 para tentar ganhar uma característica de Rei Herói.'],
+      notas: ['O Escolhido: +1 slot de magia; perícias e status que somam Sabedoria ou Inteligência somam as duas (já somado); Feitiçaria somada no acerto (Luta) e na CD. Ao vencer um inimigo de nível próximo ou maior, role 1d20 para tentar ganhar uma característica de Rei Herói.'],
     }),
   },
   'ultimo-dragonico': {

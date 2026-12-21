@@ -333,7 +333,11 @@ export function bonusPericia(ficha, p) {
   // Predestinado pelo Sangue: perícias de Destreza usam a Força e somam o dobro do modificador
   // (no mestre, que já soma o dobro, continua o dobro).
   const predestinado = p.atributo === 'des' && temCarac(ficha, 'predestinado-sangue');
-  const m = predestinado ? mod(valorAtributo(ficha, 'for')) * (p.mestre ? 1 : 2) : mod(valorAtributo(ficha, p.atributo));
+  // O Escolhido: perícias de Sabedoria ou Inteligência somam as duas.
+  const escolhidoMental = (p.atributo === 'sab' || p.atributo === 'int') && temCarac(ficha, 'o-escolhido');
+  const m = predestinado ? mod(valorAtributo(ficha, 'for')) * (p.mestre ? 1 : 2)
+    : escolhidoMental ? mod(valorAtributo(ficha, 'sab')) + mod(valorAtributo(ficha, 'int'))
+    : mod(valorAtributo(ficha, p.atributo));
   const outros = Number(p.outros) || 0;
   const ef = efeitosPassivos(ficha).pericias[p.id] || 0;
   // O Escolhido: Feitiçaria somada no acerto (Luta).
@@ -371,7 +375,11 @@ export function derivados(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
   const v = (a) => valorAtributo(ficha, a);
   const M = (a) => mod(v(a));
-  const mental = Math.max(M('int'), M('sab'));
+  // O Escolhido: onde somaria Sabedoria ou Inteligência, soma as duas.
+  const escolhido = temCarac(ficha, 'o-escolhido');
+  const ehMental = (a) => a === 'int' || a === 'sab';
+  const Ms = (a) => (escolhido && ehMental(a) ? M('int') + M('sab') : M(a));
+  const mental = escolhido ? M('int') + M('sab') : Math.max(M('int'), M('sab'));
   const c = CLASSES[ficha.classe] || CLASSES.lutador;
   const r = RACAS[ficha.raca] || {};
   const sub = r.subtipos?.[ficha.subtipo] || {};
@@ -422,7 +430,8 @@ export function derivados(ficha) {
   // CD base = 10 + 2×Nível + mod Des + mod For. Os dois atributos podem ser trocados na ficha
   // (algumas classes substituem o modificador). Bônus de classe do livro somam por cima.
   const [cdA, cdB] = ficha.cdAtributos || ['des', 'for'];
-  let cd = 10 + (mestreEm('vontade') ? 3 : 2) * nivel + M(cdA) + M(cdB);
+  const cdMods = escolhido && ehMental(cdA) && ehMental(cdB) ? M('int') + M('sab') : Ms(cdA) + Ms(cdB);
+  let cd = 10 + (mestreEm('vontade') ? 3 : 2) * nivel + cdMods;
   if (ficha.classe === 'mesclado') cd += mental;
   if (ficha.classe === 'mago') cd += M('int') + M('sab');
   if (ficha.classe === 'desbravador' && ficha.desbravadorInt) cd += M('int');
@@ -433,7 +442,7 @@ export function derivados(ficha) {
     let val = 0;
     if (x.fonte === 'fixo') val = Number(x.valor) || 0;
     else if (x.fonte === 'nivel') val = nivel;
-    else if (x.fonte?.startsWith('mod:')) val = M(x.fonte.slice(4));
+    else if (x.fonte?.startsWith('mod:')) val = Ms(x.fonte.slice(4));
     else if (x.fonte?.startsWith('per:')) {
       const p = periciaPorId(ficha, x.fonte.slice(4));
       val = p ? bonusPericia(ficha, p) : 0;
