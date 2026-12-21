@@ -8,7 +8,7 @@ import {
   bonusPericia, temCarac, explicaPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, melhoriasMagia, mudaMelhoria, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
   pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
-  blocosDano, exprDano, criticoDaArma,
+  blocosDano, exprDano, criticoDaArma, stacksDoBonus,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
 
@@ -732,7 +732,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     <button key={i} type="button" className={'chip' + (b.ligado === false ? '' : ' on')} aria-pressed={b.ligado !== false}
                       title={b.ligado === false ? 'Desligado: clique para somar' : 'Ligado: clique para tirar'}
                       onClick={() => update((f) => ({ ...f, magias: f.magias.map((x) => (x.id === m.id ? { ...x, bonus: x.bonus.map((y, j) => (j === i ? { ...y, ligado: y.ligado === false } : y)) } : x)) }))}>
-                      {fmt(Number(b.valor) || 0)} {b.alvo?.startsWith('per:') ? (ficha.pericias.find((p) => p.id === b.alvo.slice(4))?.nome || b.alvo.slice(4)) : BONUS_MAGIA[b.alvo]}{b.quando ? ` · ${b.quando}` : ''}
+                      {fmt((Number(b.valor) || 0) * stacksDoBonus(m, b))} {b.alvo?.startsWith('per:') ? (ficha.pericias.find((p) => p.id === b.alvo.slice(4))?.nome || b.alvo.slice(4)) : BONUS_MAGIA[b.alvo]}{b.quando ? ` · ${b.quando}` : ''}
                     </button>
                   ))}
                 </div>
@@ -1889,7 +1889,7 @@ function BonusMagia({ m, ficha, set }) {
               <button type="button" onClick={() => set({ stacks: (Number(m.stacks) || 1) + 1 })} aria-label="Mais stacks">+</button>
             </div>
           )}
-          {m.acumula && <span className="tiny muted">bônus × {Math.max(1, Number(m.stacks) || 1)}</span>}
+          {m.acumula && <span className="tiny muted">bônus que acumulam × {Math.max(1, Number(m.stacks) || 1)}; marque “Fixo” nos que somam uma vez só</span>}
         </div>
       )}
       {lista.length > 1 && <span className="tiny muted">Desligue os bônus que não valem do jeito que você usou a magia. Só os ligados somam na ficha.</span>}
@@ -1899,6 +1899,12 @@ function BonusMagia({ m, ficha, set }) {
             <input type="checkbox" checked={b.ligado !== false} aria-label="Bônus ligado" onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, ligado: e.target.checked } : x)))} />
             <span>{b.ligado === false ? 'Desligado' : 'Ligado'}</span>
           </label>
+          {m.acumula && (
+            <label className="switch" title={b.acumula === false ? 'Fixo: soma uma vez só, não multiplica pelos stacks' : 'Acumula: multiplica pelo número de stacks'}>
+              <input type="checkbox" checked={b.acumula !== false} aria-label="Bônus acumula com os stacks" onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, acumula: e.target.checked } : x)))} />
+              <span>{b.acumula === false ? 'Fixo' : 'Acumula'}</span>
+            </label>
+          )}
           <select aria-label="O que a magia soma" value={b.alvo} onChange={(e) => setLista(lista.map((x, j) => (j === i ? { ...x, alvo: e.target.value } : x)))}>
             {opcoes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
