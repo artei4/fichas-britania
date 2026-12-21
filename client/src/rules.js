@@ -447,7 +447,8 @@ export function derivados(ficha) {
 
   // PE — 6 de base (todo ser) + PE por nível da classe × nível (+ bônus mental da classe) + PE da raça.
   let pePorNivel = c.pePorNivel;
-  if (ficha.classe === 'mesclado') pePorNivel += peMesclado(mental);
+  // O Escolhido: metade de cada um (Sab e Int, cada um com o mínimo de +1) e depois soma.
+  if (ficha.classe === 'mesclado') pePorNivel += escolhido ? peMesclado(M('sab')) + peMesclado(M('int')) : peMesclado(mental);
   if (ficha.classe === 'mago') pePorNivel += mental;
   let pe = PE_BASE + pePorNivel * nivel + (r.pe || 0) + (sub.pe || 0) + peRacaNivel * nivel + (brancoSuperior ? 10 : 0);
   if (r.peSomaMental) pe += mental + (nivel >= 6 ? 2 * nivel : 0);
@@ -645,7 +646,13 @@ function explicaStatus(x) {
   const pe = [];
   L(pe, 'PE base (todo ser)', PE_BASE);
   L(pe, `PE por nível da classe (${c.nome}: ${c.pePorNivel}) × Nv ${nivel}`, c.pePorNivel * nivel);
-  if (ficha.classe === 'mesclado') S(pe, `Mesclado: metade do ${escolhido ? '' : 'maior '}mod. mental, mínimo 1 (${maiorMental} ${fmt(mental)} → ${peMesclado(mental)}) × Nv ${nivel}`, peMesclado(mental) * nivel);
+  if (ficha.classe === 'mesclado') {
+    if (escolhido) {
+      const ps = peMesclado(M('sab'));
+      const pi = peMesclado(M('int'));
+      S(pe, `Mesclado (O Escolhido): metade de cada mod. mental, mínimo 1 (Sab ${fmt(M('sab'))} → ${ps}, Int ${fmt(M('int'))} → ${pi}) × Nv ${nivel}`, (ps + pi) * nivel);
+    } else S(pe, `Mesclado: metade do maior mod. mental, mínimo 1 (${maiorMental} ${fmt(mental)} → ${peMesclado(mental)}) × Nv ${nivel}`, peMesclado(mental) * nivel);
+  }
   if (ficha.classe === 'mago') L(pe, `Mago: ${escolhido ? '' : 'maior '}mod. mental (${maiorMental} ${fmt(mental)}) × Nv ${nivel}`, mental * nivel);
   L(pe, `PE da raça (${nomeRaca})`, (r.pe || 0) + (sub.pe || 0));
   L(pe, `PE por nível da raça (${x.peRacaNivel}) × Nv ${nivel}`, x.peRacaNivel * nivel);
