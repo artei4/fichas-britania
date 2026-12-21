@@ -262,7 +262,12 @@ input.mini.num { width: 58px; text-align: center; }
 .slot.on { background: var(--accent); border: 1px solid var(--accent); color: #fff; }
 .slot.up { background: var(--pale); border: 1px solid var(--accent); }
 .slot.over { border-color: var(--danger); background: #f8e4e1; color: var(--danger); }
-.slots-box .stepper button { width: 30px; height: 30px; }
+.upgrades-magia { align-items: center; }
+.upgrades-magia .stepper button { width: 30px; height: 30px; }
+.stepper button:disabled { opacity: .4; cursor: default; }
+.melhoradas { display: flex; flex-direction: column; gap: .4rem; color: var(--dark); }
+.selo-melhoria { display: inline-flex; align-items: center; gap: .3rem; background: var(--accent); border-color: var(--accent); color: #fff; max-width: 100%; overflow-wrap: anywhere; }
+.slot.up .icon, .selo-melhoria .icon { transform: rotate(90deg); flex: none; }
 
 /* Rolagens */
 .roll-toast { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 40; width: min(360px, calc(100% - 2.5rem)); background: #f8fbef; border: 1px solid #a8b794; border-radius: 10px; padding: .6rem; padding-right: 2.4rem; box-shadow: 0 10px 30px #0000002e; margin-bottom: env(safe-area-inset-bottom); }
@@ -417,7 +422,7 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .evolucao-demonio .todo { list-style: none; padding-left: 0; }
 /* Ficha compartilhada (só para ver): campos não respondem, abas e rolagens continuam. */
 .sheet.readonly :is(input, select, textarea), .sheet.readonly .portrait { pointer-events: none; }
-.sheet.readonly .stepper, .sheet.readonly .icon-btn.remove { display: none; }
+.sheet.readonly .stepper, .sheet.readonly .icon-btn.remove, .sheet.readonly .upgrades-magia .rotulo, .sheet.readonly .upgrades-sem-magia { display: none; }
 .share-card { margin-bottom: 1rem; }
 .user-suggest { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: -.3rem; }
 .spell-bonus { border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent); padding-top: .4rem; display: flex; flex-direction: column; gap: .3rem; }

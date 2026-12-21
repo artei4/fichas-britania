@@ -46,6 +46,7 @@ Todas as regras e suposições estão em `client/src/rules.js` e na página **Re
 Resumo do que foi feito em cada dia, do mais recente para o mais antigo.
 
 ### 21/12/2026
+- **Magias com upgrade:** cada magia mostra quantos upgrades recebeu, e os espaços de magia listam quais já foram melhoradas.
 - **Ficha ao vivo:** as mudanças aparecem sem recarregar para todos que estão com a ficha aberta, e duas pessoas podem editar ao mesmo tempo.
 - **Dano:** blocos de dano físico, parcialmente mágico e mágico, cada um com seu dado para rolar, e um bloco de dados somados.
 - **Armas:** margem crítica e multiplicador, já mostrando o valor final com os bônus.
