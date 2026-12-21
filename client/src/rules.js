@@ -276,12 +276,13 @@ export const BONUS_MAGIA = {
 };
 // Magias que acumulam (stacks): o bônus é multiplicado pelo número de stacks.
 export const stacksDaMagia = (m) => (m.acumula ? Math.max(1, Number(m.stacks) || 1) : 1);
+// Cada bônus pode ficar fora do acúmulo (acumula: false): soma uma vez só, qualquer que seja o número de stacks.
+export const stacksDoBonus = (m, b) => (b.acumula === false ? 1 : stacksDaMagia(m));
 export function bonusDaMagia(m) {
   const t = VAZIO();
-  const n = stacksDaMagia(m);
   for (const b of m.bonus || []) {
     if (b.ligado === false) continue; // bônus desligado (a magia foi usada de outra forma)
-    const v = (Number(b.valor) || 0) * n;
+    const v = (Number(b.valor) || 0) * stacksDoBonus(m, b);
     if (!v || !b.alvo) continue;
     if (b.alvo.startsWith('per:')) t.pericias[b.alvo.slice(4)] = (t.pericias[b.alvo.slice(4)] || 0) + v;
     else if (b.alvo in t && typeof t[b.alvo] === 'number') t[b.alvo] += v;
@@ -318,7 +319,7 @@ function efeitosAtivos(ficha, base) {
     const b = bonusDaMagia(m);
     const partes = (m.bonus || []).filter((x) => Number(x.valor) && x.alvo && x.ligado !== false).map((x) => {
       const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
-      return `${fmt(Number(x.valor) * stacksDaMagia(m))} ${nome}`;
+      return `${fmt(Number(x.valor) * stacksDoBonus(m, x))} ${nome}${m.acumula && x.acumula === false ? ' (fixo)' : ''}`;
     });
     const st = m.acumula ? `, ${stacksDaMagia(m)} stack(s)` : '';
     if (partes.length) b.notas.push(`${m.nome || 'Magia'} (ativa${st}): ${partes.join(', ')}.`);

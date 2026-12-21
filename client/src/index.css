@@ -491,3 +491,5 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .calc-status li.calc-total b { color: var(--accent); }
 .bloco-domador { padding: .35rem .5rem; border: 1px dashed var(--line2); border-radius: 8px; flex-wrap: wrap; }
 .bloco-domador.on { border-style: solid; border-color: var(--accent); }
+.field-row.bonus-linha > label.switch { flex: 0 0 auto; min-width: 0; margin-right: .2rem; align-self: center; }
+.bonus-linha select { flex-basis: 190px; }
