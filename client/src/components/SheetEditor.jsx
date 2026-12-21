@@ -271,6 +271,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const raca = RACAS[ficha.raca];
   const tema = TEMAS_RACA[ficha.raca];
   const slots = slotsMagia(ficha);
+  const predestinado = (ficha.caracteristicas || []).some((c) => c.catalogo === 'predestinado-sangue');
   const gastos = pontosGastos(ficha);
   const limite = limitePericiasTreinadas(ficha);
   const gratis = periciasGratisDaRaca(ficha);
@@ -727,6 +728,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           <div className="skills">
             {pericias.map((p) => {
               const b = bonusPericia(ficha, p) + (d.combate.pericias[p.id] || 0);
+              // Predestinado pelo Sangue: nas perícias, a Destreza vira Força (somando o dobro do modificador).
+              const rotuloAtr = (a) => (a === 'des' && predestinado ? 'FOR ×2' : a.toUpperCase());
               return (
                 <div key={p.id} className={'skill' + (p.mestre ? ' master' : p.treinado ? ' trained' : '')}>
                   <button className="skill-roll" onClick={() => roll(p.nome + (p.especializacao ? ` (${p.especializacao})` : ''), b)} aria-label={'Rolar ' + p.nome}>
@@ -741,10 +744,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       <input className="mini" placeholder="qual?" value={p.especializacao || ''} onChange={(e) => setPericia(p.id, { especializacao: e.target.value })} />
                     )}
                     {p.opcoes?.length === 1 ? (
-                      <span className="badge">{p.atributo.toUpperCase()}</span>
+                      <span className="badge" title={p.atributo === 'des' && predestinado ? 'Predestinado pelo Sangue: usa a Força no lugar da Destreza, com o dobro do modificador' : undefined}>{rotuloAtr(p.atributo)}</span>
                     ) : (
                       <select className="mini" value={p.atributo} onChange={(e) => setPericia(p.id, { atributo: e.target.value })} aria-label={'Atributo de ' + p.nome}>
-                        {(p.opcoes || ATRIBUTOS.map((a) => a.id)).map((a) => <option key={a} value={a}>{a.toUpperCase()}</option>)}
+                        {(p.opcoes || ATRIBUTOS.map((a) => a.id)).map((a) => <option key={a} value={a}>{rotuloAtr(a)}</option>)}
                       </select>
                     )}
                     <select
