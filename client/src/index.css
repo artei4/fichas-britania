@@ -444,6 +444,14 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .escolha-opcao:hover, .escolha-opcao:focus-visible { border-color: var(--accent, #6b7f4e); outline: 2px solid var(--accent, #6b7f4e); outline-offset: 1px; }
 .escolha-box > .btn { align-self: flex-end; }
 .restrita-item { display: flex; flex-direction: column; gap: .35rem; padding: .55rem 0; border-top: 1px solid var(--line2); }
+.restrito-card { max-width: 960px; }
+.restritas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.restritas-grupo { border-left: 1px solid var(--line2); padding-left: 1.5rem; }
+.restritas-titulo { margin: 0 0 .4rem; font-size: .95rem; }
+@media (max-width: 760px) {
+  .restritas-colunas { grid-template-columns: 1fr; }
+  .restritas-grupo { border-left: 0; padding-left: 0; border-top: 1px solid var(--line2); padding-top: 1rem; }
+}
 .quem-ve { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .quem-ve .badge { display: inline-flex; gap: .3rem; align-items: center; }
 .quem-ve form { flex-basis: 100%; flex-wrap: wrap; }

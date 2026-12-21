@@ -172,7 +172,7 @@ function CatalogoRestrito() {
   }
 
   return (
-    <section className="card stack narrow-card">
+    <section className="card stack narrow-card restrito-card">
       <span className="eyebrow">CATÁLOGO RESTRITO</span>
       <h3>Adicionar característica restrita</h3>
       <p className="small muted">O que você adicionar aqui aparece no catálogo das fichas só para você e para quem estiver autorizado acima. Em “Só para” você libera uma característica para pessoas específicas (ex.: a Única de um jogador): aí só elas veem essa característica. Nome começando com “Bênção” sempre conta como Especial (+60).</p>
@@ -194,28 +194,49 @@ function CatalogoRestrito() {
       </form>
       {msg && <div className="small">{msg}</div>}
       {error && <div className="error">{error}</div>}
-      {dados && (
-        <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-          {dados.manuais.map((x) => (
-            <li key={x.id} className="restrita-item">
-              <div className="field-row" style={{ justifyContent: 'space-between' }}>
-                <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria}</span></span>
-                <span className="field-row">
-                  <button type="button" className="btn ghost small" onClick={() => { setEditando(x.id); setForm({ nome: x.nome, tipo: x.tipo, categoria: x.categoria === 'Restrita' ? '' : x.categoria, descricao: x.descricao }); }}>Editar</button>
-                  <button type="button" className="btn ghost small" onClick={() => apagar(x)}>Apagar</button>
-                </span>
+      {dados && (() => {
+        // Grupos: a característica "mãe" (ex.: O Escolhido) e as que seguem a permissão dela ficam numa coluna só delas.
+        const maes = dados.fixas.filter((m) => dados.fixas.some((x) => x.ligadaA === m.nome));
+        const noGrupo = (x) => x.ligadaA || maes.includes(x);
+        const fixa = (x) => (
+          <li key={x.id} className="restrita-item">
+            <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria} (fixa)</span></span>
+            {!x.ligadaA && quemVe(x)}
+          </li>
+        );
+        return (
+          <div className={maes.length ? 'restritas-colunas' : undefined}>
+            <div>
+              {maes.length > 0 && <h4 className="restritas-titulo">Outras restritas</h4>}
+              <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                {dados.manuais.map((x) => (
+                  <li key={x.id} className="restrita-item">
+                    <div className="field-row" style={{ justifyContent: 'space-between' }}>
+                      <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria}</span></span>
+                      <span className="field-row">
+                        <button type="button" className="btn ghost small" onClick={() => { setEditando(x.id); setForm({ nome: x.nome, tipo: x.tipo, categoria: x.categoria === 'Restrita' ? '' : x.categoria, descricao: x.descricao }); }}>Editar</button>
+                        <button type="button" className="btn ghost small" onClick={() => apagar(x)}>Apagar</button>
+                      </span>
+                    </div>
+                    {quemVe(x)}
+                  </li>
+                ))}
+                {dados.fixas.filter((x) => !noGrupo(x)).map(fixa)}
+              </ul>
+            </div>
+            {maes.map((m) => (
+              <div key={m.id} className="restritas-grupo">
+                <h4 className="restritas-titulo">{m.nome} e ligadas</h4>
+                <p className="tiny muted">Só “{m.nome}” tem permissão própria. Quem vê “{m.nome}” vê todas as desta coluna; quem não vê, não vê nenhuma.</p>
+                <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                  {fixa(m)}
+                  {dados.fixas.filter((x) => x.ligadaA === m.nome).map(fixa)}
+                </ul>
               </div>
-              {quemVe(x)}
-            </li>
-          ))}
-          {dados.fixas.map((x) => (
-            <li key={x.id} className="restrita-item">
-              <span><strong>{x.nome}</strong> <span className="muted">· {TIPOS_CARACTERISTICA[x.tipo]?.nome} · {x.categoria} (fixa)</span></span>
-              {x.ligadaA ? <div className="quem-ve small"><span className="muted">Segue a permissão de “{x.ligadaA}”: quem vê “{x.ligadaA}” vê esta também.</span></div> : quemVe(x)}
-            </li>
-          ))}
-        </ul>
-      )}
+            ))}
+          </div>
+        );
+      })()}
     </section>
   );
 }
