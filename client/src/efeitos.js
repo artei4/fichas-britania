@@ -188,16 +188,22 @@ export const EFEITOS = {
   'filhos-noite': {
     ativavel: { rotulo: 'É noite' },
     acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: (ctx) => regeneracaoNoite(ctx) }],
-    efeito: (ctx) => ({ rd: ctx.nivel, notas: [`Filhos da Noite: regeneração de ${regeneracaoNoite(ctx)} (ação bônus) e movimento livre.`] }),
+    efeito: (ctx) => {
+      // Governante da Noite: + Nível + Con na RD, só à noite (usa o "É noite" daqui).
+      const gov = ctx.tem?.('governante-noite') ? ctx.nivel + ctx.M('con') : 0;
+      const notas = [`Filhos da Noite: regeneração de ${regeneracaoNoite(ctx)} (ação bônus) e movimento livre.`];
+      if (gov) notas.push(`Governante da Noite: +${gov} de RD à noite.`);
+      return { rd: ctx.nivel + gov, notas };
+    },
   },
-  // Governante da Noite (Única): Nível + Con na RD; a regeneração dos Filhos da Noite +50% (somado em regeneracaoNoite).
+  // Governante da Noite (Única): Nível + Con na RD à noite (somado no "É noite" dos Filhos da Noite);
+  // a regeneração dos Filhos da Noite +50% (somado em regeneracaoNoite).
   'governante-noite': {
     efeito: ({ nivel, M }) => {
       const controla = Math.max(0, M('sab'), M('int'));
       return {
-        rd: nivel + M('con'),
         notas: [
-          `Governante da Noite: +${nivel + M('con')} de RD; regeneração dos Filhos da Noite +50%.`,
+          `Governante da Noite: +${nivel + M('con')} de RD à noite (ligue "É noite" nos Filhos da Noite); regeneração dos Filhos da Noite +50%.`,
           `À noite: vantagem em todas as ações que não sejam de ataque; controla até ${controla} vampiro(s) com Nível de Poder de um sexto do seu ou menos (dar ordens em combate é ação bônus). Se usar o controle, desvantagem em todos os testes no dia seguinte.`,
         ],
       };
