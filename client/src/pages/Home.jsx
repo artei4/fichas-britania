@@ -30,9 +30,18 @@ export default function Home() {
     const s = getSocket();
     s.on('lobby:changed', load);
     s.on('table:membership', load);
+    // Fichas mudando ao vivo: espera um instante para não buscar a lista a cada tecla.
+    let espera;
+    const onFicha = () => {
+      clearTimeout(espera);
+      espera = setTimeout(load, 500);
+    };
+    s.on('character:updated', onFicha);
     return () => {
       s.off('lobby:changed', load);
       s.off('table:membership', load);
+      s.off('character:updated', onFicha);
+      clearTimeout(espera);
     };
   }, [load]);
 

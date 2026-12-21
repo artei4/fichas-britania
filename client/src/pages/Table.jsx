@@ -64,6 +64,13 @@ export default function Table() {
     const onRoll = (r) => r.table_id === tableId && setRolls((l) => [...l, r].slice(-100));
     const onDeleted = () => nav('/');
     const onCleared = ({ table_id }) => table_id === tableId && setRolls([]);
+    // Nome, PV e PE da lista de jogadores acompanham as fichas.
+    let espera;
+    const onFicha = () => {
+      clearTimeout(espera);
+      espera = setTimeout(load, 500);
+    };
+    s.on('character:updated', onFicha);
     s.on('connect', join);
     s.on('table:changed', load);
     s.on('token:moved', onMoved);
@@ -72,6 +79,8 @@ export default function Table() {
     s.on('rolls:cleared', onCleared);
     s.on('table:membership', load);
     return () => {
+      s.off('character:updated', onFicha);
+      clearTimeout(espera);
       s.off('connect', join);
       s.off('table:changed', load);
       s.off('token:moved', onMoved);

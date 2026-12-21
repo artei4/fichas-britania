@@ -99,6 +99,8 @@ const MIGRATIONS = [
   'ALTER TABLE character_shares ADD COLUMN pode_editar INTEGER NOT NULL DEFAULT 0',
   // Versão da sessão: sobe quando a senha é trocada, e os logins antigos deixam de valer.
   'ALTER TABLE users ADD COLUMN sessao INTEGER NOT NULL DEFAULT 0',
+  // Versão da ficha: sobe a cada salvamento, para duas pessoas editarem ao mesmo tempo sem uma apagar a outra.
+  'ALTER TABLE characters ADD COLUMN versao INTEGER NOT NULL DEFAULT 0',
 ];
 
 const SCHEMA_PG =
