@@ -922,21 +922,27 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 <div className="field-row">
                   {x.tipo === 'arma' && <label className="tiny">Dano<input value={x.dano || ''} onChange={(e) => set({ dano: e.target.value })} placeholder="1d10+Mod.For" /></label>}
                   {x.tipo === 'arma' && <label className="tiny">Alcance<input value={x.alcance || ''} onChange={(e) => set({ alcance: e.target.value })} /></label>}
-                  {x.tipo === 'arma' && <label className="tiny" title="Menor número do d20 que já é crítico (20 = só no 20; 19 = 19 e 20)">Margem crítica<input className="mini num" type="number" min={2} max={20} value={x.margemCritica ?? 20} onChange={(e) => set({ margemCritica: Math.min(20, Math.max(2, Number(e.target.value) || 20)) })} /></label>}
-                  {x.tipo === 'arma' && <label className="tiny" title="Quantas vezes o dano é multiplicado no crítico">Multiplicador<input className="mini num" type="number" min={1} value={x.multCritico ?? 2} onChange={(e) => set({ multCritico: Math.max(1, Number(e.target.value) || 2) })} /></label>}
-                  {(x.tipo === 'armadura' || x.tipo === 'escudo') && <label className="tiny">CA<input className="mini num" type="number" value={x.ca || 0} onChange={(e) => set({ ca: Number(e.target.value) || 0 })} /></label>}
+                  {x.tipo === 'arma' && (() => {
+                    // Os campos mostram o valor final (com bônus de magias, itens e características);
+                    // ao editar, guarda a base sem os bônus.
+                    const c = criticoDaArma(x, cb);
+                    const bm = cb.margemCritica || 0;
+                    const bx = cb.multCritico || 0;
+                    return (
+                      <>
+                        <label className="tiny" title={bm ? `Base ${c.margemBase}, ${bm > 0 ? '−' : '+'}${Math.abs(bm)} de bônus` : 'Menor número do d20 que já é crítico (20 = só no 20; 19 = 19 e 20)'}>
+                          Margem crítica{bm ? <span className="buff-tag">{c.margemBase} → {c.margem}</span> : null}
+                          <input className={'mini num' + (bm ? ' buffed' : '')} type="number" min={2} max={20} value={c.margem} onChange={(e) => set({ margemCritica: Math.min(20, Math.max(2, (Number(e.target.value) || 20) + bm)) })} />
+                        </label>
+                        <label className="tiny" title={bx ? `Base ×${c.multBase}, ${bx > 0 ? '+' : ''}${bx} de bônus` : 'Quantas vezes o dano é multiplicado no crítico'}>
+                          Multiplicador{bx ? <span className="buff-tag">×{c.multBase} → ×{c.mult}</span> : null}
+                          <input className={'mini num' + (bx ? ' buffed' : '')} type="number" min={1} value={c.mult} onChange={(e) => set({ multCritico: Math.max(1, (Number(e.target.value) || 2) - bx) })} />
+                        </label>
+                      </>
+                    );
+                  })()}
                   <label className="check tiny"><input type="checkbox" checked={!!x.equipado} onChange={(e) => set({ equipado: e.target.checked })} /> {x.tipo === 'arma' || x.tipo === 'armadura' || x.tipo === 'escudo' ? 'Equipado' : 'Em uso'}</label>
                 </div>
-                {x.tipo === 'arma' && (() => {
-                  const c = criticoDaArma(x, cb);
-                  const mudou = c.margem !== c.margemBase || c.mult !== c.multBase;
-                  return (
-                    <div className="field-row small critico-arma">
-                      <span className={'badge' + (mudou ? ' buffed' : '')}>Crítico {c.texto}</span>
-                      {mudou && <span className="tiny muted">base {c.margemBase < 20 ? `${c.margemBase}–20` : '20'} / ×{c.multBase}, com bônus de magias, itens e características</span>}
-                    </div>
-                  );
-                })()}
                 <textarea rows={2} aria-label="Efeitos do item" placeholder="Efeitos, pré-requisitos, aprimoramentos" value={x.notas || ''} onChange={(e) => set({ notas: e.target.value })} />
                 <BonusItem x={x} ficha={ficha} set={set} />
                 {x.especial === 'anel-solidao' && x.equipado && (

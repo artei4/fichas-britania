@@ -397,6 +397,8 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .dano-bloco select.mini { min-height: 32px; }
 .dano-conta { list-style: none; margin: 0; padding: 0; text-align: center; color: var(--text); }
 .dano-conta li { line-height: 1.35; }
+.list-item input.buffed { border: 2px solid var(--accent); color: var(--accent); font-weight: 700; background: color-mix(in srgb, var(--accent) 8%, #fff); }
+.buff-tag { margin-left: .35rem; font-weight: 700; color: var(--accent); letter-spacing: 0; text-transform: none; }
 .badge.buffed { border-color: var(--accent); color: var(--accent); }
 @media (max-width: 900px) { .dano-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 420px) { .dano-grid { grid-template-columns: 1fr; } }
