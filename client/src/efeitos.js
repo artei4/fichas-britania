@@ -9,6 +9,15 @@
 
 const metade = (n) => Math.floor(n / 2);
 
+// Regeneração dos Filhos da Noite: dobro do nível + Con. Governante da Noite soma 50% primeiro;
+// depois o Vampiro Primordial dobra o resultado.
+function regeneracaoNoite({ nivel, M, tem }) {
+  let v = Math.max(0, 2 * nivel + M('con'));
+  if (tem?.('governante-noite')) v += metade(v);
+  if (tem?.('vampiro-primordial')) v *= 2;
+  return v;
+}
+
 // Poder do Ódio (e a Autoridade da Ira, que recebe os mesmos efeitos passivos da forma antecessora).
 // Contra um oponente com Nível de Poder total maior: PV, PE, RD e acerto +50%; +2×nível em CA, CD e dano.
 // Sozinho contra vários: +1 ponto de atributo temporário (no atributo principal) a cada 2 oponentes.
@@ -178,8 +187,21 @@ export const EFEITOS = {
   },
   'filhos-noite': {
     ativavel: { rotulo: 'É noite' },
-    acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: ({ nivel, M, tem }) => (tem?.('vampiro-primordial') ? 2 : 1) * Math.max(0, 2 * nivel + M('con')) }],
-    efeito: ({ nivel, M }) => ({ rd: nivel, notas: [`Filhos da Noite: regeneração de ${2 * nivel + M('con')} (ação bônus) e movimento livre.`] }),
+    acoes: [{ rotulo: 'Regenerar (ação bônus)', cura: 'pv', soAtivo: true, valor: (ctx) => regeneracaoNoite(ctx) }],
+    efeito: (ctx) => ({ rd: ctx.nivel, notas: [`Filhos da Noite: regeneração de ${regeneracaoNoite(ctx)} (ação bônus) e movimento livre.`] }),
+  },
+  // Governante da Noite (Única): Nível + Con na RD; a regeneração dos Filhos da Noite +50% (somado em regeneracaoNoite).
+  'governante-noite': {
+    efeito: ({ nivel, M }) => {
+      const controla = Math.max(0, M('sab'), M('int'));
+      return {
+        rd: nivel + M('con'),
+        notas: [
+          `Governante da Noite: +${nivel + M('con')} de RD; regeneração dos Filhos da Noite +50%.`,
+          `À noite: vantagem em todas as ações que não sejam de ataque; controla até ${controla} vampiro(s) com Nível de Poder de um sexto do seu ou menos (dar ordens em combate é ação bônus). Se usar o controle, desvantagem em todos os testes no dia seguinte.`,
+        ],
+      };
+    },
   },
 
   // ---------- Demônio ----------
