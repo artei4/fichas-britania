@@ -1,5 +1,6 @@
 // Visual de Britânia: ícones, emblema, cenário e cores de cada raça (vindos do protótipo do Arthur).
 import { useState } from 'react';
+import { DADO_PERICIAS, SIMBOLOS_ABAS } from './simbolosAbas';
 
 // Cores por raça. accent = cor principal, pale = fundo claro, canvas = fundo da página, dark = texto/realces.
 export const TEMAS_RACA = {
@@ -34,6 +35,11 @@ export function Icon({ name, className = '' }) {
     person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 22v-3a8 8 0 0 1 16 0v3',
   };
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`icon ${className}`}><path d={paths[name] || paths.star} /></svg>;
+}
+// Símbolo feito à mão de cada aba da ficha (pericias, atributos, caracteristicas, magias, itens, ajustes, notas).
+export function SimboloAba({ aba }) {
+  if (aba === 'pericias') return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="icon simbolo-aba"><path d={DADO_PERICIAS} /></svg>;
+  return <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true" className="icon simbolo-aba"><path d={SIMBOLOS_ABAS[aba]} /></svg>;
 }
 export function Emblem({ size = 'h-12 w-12' }) {
   const [error, setError] = useState(false);
