@@ -45,6 +45,9 @@ Todas as regras e suposições estão em `client/src/rules.js` e na página **Re
 ## Atualizações por dia
 Resumo do que foi feito em cada dia, do mais recente para o mais antigo.
 
+### 28/12/2026
+- **Símbolos das abas:** as abas da ficha usam os símbolos feitos à mão.
+
 ### 21/12/2026
 - **Magias com upgrade:** cada magia mostra quantos upgrades recebeu, e os espaços de magia listam quais já foram melhoradas.
 - **Ficha ao vivo:** as mudanças aparecem sem recarregar para todos que estão com a ficha aberta, e duas pessoas podem editar ao mesmo tempo.

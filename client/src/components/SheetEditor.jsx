@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api, carregaBencaos, getSocket, uploadImage } from '../api';
 import { igual, mescla } from '../mescla';
-import { Icon, Scenery, TEMAS_RACA, varsDaRaca } from '../theme';
+import { Icon, Scenery, TEMAS_RACA, varsDaRaca, SimboloAba } from '../theme';
 import { d20Expr } from '../dice';
 import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
@@ -769,8 +769,8 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
       {/* Abas */}
       <section className="card tabs-card">
       <div className="tabs sheet-tabs" role="tablist">
-        {[['pericias', 'Perícias', 'dice'], ['atributos', 'Atributos', 'person'], ['caracteristicas', 'Características', 'leaf'], ['magias', 'Magias', 'book'], ['itens', 'Itens', 'shield'], ['ajustes', 'Ajustes', 'shield'], ['notas', 'Notas', 'heart']].map(([k, n, ic]) => (
-          <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'tab active' : 'tab'} onClick={() => setAba(k)}><Icon name={ic} className="sm" />{n}</button>
+        {[['pericias', 'Perícias'], ['atributos', 'Atributos'], ['caracteristicas', 'Características'], ['magias', 'Magias'], ['itens', 'Itens'], ['ajustes', 'Ajustes'], ['notas', 'Notas']].map(([k, n]) => (
+          <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'tab active' : 'tab'} onClick={() => setAba(k)}><SimboloAba aba={k} />{n}</button>
         ))}
       </div>
 
