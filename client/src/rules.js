@@ -81,7 +81,7 @@ export const RACAS = {
   },
   dragonico: {
     nome: 'Dragônico', vida: 8, pe: 0, bonus: { for: 3, con: 2, des: -2 },
-    notas: 'Bafos elementais (1 inicial, +1 a cada 5 níveis), formas Humanoide e Bestial.',
+    notas: 'Bafos elementais (1 inicial, +1 a cada 3 níveis), formas Humanoide e Bestial.',
   },
   fada: {
     nome: 'Fada', vida: 3, pe: 6, bonus: {}, peSomaMental: true,
@@ -172,6 +172,7 @@ export function novaFicha() {
     ajustes: { pv: 0, pe: 0, ca: 0, rd: 0, cd: 0 },
     manual: { pv: null, pe: null, ca: null, rd: null, cd: null },
     deslocamento: '9m',
+    altura: '',
     alcanceFisico: '',
     alcanceMagico: '',
     limiteAtributo: MAX_ATRIBUTO,
@@ -318,6 +319,25 @@ export function bonusDaMagia(m) {
   }
   return t;
 }
+// ---------- Escudos (livro, 02/01/2027) ----------
+// Campos do item: pvMax, pvAtual, rdEscudo (RD do próprio escudo), pedeProf, conMin, proficiente, completa (Defesa Completa).
+export const ehEscudo = (it) => it.tipo === 'escudo';
+export const pvEscudo = (it) => Math.max(0, Math.min(Number(it.pvMax) || 0, Number(it.pvAtual ?? it.pvMax) || 0));
+// Com 0 PV o escudo quebra: não dá mais CA, RD nem absorção até ser reparado. Sem PV máximo (escudos antigos), nunca quebra.
+export const escudoQuebrado = (it) => ehEscudo(it) && Number(it.pvMax) > 0 && pvEscudo(it) === 0;
+const caDoItem = (it) => (it.equipado && !escudoQuebrado(it) ? Number(it.ca) || 0 : 0);
+export const escudoAtivo = (ficha) => (ficha.itens || []).find((it) => it.equipado && ehEscudo(it) && Number(it.pvMax) > 0 && !escudoQuebrado(it)) || null;
+// O Estilo Defensivo (e a evolução) conta como proficiência e tira as penalidades.
+const semPenalidadeEscudo = (ficha) => temCarac(ficha, 'estilo-defensivo') || temCarac(ficha, 'estilo-inquebravel');
+export function problemasEscudo(ficha, it) {
+  if (!it.equipado || !ehEscudo(it) || semPenalidadeEscudo(ficha)) return {};
+  return {
+    semMagia: !!it.pedeProf && !it.proficiente,
+    metade: Number(it.conMin) > 0 && valorAtributo(ficha, 'con') < Number(it.conMin),
+  };
+}
+const escudoPesado = (ficha) => (ficha.itens || []).find((it) => problemasEscudo(ficha, it).metade);
+
 // Efeitos ativados (só nos valores de combate).
 function efeitosAtivos(ficha, base) {
   const total = VAZIO();
@@ -329,10 +349,21 @@ function efeitosAtivos(ficha, base) {
       soma(total, marcaFonte(`${c.nome || 'Característica'} (ativa)`, e.efeito({ ...ctx, valor, opcao: c.opcao || e.ativavel.padraoEscolha, base, nivelPego: c.nivelPego })));
     }
   }
-  // Itens equipados com bônus.
+  // Itens equipados com bônus. total.itens guarda o que eles deram de CA, RD e CD, que fica fora do Nível de Poder.
+  total.itens = { ca: 0, rd: 0, cd: 0 };
   for (const it of ficha.itens || []) {
     if (!it.equipado) continue;
+    if (escudoQuebrado(it)) { total.notas.push(`${it.nome || 'Escudo'}: quebrado, sem CA, RD nem absorção até ser reparado na forja.`); continue; }
     const b = bonusDaMagia(it);
+    const problemas = problemasEscudo(ficha, it);
+    if (problemas.semMagia) b.notas.push(`${it.nome}: sem proficiência, você não consegue usar magias com ele na mão.`);
+    if (problemas.metade) b.notas.push(`${it.nome}: Constituição abaixo de ${it.conMin}, metade do deslocamento e do alcance físico.`);
+    // Defesa Completa: o bônus passivo do escudo entra de novo.
+    if (ehEscudo(it) && it.completa) {
+      b.ca = 2 * b.ca + (Number(it.ca) || 0);
+      b.rd *= 2;
+      b.notas.push(`${it.nome || 'Escudo'} em Defesa Completa: CA e RD do escudo entram de novo, ele leva todo o dano e você não ataca neste turno.`);
+    }
     const partes = (it.bonus || []).filter((x) => Number(x.valor) && x.alvo && x.alvo !== 'slots').map((x) => {
       const nome = x.alvo.startsWith('per:') ? (periciaPorId(ficha, x.alvo.slice(4))?.nome || x.alvo.slice(4)) : BONUS_MAGIA[x.alvo];
       return `${fmt(Number(x.valor))} ${nome}`;
@@ -340,6 +371,7 @@ function efeitosAtivos(ficha, base) {
     if (partes.length) b.notas.push(`${it.nome || 'Item'} (equipado): ${partes.join(', ')}.`);
     if (it.especial === 'anel-solidao' && it.sozinho) b.notas.push(`${it.nome}: sozinho, sua Afinidade das Trevas vira Afinidade Superior das Trevas.`);
 
+    for (const k of ['ca', 'rd', 'cd']) total.itens[k] += b[k];
     soma(total, marcaFonte(`${it.nome || 'Item'} (equipado)`, b));
   }
   // Magias ativas que dão bônus (o jogador escolhe o que cada uma soma).
@@ -503,7 +535,7 @@ export function derivados(ficha) {
   let ca = 8 + nivel + Math.max(0, conCa + (ficha.raca === 'gigante' ? M('for') : M('des')));
   ca += Number(aj.ca) || 0;
   // Armaduras e escudos equipados somam na CA mostrada (não entram na CA base do cálculo de poder).
-  const caItens = (ficha.itens || []).filter((i) => i.equipado).reduce((s, i) => s + (Number(i.ca) || 0), 0);
+  const caItens = (ficha.itens || []).reduce((s, i) => s + caDoItem(i), 0);
 
   // CD base = 10 + 2×Nível + mod Des + mod For. Os dois atributos podem ser trocados na ficha
   // (algumas classes substituem o modificador). Bônus de classe do livro somam por cima.
@@ -607,11 +639,10 @@ export function derivados(ficha) {
     out.combate.notas.push(baixo ? 'Vontade de Vencer LIGADA: vantagem em testes de ataque e na CD.' : 'Vontade de Vencer: liga com menos da metade dos PV (vantagem em testes de ataque e na CD).');
   }
   // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
-  // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder),
-  // menos a CA e os testes de resistência de armaduras e escudos (campo CA e bônus do próprio item).
+  // Regra do Arthur (02/01/2027): CA, RD e CD contam o valor base mais o que magias e características aumentam;
+  // nenhum item conta nesses três. Vida e PE de itens continuam contando.
   const armaduras = (ficha.itens || []).filter((i) => i.equipado && (i.tipo === 'armadura' || i.tipo === 'escudo'));
   const bonusArmadura = (alvo) => armaduras.reduce((s, i) => s + (i.bonus || []).filter((b) => b.alvo === alvo).reduce((t, b) => t + (Number(b.valor) || 0), 0), 0);
-  const caBonusArmaduras = bonusArmadura('ca');
   // Testes de resistência dados por armaduras e escudos também ficam fora do poder.
   const periciasPoder = { ...ea.pericias };
   for (const id of ['fortitude', 'reflexo', 'vontade']) {
@@ -622,9 +653,9 @@ export function derivados(ficha) {
     nivel,
     pvMax: out.pvMax + ea.pv,
     peMax: Math.max(0, out.peMax + ea.pe),
-    ca: out.ca + ea.ca - caBonusArmaduras,
-    rd: out.rd + ea.rd,
-    cd: out.cd + ea.cd,
+    ca: out.ca + ea.ca - ea.itens.ca,
+    rd: out.rd + ea.rd - ea.itens.rd,
+    cd: out.cd + ea.cd - ea.itens.cd,
     periciasExtra: periciasPoder,
   };
   out.poder = calculoPoder(ficha, out.calc);
@@ -772,7 +803,7 @@ function explicaStatus(x) {
     return l;
   };
   const caComb = [];
-  for (const it of ficha.itens || []) if (it.equipado) L(caComb, `${it.nome || 'Item'} (CA da armadura/escudo)`, Number(it.ca) || 0);
+  for (const it of ficha.itens || []) L(caComb, `${it.nome || 'Item'} (CA da armadura/escudo)`, caDoItem(it));
   caComb.push(...comb('ca'));
   const peComb = comb('pe');
   if (ea.luaCheia) L(peComb, 'Anel da Solidão Eterna (lua cheia): metade do PE máximo', ea.luaCheia);
@@ -1029,9 +1060,23 @@ function perfilResistencia(c) {
   return { fica: 0.5, rd: 2, rotulo: 'Resistência', texto: 'metade do dano' };
 }
 
+// Bafos do Dragônico (livro): 1 no nível 1 e mais 1 a cada 3 níveis (1, 4, 7, 10...).
+export const bafosConhecidos = (nivel) => 1 + Math.floor((Math.max(1, Number(nivel) || 1) - 1) / 3);
+
 export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   const passos = [];
   let restante = Math.max(0, Number(dano) || 0);
+  // Escudo erguido: na Defesa Passiva leva 20% do dano bruto de contato; na Completa leva tudo.
+  // Cada um aplica a própria RD, e o que passa dos PV do escudo não vai para a pessoa.
+  let escudo = null;
+  const item = opts.escudo && escudoAtivo(ficha);
+  if (item && restante > 0) {
+    const bruto = item.completa ? restante : Math.floor(restante / 5);
+    const perde = Math.min(pvEscudo(item), Math.max(0, bruto - (Number(item.rdEscudo) || 0)));
+    escudo = { id: item.id, nome: item.nome || 'Escudo', bruto, perde, quebra: perde >= pvEscudo(item) };
+    passos.push({ texto: `${escudo.nome}: ${item.completa ? 'Defesa Completa, leva todo o dano' : '20% do dano de contato'}`, valor: bruto });
+    restante -= bruto;
+  }
   const ctx = ctxEfeitos(ficha);
   for (const c of ficha.caracteristicas || []) {
     const e = efeitoDe(c);
@@ -1078,7 +1123,7 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   }
   const extra = Math.min(restante, Math.max(0, Number(opts.extra) || 0));
   if (extra > 0) { passos.push({ texto: 'Outras reduções', valor: extra }); restante -= extra; }
-  return { final: restante, passos };
+  return { final: restante, passos, escudo };
 }
 
 // 8 Patas: +0,5 m por pata no Deslocamento e no Alcance Físico.
@@ -1087,7 +1132,8 @@ export const metrosPatas = (ficha) => (temCarac(ficha, 'oito-patas') ? 8 * 0.5 :
 // null se nada muda ou se não dá para ler o número.
 export function deslocamentoAtual(ficha) {
   const v = parseFloat(String(ficha.deslocamento || '').replace(',', '.'));
-  const { desloc } = penalidades(ficha, { nivel: 1, rd: 0, atencao: 0 });
+  const pesado = escudoPesado(ficha);
+  const desloc = [...penalidades(ficha, { nivel: 1, rd: 0, atencao: 0 }).desloc, ...(pesado ? [{ nome: pesado.nome || 'Escudo', fn: (x) => x / 2 }] : [])];
   if (!Number.isFinite(v) || (!metrosPatas(ficha) && !desloc.length)) return null;
   let valor = v + metrosPatas(ficha);
   const motivos = metrosPatas(ficha) ? ['8 Patas'] : [];
@@ -1100,13 +1146,27 @@ export function deslocamentoAtual(ficha) {
   return motivos.length ? { valor: Math.round(valor * 100) / 100, motivos, zerado } : null;
 }
 
-// Alcances (regra do Arthur).
-// Físico: 3 m (Fada 1 m, Gigante 5,5 m) + alcance da arma equipada.
+// Altura em metros: o que foi digitado ("1,70", "170 cm") mais o que as formas de gigante do Demônio Laranja aumentam.
+export function alturaDaFicha(ficha) {
+  const t = String(ficha.altura ?? '').replace(',', '.');
+  let v = parseFloat(t);
+  if (!(v > 0)) return 0;
+  if (/cm/i.test(t) || v >= 50) v /= 100;
+  const ligada = (id) => (ficha.caracteristicas || []).some((c) => idCarac(c) === id && c.ativo);
+  return v + (ligada('titanificacao') ? 5 : ligada('gigantificacao') ? 3 : 0);
+}
+// Livro: 0,10 m a 0,45 m de altura = 0,3 m; +0,3 m a cada 0,36 m.
+export const alcancePelaAltura = (m) => Math.round(3 * Math.max(1, Math.floor((Math.round(m * 100) - 10) / 36) + 1)) / 10;
+
+// Alcances.
+// Físico (livro, 02/01/2027): pela altura + alcance da arma equipada. Sem altura na ficha, vale o valor antigo
+// da raça: 3 m (Fada 1 m, Gigante 5,5 m).
 // Mágico pela classe: Lutador e Desbravador = físico + metade; Mesclado = 2× físico; Mago = 4× físico.
 // Mesclado e Mago no nível 4: +50% no mágico. Fada soma +2 m no mágico, de qualquer classe.
 export function alcances(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
-  const base = ficha.raca === 'fada' ? 1 : ficha.raca === 'gigante' ? 5.5 : 3;
+  const altura = alturaDaFicha(ficha);
+  const base = altura ? alcancePelaAltura(altura) : ficha.raca === 'fada' ? 1 : ficha.raca === 'gigante' ? 5.5 : 3;
   // Arma equipada soma no físico (vale a de maior alcance) e o mágico é calculado em cima disso.
   const armas = (ficha.itens || []).filter((i) => i.equipado && i.tipo === 'arma').map((i) => {
     const m = String(i.alcance || '').match(/\+?\s*(\d+(?:[.,]\d+)?)\s*m/i);
@@ -1118,12 +1178,13 @@ export function alcances(ficha) {
   const patas = metrosPatas(ficha);
   // Corcunda: metade do alcance físico (o mágico não muda).
   const corcunda = (ficha.condicoes || []).some((c) => c.id === 'corcunda');
-  const fisico = Math.round((semPatas + patas) * (corcunda ? 50 : 100)) / 100;
+  const pesado = escudoPesado(ficha)?.nome;
+  const fisico = Math.round((semPatas + patas) * 100 * (corcunda ? 0.5 : 1) * (pesado ? 0.5 : 1)) / 100;
   const mult = { lutador: 1.5, desbravador: 1.5, mesclado: 2, mago: 4 }[ficha.classe] ?? 1.5;
   let magico = semPatas * mult;
   if (nivel >= 4 && (ficha.classe === 'mesclado' || ficha.classe === 'mago')) magico *= 1.5;
   if (ficha.raca === 'fada') magico += 2;
-  return { base, arma, patas, corcunda, fisico, magico: Math.round(magico * 100) / 100 };
+  return { base, altura, arma, patas, corcunda, pesado, fisico, magico: Math.round(magico * 100) / 100 };
 }
 export const fmtMetros = (n) => String(n).replace('.', ',') + 'm';
 

@@ -54,7 +54,7 @@ export default function Regras() {
           <li>Evolução: com treino ou pré-requisitos, uma característica sobe de patamar (Afinidade → Afinidade Superior; Resistência → Resistência Superior → Imunidade).</li>
           <li>Fusão: duas ou mais características parecidas viram uma nova. Do mesmo tipo, mantém o tipo; de tipos diferentes, vale o maior (Raça, Extra, Única). Se abranger várias naturezas ao mesmo tempo, vira Especial. Também dá para sacrificar características para forçar a evolução de uma Especial.</li>
           <li>Definitiva: nunca é obtida direto. Exige unir ou sacrificar várias características e cumprir pré-requisitos rigorosos.</li>
-          <li>Mágica: só uma pessoa viva no mundo usa cada uma. Se outra já usa, a sua ocupa espaço, mas fica selada até ela abrir mão ou ser eliminada. Dá para desligar a qualquer momento, e os efeitos das Magias Integradas saem na hora.</li>
+          <li>Mágica: no máximo 2 na ficha, com só 1 ligada à inata por vez. Só uma pessoa viva no mundo usa cada uma. Se outra já usa, a sua ocupa espaço, mas fica selada até ela abrir mão ou ser eliminada. Dá para desligar a qualquer momento, e os efeitos das Magias Integradas saem na hora.</li>
           <li>Magias Integradas: ao ligar uma Característica Mágica, você recebe a Magia Integrada Base. Cada nova custa 2 slots de Magia Derivada ou 3 upgrades já feitos, e vale na inata e em todas as derivadas.</li>
         </ul>
         <h3>Afinidades Mágicas</h3>
@@ -66,6 +66,13 @@ export default function Regras() {
         <ul>
           {CONDICOES.map((c) => <li key={c.id}><strong>{c.nome}</strong>: {c.texto}</li>)}
           <li>As penalidades mudam os valores de combate da ficha, mas não o Nível de Poder.</li>
+        </ul>
+        <h3>Escudos</h3>
+        <ul>
+          <li>Defesa Passiva: vale sempre que o escudo está na mão. Dá a CA e a RD dele e leva 20% do dano de ataques de contato (cada um aplica a própria RD).</li>
+          <li>Defesa Completa: gasta uma ação comum e a de movimento. A CA e a RD do escudo entram de novo, ele leva o golpe inteiro e você não ataca no turno.</li>
+          <li>Com 0 PV o escudo quebra, e o dano que sobra não passa para você. Quebrado, não protege até ser reparado na forja.</li>
+          <li>Madeira Reforçada, Ferro e Pesado pedem proficiência; sem ela, não dá para usar magias. Ferro pede 18 de Con e Pesado mais de 20; abaixo disso, metade do deslocamento e do alcance físico. O Estilo Defensivo conta como proficiência e tira as penalidades.</li>
         </ul>
         <h3>Classes</h3>
         <ul>
@@ -104,9 +111,9 @@ export default function Regras() {
         <ul>
           <li>Modificador de atributo: 10 → 0, 11–12 → +1, 13–14 → +2, e assim por diante. Limite 30 (pode ser aumentado na ficha).</li>
           <li>PV = vida base da classe (uma vez) + (vida da raça + mod. Con) × nível. Lutador soma também o nível.</li>
-          <li>CA base = 8 + Nível + mod. Con + mod. Des (Mestre em Fortitude: Con ×2) (Gigante: For no lugar de Des). Modificadores negativos não a deixam abaixo de 8 + Nível. Armaduras e escudos equipados somam por cima, mas essa CA (e os bônus de Fortitude, Reflexo e Vontade deles) não conta no nível de poder.</li>
+          <li>CA base = 8 + Nível + mod. Con + mod. Des (Mestre em Fortitude: Con ×2) (Gigante: For no lugar de Des). Modificadores negativos não a deixam abaixo de 8 + Nível. No Nível de Poder, CA, RD e CD contam o valor base mais o que magias e características aumentam. O que vem de itens (armaduras, escudos ou qualquer outro) não conta nesses três, nem os bônus de Fortitude, Reflexo e Vontade de armaduras e escudos.</li>
           <li>CD base = 10 + 2×Nível (3× com Mestre em Vontade) + mod. Des + mod. For (os dois atributos podem ser trocados na ficha) + bônus da classe.</li>
-          <li>Alcance físico: 3 m; Fada 1 m; Gigante 5,5 m; + o alcance da arma equipada (o mágico é calculado em cima dele). Alcance mágico: Lutador e Desbravador = físico + metade; Mesclado = 2× o físico; Mago = 4× o físico. Mesclado e Mago no nível 4: +50% no mágico. Fada sempre soma +2 m no mágico.</li>
+          <li>Alcance físico: pela altura. Até 0,45 m de altura são 0,3 m, e cada 0,36 m a mais soma 0,3 m (1,70 m = 1,5 m; 12 m = 10,2 m), metade para a frente e metade para trás, + o alcance da arma equipada. Sem altura na ficha, vale o valor antigo: 3 m; Fada 1 m; Gigante 5,5 m. O mágico é calculado em cima do físico. Alcance mágico: Lutador e Desbravador = físico + metade; Mesclado = 2× o físico; Mago = 4× o físico. Mesclado e Mago no nível 4: +50% no mágico. Fada sempre soma +2 m no mágico.</li>
           <li>RD: calculada pela classe e raça, com campo de bônus para qualquer RD extra.</li>
           <li>No Poder, cada magia soma o PE que ela gasta (custo × 2): uma magia de custo 2 soma 4.</li>
         </ul>

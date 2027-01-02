@@ -125,6 +125,15 @@ export const EFEITOS = {
   'corpo-divino': { efeito: () => ({ notas: ['Corpo Divino: +2 em testes de Constituição.'] }) },
   'agilidade-divina': { efeito: () => ({ notas: ['Agilidade Divina: +3 em testes de Destreza; vantagem no acerto com armas de Destreza.'] }) },
   'vontade-inabalavel': { efeito: () => ({ pericias: { vontade: 2 } }) },
+  'asas-ascensao': {
+    acoes: [{ rotulo: 'Ataque com as asas', rolar: ({ nivel, M }) => `${Math.max(1, Math.ceil(M('con') / 2))}d10+${nivel}` }],
+    efeito: () => ({ notas: ['Asas da Ascensão: +4 m de deslocamento.'] }),
+  },
+  'aventureiro-ceus': { efeito: ({ M }) => ({ notas: [`Aventureiro dos Céus: +4 em testes de Destreza, +${Math.max(0, M('des'))} m de deslocamento; voando, +1 dado de dano (+2 em ataques totalmente físicos).`] }) },
+  'julgamento-celestial': {
+    acoes: [{ rotulo: 'Julgamento Celestial', rolar: ({ M }) => { const m = Math.max(M('sab'), M('int')); return `6d12${m ? (m > 0 ? '+' : '') + m : ''}`; } }],
+    efeito: () => ({ notas: ['Julgamento Celestial (5 PE): atinge todos numa linha reta dentro do alcance mágico; depois você fica Confuso.'] }),
+  },
   'usuario-luz': { efeito: () => ({ notas: ['Usuário da Luz: +2 nos testes de magias da Luz.'] }) },
 
   // ---------- Restritas (só com permissão) ----------
@@ -230,7 +239,7 @@ export const EFEITOS = {
       { rotulo: 'Dano venenoso do ataque', rolar: () => '1d10' },
       { rotulo: 'Veneno neste turno', soAtivo: true, rolar: ({ nivel, valor }) => `${dadosVeneno(nivel, valor)}d6` },
     ],
-    passivo: ({ nivel }) => ({ notas: [`Presas Venenosas: +1d10 de dano venenoso nos ataques físicos e deixa o alvo envenenado (1d6 por turno, subindo até ${dadosVeneno(nivel, Infinity)}d6).`] }),
+    passivo: ({ nivel }) => ({ notas: [`Presas Venenosas: +1d10 de dano venenoso nos ataques físicos e deixa o alvo com o veneno das presas, que não é a condição Envenenado (1d6 por turno, subindo até ${dadosVeneno(nivel, Infinity)}d6).`] }),
     efeito: () => ({}),
   },
   // Cada ataque já recebido dá +2 de RD contra ele por vez; a lista fica em c.ataques e entra no calculador de dano.

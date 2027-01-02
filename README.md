@@ -53,6 +53,12 @@ Resumo do que foi feito em cada dia, do mais recente para o mais antigo.
   - **Forma Bestial:** vida temporária (Xd6) e Garras de Dragão (Xd10 + nível).
   - **Magias Integradas**, por 2 slots ou 3 upgrades, e **Proporção de Poder** contra um oponente.
   - **Testes:** virar mestre ao vencer um mestre, rolar de novo um dos dados iguais e dupla desvantagem.
+  - **Alcance físico pela altura** (novo campo na ficha). O mágico continua pela classe, calculado em cima do físico.
+  - **Nível de Poder:** CA, RD e CD dadas por itens não contam mais, só o valor base e o que magias e características aumentam.
+  - **Bafos:** um novo a cada 3 níveis e 1 + modificador mental usos por descanso curto.
+  - **Escudos:** 4 modelos novos com PV, RD própria, Defesa Passiva e Completa, quebra e proficiência. O calculador de dano já divide o golpe com o escudo.
+  - **Guerreiro Arcano:** níveis mínimos e Julgamento Celestial do livro. Lembrete nas habilidades cujo pré-requisito está em revisão.
+  - **Características Mágicas:** no máximo 2 na ficha e só 1 ligada por vez.
   - **Página Regras:** ações, dados, diferença de poder, terrenos difíceis, bestiário e história das raças. Pedra de Maldição no catálogo de itens.
 - **20 características novas no catálogo restrito**, nenhuma ligada a uma raça do site (Análise, 8 Patas, Honra Gordrak, Super Regeneração, Escamas de Réptil, Armadura Corporal, Mimetismo e outras).
 - **Aba Transformações:** quem tem Mimetismo cria formas com raça, classe, atributos e características próprias. PV e PE mantêm a proporção na troca, e cada forma tem o seu Nível de Poder.

@@ -18,7 +18,7 @@ export const novaForma = (id) => ({
   id, nome: '', raca: '', subtipo: '', classificacao: 'inferior', classe: 'nenhuma', nivelEm: 'ca',
   atributos: { for: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 },
   ajustes: { pv: 0, pe: 0, ca: 0, rd: 0, cd: 0 },
-  deslocamento: '9m', caracteristicas: [], mimetizadas: [],
+  deslocamento: '9m', altura: '', caracteristicas: [], mimetizadas: [],
 });
 
 // A ficha que vale agora: a original ou a da forma (sem forma passada, usa a ativa).
@@ -52,7 +52,7 @@ export function fichaNaForma(ficha, forma = formaAtiva(ficha)) {
     ...ficha,
     raca: forma.raca, subtipo: forma.subtipo, classificacao: forma.classificacao, classe: forma.classe,
     atributos: forma.atributos, bonusRaca: {}, ajustes, manual: {},
-    deslocamento: forma.deslocamento, alcanceFisicoManual: false, alcanceMagicoManual: false, iniciativaManual: false,
+    deslocamento: forma.deslocamento, altura: forma.altura || '', alcanceFisicoManual: false, alcanceMagicoManual: false, iniciativaManual: false,
     pericias: (ficha.pericias || []).map((p) => (mestre.has(p.id) && !p.mestre ? { ...p, treinado: true, mestre: true, nivelMestre: nivel } : treino.has(p.id) && !p.treinado ? { ...p, treinado: true } : p)),
     caracteristicas: [...(forma.caracteristicas || []), ...daOriginal],
   };
