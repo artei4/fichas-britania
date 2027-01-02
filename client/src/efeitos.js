@@ -125,6 +125,15 @@ export const EFEITOS = {
   'corpo-divino': { efeito: () => ({ notas: ['Corpo Divino: +2 em testes de Constituição.'] }) },
   'agilidade-divina': { efeito: () => ({ notas: ['Agilidade Divina: +3 em testes de Destreza; vantagem no acerto com armas de Destreza.'] }) },
   'vontade-inabalavel': { efeito: () => ({ pericias: { vontade: 2 } }) },
+  'asas-ascensao': {
+    acoes: [{ rotulo: 'Ataque com as asas', rolar: ({ nivel, M }) => `${Math.max(1, Math.ceil(M('con') / 2))}d10+${nivel}` }],
+    efeito: () => ({ notas: ['Asas da Ascensão: +4 m de deslocamento.'] }),
+  },
+  'aventureiro-ceus': { efeito: ({ M }) => ({ notas: [`Aventureiro dos Céus: +4 em testes de Destreza, +${Math.max(0, M('des'))} m de deslocamento; voando, +1 dado de dano (+2 em ataques totalmente físicos).`] }) },
+  'julgamento-celestial': {
+    acoes: [{ rotulo: 'Julgamento Celestial', rolar: ({ M }) => { const m = Math.max(M('sab'), M('int')); return `6d12${m ? (m > 0 ? '+' : '') + m : ''}`; } }],
+    efeito: () => ({ notas: ['Julgamento Celestial (5 PE): atinge todos numa linha reta dentro do alcance mágico; depois você fica Confuso.'] }),
+  },
   'usuario-luz': { efeito: () => ({ notas: ['Usuário da Luz: +2 nos testes de magias da Luz.'] }) },
 
   // ---------- Restritas (só com permissão) ----------
@@ -230,7 +239,7 @@ export const EFEITOS = {
       { rotulo: 'Dano venenoso do ataque', rolar: () => '1d10' },
       { rotulo: 'Veneno neste turno', soAtivo: true, rolar: ({ nivel, valor }) => `${dadosVeneno(nivel, valor)}d6` },
     ],
-    passivo: ({ nivel }) => ({ notas: [`Presas Venenosas: +1d10 de dano venenoso nos ataques físicos e deixa o alvo envenenado (1d6 por turno, subindo até ${dadosVeneno(nivel, Infinity)}d6).`] }),
+    passivo: ({ nivel }) => ({ notas: [`Presas Venenosas: +1d10 de dano venenoso nos ataques físicos e deixa o alvo com o veneno das presas, que não é a condição Envenenado (1d6 por turno, subindo até ${dadosVeneno(nivel, Infinity)}d6).`] }),
     efeito: () => ({}),
   },
   // Cada ataque já recebido dá +2 de RD contra ele por vez; a lista fica em c.ataques e entra no calculador de dano.
@@ -261,23 +270,28 @@ export const EFEITOS = {
     }),
   },
   formas: {
-    ativavel: { rotulo: 'Transformar', escolha: { humanoide: 'Forma Humanoide (híbrida)', bestial: 'Forma Bestial (completa)' }, padraoEscolha: 'humanoide' },
-    efeito: ({ nivel, opcao, tem }) => {
+    // Forma Bestial: Xd6 de vida temporária ao transformar (X = mod. Con; o dobro com Dragão Original).
+    ativavel: { rotulo: 'Transformar', rolar: ({ M, opcao, tem }) => (opcao === 'bestial' ? `${Math.max(1, M('con')) * (tem?.('dragao-original') ? 2 : 1)}d6` : null), escolha: { humanoide: 'Forma Humanoide (híbrida)', bestial: 'Forma Bestial (completa)' }, padraoEscolha: 'humanoide' },
+    // Garras de Dragão: Xd10 + nível (X = mod. For ou Con, o maior).
+    acoes: [{ rotulo: 'Garras de Dragão', soAtivo: true, se: ({ opcao }) => opcao === 'bestial', rolar: ({ nivel, M }) => `${Math.max(1, M('for'), M('con'))}d10+${nivel}` }],
+    efeito: ({ nivel, opcao, tem, valor }) => {
       const meio = metade(nivel);
+      const pv = Number(valor) || 0;
+      const vida = pv ? ` +${pv} de vida temporária.` : '';
       // Dragão Original (Única): híbrida com o melhor das duas formas; forma dragão com o dobro dos bônus e sem debuffs.
       const original = tem?.('dragao-original');
       if (opcao === 'bestial') {
         if (original) {
           return {
-            rd: 2 * nivel,
+            pv, rd: 2 * nivel,
             pericias: { fortitude: nivel, luta: nivel },
-            notas: [`Forma Bestial (Dragão Original): RD +${2 * nivel}, deslocamento 36 m, bafos com +80% dos dados, +${nivel} em Fortitude e Luta. Sem os debuffs (não fica mais fácil de acertar e usa feitiços sem teste de Feitiçaria).`],
+            notas: [`Forma Bestial (Dragão Original): RD +${2 * nivel}, deslocamento 36 m, bafos com +80% dos dados, +${nivel} em Fortitude e Luta. Sem os debuffs (não fica mais fácil de acertar e usa feitiços sem teste de Feitiçaria).${vida}`],
           };
         }
         return {
-          rd: nivel,
+          pv, rd: nivel,
           pericias: { fortitude: meio, luta: meio },
-          notas: [`Forma Bestial: RD +${nivel}, deslocamento 18 m, bafos com +40% dos dados, +${meio} em Fortitude e Luta. Mais fácil de ser acertado; precisa de teste de Feitiçaria para usar feitiços.`],
+          notas: [`Forma Bestial: RD +${nivel}, deslocamento 18 m, bafos com +40% dos dados, +${meio} em Fortitude e Luta. Mais fácil de ser acertado; precisa de teste de Feitiçaria para usar feitiços.${vida}`],
         };
       }
       if (original) {
@@ -380,6 +394,17 @@ export const EFEITOS = {
   'estilo-furtivo': { efeito: ({ nivel, M }) => ({ atencao: M('des'), notas: [`Estilo Furtivo: dois ataques furtivos por turno, +${nivel} neles.`] }) },
   'estilo-destruidor': { efeito: ({ nivel, M }) => ({ dano: M('for'), notas: [`Estilo Destruidor: nega ${nivel} de RD.`] }) },
   'estilo-defensivo': { dobraRd: true, efeito: () => ({ notas: ['Estilo Defensivo: dobro de RD contra um tipo de dano físico; escudos e armaduras sem penalidade.'] }) },
+  // Evoluções dos estilos: o dano base da arma já soma a Força uma vez, então o triplo entra como +2× o mod.
+  'estilo-aniquilacao': { efeito: ({ nivel, M }) => ({ dano: 2 * M('for'), margemCritica: 2, notas: [`Estilo de Aniquilação: nega ${nivel} de RD; o dano que passa da defesa (escudo, armadura, magia, cobertura) vai para o adversário.`] }) },
+  'estilo-hawks': { efeito: ({ nivel }) => ({ pericias: { percepcao: nivel }, notas: [`Estilo Hawks: alcance da arma ×3, +${2 * nivel} em Pontaria, ignora cobertura e camuflagem.`] }) },
+  'estilo-fantasma': { efeito: ({ nivel, M }) => ({ atencao: 2 * M('des'), notas: [`Estilo Fantasma: três ataques furtivos por turno, +${2 * nivel} de dano neles; ao acertar um, anda metade do movimento e fica invisível até o próximo turno.`] }) },
+  'estilo-inquebravel': { dobraRd: 4, efeito: ({ M }) => ({ ca: Math.max(0, metade(M('con'))), notas: ['Estilo Inquebrável: RD ×4 contra um tipo de dano físico; ataca com o escudo erguido sem penalidade; ao passar o turno, protege um aliado dentro do deslocamento.'] }) },
+  'estilo-campeao': { efeito: () => ({ notas: ['Estilo Campeão: socos sobem 3 categorias de dano, +2 no multiplicador de crítico dos punhos; Fortitude contra sua CD: falhou, Confuso; passou, Atordoado.'] }) },
+  'estilo-ultra-veloz': { efeito: ({ nivel }) => ({ pericias: { reflexo: nivel }, notas: ['Estilo Ultra-Veloz: vantagem em ataques de oportunidade, +1 Reação e metade do nível na Iniciativa (já somado).'] }) },
+
+  // ---------- Variações de classe ----------
+  // Couraça Quebra-Guarda: o maior entre For e Con na CA.
+  'lutador-dragao-base': { efeito: ({ M }) => ({ ca: Math.max(0, M('for'), M('con')) }) },
 };
 
 // Dança da Terra: acumula a cada acerto.

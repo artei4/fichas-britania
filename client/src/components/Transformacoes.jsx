@@ -165,6 +165,7 @@ function Forma({ t, ficha, ativa, set, picker, comBase, onTransformar, onApagar 
               </label>
             )}
             <label className="tiny">Deslocamento<input className="num" value={t.deslocamento} onChange={(e) => set({ deslocamento: e.target.value })} /></label>
+            <label className="tiny">Altura (m)<input className="num" inputMode="decimal" placeholder="1,70" value={t.altura || ''} onChange={(e) => set({ altura: e.target.value })} /></label>
           </div>
           <span className="tiny muted">Atributos (valor final, já com o bônus da raça)</span>
           <div className="field-row">

@@ -498,3 +498,17 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 /* Aba Transformações */
 fieldset.transformacoes { border: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .8rem; }
 .list-item.forma-ativa { border-color: var(--accent); }
+
+/* Condições, dados iguais e Magias Integradas */
+.condicoes { display: flex; flex-direction: column; gap: .5rem; margin-top: .9rem; }
+.condicao-add { align-items: flex-start; }
+.condicao-add select { max-width: 320px; }
+.condicao { border: 1px solid var(--line2); border-left: 3px solid #a0591d; border-radius: 10px; padding: .5rem .7rem; background: var(--panel2); display: flex; flex-direction: column; gap: .4rem; }
+.condicao-topo { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.condicao-tirar { margin-left: auto; }
+.condicao details p { margin: .3rem 0 0; }
+.sheet.readonly .condicao button { display: none; }
+.dados-iguais { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; cursor: default; }
+.integradas, .integrada { display: flex; flex-direction: column; gap: .45rem; }
+.integrada { border: 1px solid var(--line2); border-radius: 8px; padding: .5rem .6rem; background: var(--panel); align-items: flex-start; }
+.integrada input, .integrada textarea { width: 100%; }

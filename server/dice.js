@@ -1,4 +1,5 @@
 // Rola expressões como "1d20+7", "2d6+1d4-2", "d20".
+// "1d20min12" nunca fica abaixo de 12 (dado igual rolado de novo: o outro dado continua valendo).
 // Também aceita vantagem/desvantagem: "2d20kh1+5" (mantém o maior) e "2d20kl1" (mantém o menor).
 const crypto = require('crypto');
 
@@ -17,7 +18,7 @@ function rollExpression(expr) {
   for (const raw of terms) {
     const sign = raw.startsWith('-') ? -1 : 1;
     const t = raw.replace(/^[+-]/, '');
-    const m = t.match(/^(\d*)d(\d+)(?:k([hl])(\d+))?$/);
+    const m = t.match(/^(\d*)d(\d+)(?:k([hl])(\d+)|min(\d+))?$/);
     if (m) {
       const n = Number(m[1] || 1);
       const sides = Number(m[2]);
@@ -30,9 +31,10 @@ function rollExpression(expr) {
         const sorted = [...rolls].sort((a, b) => (m[3] === 'h' ? b - a : a - b));
         kept = sorted.slice(0, k);
       }
+      if (m[5]) kept = rolls.map((v) => Math.max(v, Number(m[5])));
       const sum = kept.reduce((a, b) => a + b, 0);
       total += sign * sum;
-      parts.push(`${sign < 0 ? '-' : parts.length ? '+' : ''}${t}[${rolls.join(',')}${m[3] ? '→' + kept.join(',') : ''}]`);
+      parts.push(`${sign < 0 ? '-' : parts.length ? '+' : ''}${t}[${rolls.join(',')}${m[3] || m[5] ? '→' + kept.join(',') : ''}]`);
     } else if (/^\d+$/.test(t)) {
       total += sign * Number(t);
       parts.push(`${sign < 0 ? '-' : parts.length ? '+' : ''}${t}`);

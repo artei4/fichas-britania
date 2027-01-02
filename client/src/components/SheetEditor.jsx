@@ -2,16 +2,19 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api, carregaBencaos, getSocket, uploadImage } from '../api';
 import { igual, mescla } from '../mescla';
 import { Icon, Scenery, TEMAS_RACA, varsDaRaca, SimboloAba } from '../theme';
-import { d20Expr } from '../dice';
+import { d20Expr, dadosIguais, modoCom } from '../dice';
 import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, temCarac, explicaPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, melhoriasMagia, mudaMelhoria, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, deslocamentoComPatas, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
-  blocosDano, exprDano, criticoDaArma, stacksDoBonus,
+  pendencias, bafosConhecidos, escudoAtivo, escudoQuebrado, problemasEscudo, pvEscudo, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, deslocamentoAtual, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  blocosDano, exprDano, criticoDaArma, stacksDoBonus, NIVEIS_PROPORCAO, proporcaoPoder, afinidadesOpostas,
 } from '../rules';
-import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
+import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, lembreteRevisao, porId, escolhasPendentes } from '../catalogo';
 import Transformacoes from './Transformacoes';
+import Condicoes from './Condicoes';
+import MagiasIntegradas from './MagiasIntegradas';
+import { resisteAoDano } from '../condicoes';
 import { temMimetismo, formaAtiva, fichaNaForma, trocaForma, deveDestransformar, mudaCarac } from '../formas';
 import { rabosDeCavalo, superRegeneracao, rdEscamas } from '../efeitos';
 
@@ -63,7 +66,7 @@ function aplicaRaca(prev, f) {
 // Perícias que alguma cor de demônio treina.
 const GRATIS_CORES = [...new Set(Object.values(RACAS.demonio.subtipos).flatMap((s) => s.periciaGratis || []))];
 
-// Usos de bafo até o descanso curto: mod. do maior atributo mental (Sab/Int); com Sintonização Híbrida
+// Usos de bafo até o descanso curto (livro): 1 + mod. do maior atributo mental (Sab/Int); com Sintonização Híbrida
 // o Mesclado Dracônico pode trocar o eixo para Constituição ou Força.
 function usosBafo(ficha) {
   const podeTrocar = (ficha.caracteristicas || []).some((c) => c.catalogo === 'sintonizacao-hibrida');
@@ -72,7 +75,7 @@ function usosBafo(ficha) {
   const valor = eixo === 'mental' ? Math.max(m('sab'), m('int')) : m(eixo);
   // Dragão Original: +3 usos de bafo.
   const extra = (ficha.caracteristicas || []).some((c) => c.catalogo === 'dragao-original') ? 3 : 0;
-  return { max: Math.max(1, valor) + extra, usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
+  return { max: 1 + Math.max(0, valor) + extra, usados: Math.max(0, Number(ficha.bafosUsados) || 0), podeTrocar, eixo };
 }
 // Alcance manual: escolhido no seletor, ou fichas antigas que já tinham um valor digitado.
 const alcanceManual = (f, k) => f[k + 'Manual'] ?? !!f[k];
@@ -91,7 +94,10 @@ const ID_TIPO_POR_NOME = Object.fromEntries(Object.keys(TIPOS_MAGIA).map((id) =>
 // Tipos mágicos que a ficha tem (do catálogo ou escritos com o mesmo nome).
 const tiposMagiaDaFicha = (ficha) =>
   (ficha.caracteristicas || []).map((c) => (TIPOS_MAGIA[c.catalogo] ? c.catalogo : ID_TIPO_POR_NOME[semAcentoNome(c.nome)])).filter((id, i, l) => id && l.indexOf(id) === i);
-const tiposLigados = (ficha) => tiposMagiaDaFicha(ficha).filter((id) => (ficha.inata?.tipos || []).includes(id));
+// Livro: no máximo 2 Características Mágicas na ficha e só 1 ligada à inata por vez.
+const MAX_MAGICAS = 2;
+const magicasDaFicha = (ficha) => (ficha.caracteristicas || []).filter((c) => tipoEfetivo(c) === 'magica' || TIPOS_MAGIA[c.catalogo]);
+const tiposLigados = (ficha) => tiposMagiaDaFicha(ficha).filter((id) => (ficha.inata?.tipos || []).includes(id)).slice(0, 1);
 
 // Bafos do Dragônico: só a capacidade "Bafos" é característica; cada bafo com elemento é uma magia da raça.
 const ehBafoEspecifico = (c) => !c.base && c.catalogo !== 'bafos' && /^bafo\s+\S/i.test((c.nome || '').trim());
@@ -145,6 +151,9 @@ function normaliza(data) {
   }
   // Bênção da Luz Eterna virou habilidade de classe (catálogo aberto): fichas antigas pegam o tipo novo.
   f.caracteristicas = (f.caracteristicas || []).map((c) => (c.catalogo === 'bencao-luz-eterna' && c.tipo !== 'habilidade' ? { ...c, tipo: porId('bencao-luz-eterna').tipo } : c));
+  // Textos do livro que mudaram em 02/01/2027: troca só a descrição antiga do catálogo, nunca a que a pessoa reescreveu.
+  const ANTIGOS = { bafos: /aprende outro a cada 5 níveis/, formas: /metade do nível em Fortitude e Luta; mais fácil/, 'asas-ascensao': /^Pré-requisito: 20 de Constituição\. /, 'aventureiro-ceus': /^Pré-requisito: Agilidade Divina e 20 de Destreza\. /, 'arcano-batalha': /^Pré-requisito: Corpo Divino e Usuário da Luz\. /, 'julgamento-celestial': /em um único alvo\.$/ };
+  f.caracteristicas = f.caracteristicas.map((c) => (ANTIGOS[c.catalogo]?.test(c.descricao || '') ? { ...c, descricao: porId(c.catalogo).descricao } : c));
   // Evoluções da raça (vX) entram sozinhas em fichas antigas.
   if (!data.evolucoesAplicadas) {
     f.caracteristicas = sincronizaBase(f);
@@ -194,7 +203,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const [modoRolagem, setModoRolagem] = useState('normal');
   const [soTreinadas, setSoTreinadas] = useState(false);
   const [comparar, setComparar] = useState('');
+  const [poderAlvo, setPoderAlvo] = useState({});
   const [aviso, setAviso] = useState('');
+  const [iguais, setIguais] = useState(null); // dados iguais na última rolagem com vantagem
   const [calcAberto, setCalcAberto] = useState(null); // status com o cálculo aberto (seta)
   const [novaPericia, setNovaPericia] = useState({ nome: '', atributo: 'for' });
   const saveTimer = useRef(null);
@@ -409,7 +420,33 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
 
   const setAttr = (a, v) => update((f) => ({ ...f, atributos: { ...f.atributos, [a]: Math.max(1, Math.min(Number(f.limiteAtributo) || MAX_ATRIBUTO, v)) } }));
   const setPericia = (id, patch) => update((f) => ({ ...f, pericias: f.pericias.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
-  const roll = (label, bonus) => onRoll(label, d20Expr(bonus, modoRolagem));
+  // Testes de 1d20: juntam a vantagem escolhida com a desvantagem das condições (`quem` = id da perícia ou attr:int).
+  async function roll(label, bonus, quem) {
+    setIguais(null);
+    const r = await onRoll(label, d20Expr(bonus, modoCom(modoRolagem, d.combate.desvantagem[quem])));
+    const par = dadosIguais(r?.detail);
+    if (par) setIguais({ label, bonus, ...par });
+  }
+  // Dados Iguais: rola 1 dos dois de novo; o outro dado continua valendo.
+  async function rolaIgual() {
+    const { label, bonus, fica } = iguais;
+    setIguais(null);
+    await onRoll(`${label} (dado igual de novo)`, `1d20min${fica}${bonus ? fmt(bonus) : ''}`);
+  }
+  const rolaPericia = (id, rotulo) => {
+    const p = fx.pericias.find((x) => x.id === id);
+    if (p) roll(`${rotulo}: ${p.nome}`, bonusPericia(fx, p) + (d.combate.pericias[id] || 0), id);
+  };
+  // Dano do turno de uma condição: ignora a RD; só contam as resistências específicas daquele dano.
+  async function danoCondicao(def, entrada, expr) {
+    const r = await onRoll(`${def.nome}: dano do turno`, expr);
+    if (typeof r?.total !== 'number') return;
+    const resist = resistenciasDaFicha(fx).filter((c) => resisteAoDano(def, c)).map((c) => c.id);
+    const { final } = calculaDano(fx, d, r.total, 'fisico', { semRd: true, resistenciaIds: resist });
+    const curou = aplicarDano(final);
+    if (def.passa) update((f) => ({ ...f, condicoes: (f.condicoes || []).map((c) => (c.id === entrada.id ? { ...c, n: (Number(c.n) || 0) + 1 } : c)) }));
+    setAviso(`${def.nome}: −${final} PV${final !== Math.max(0, r.total) ? ` (de ${r.total}, pela sua resistência)` : ''}.${curou ? ` ${curou}` : ''}`);
+  }
 
   async function testeMaestria(p) {
     const alvo = p.alvoMaestria || ALVO_MAESTRIA;
@@ -451,24 +488,29 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
   // Botões de cura/recuperação das características (ex.: Sede de Sangue, Filhos da Noite).
   // Tira o dano do calculador. Super Regeneração: ao cair para metade dos PV ou menos, cura Nível × Con na hora.
-  function aplicarDano(v, ataque) {
+  function aplicarDano(v, ataque, escudo) {
     const antes = ficha.pvAtual ?? cb.pvMax;
     let depois = antes - v;
     const metadePv = cb.pvMax / 2;
+    let texto = '';
     if (antes > metadePv && depois <= metadePv && temCarac(fx, 'super-regeneracao')) {
       const cura = superRegeneracao(ctxEfeitos(fx));
       depois = Math.min(cb.pvMax, depois + cura);
-      setAviso(`Super Regeneração: +${cura} PV.`);
+      texto = `Super Regeneração: +${cura} PV.`;
+      setAviso(texto);
     }
     update((f) => ({
       // Escamas de Réptil: conta mais uma vez o ataque recebido.
       ...(ataque ? mudaCarac(f, (c) => (c.ataques ? { ...c, ataques: c.ataques.map((a) => (a.id === ataque ? { ...a, vezes: (Number(a.vezes) || 0) + 1 } : a)) } : c)) : f),
+      ...(escudo?.perde ? { itens: (f.itens || []).map((it) => (it.id === escudo.id ? { ...it, pvAtual: pvEscudo(it) - escudo.perde, ...(escudo.quebra ? { completa: false } : {}) } : it)) } : {}),
       pvAtual: depois,
     }));
+    if (escudo?.quebra) setAviso(`${escudo.nome} quebrou! ${texto}`.trim());
+    return texto;
   }
 
   async function usarAcao(c, acao, extra) {
-    const ctx = { ...ctxEfeitos(fx), valor: c.valor };
+    const ctx = { ...ctxEfeitos(fx), valor: c.valor, opcao: c.opcao };
     let v;
     if (acao.rolar) v = Number((await onRoll(`${c.nome}: ${acao.rotulo}`, acao.rolar(ctx)))?.total) || 0;
     else v = acao.valor(ctx, extra);
@@ -489,6 +531,18 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
         peAtual: (f.peAtual ?? cb.peMax) - a.custoPe,
       }));
       setAviso(`${c.nome}: −${a.custoPe} PE.`);
+      return;
+    }
+    // Transformações com vida temporária só em uma das formas (ex.: Forma Bestial): trocar de forma já ligada conta como ligar de novo.
+    if (a?.rolar && a.escolha) {
+      const novo = { ...c, ...patch };
+      const antiga = c.ativo ? Number(c.valor) || 0 : 0;
+      const expr = novo.ativo ? a.rolar({ ...ctxEfeitos(fx), opcao: novo.opcao || a.padraoEscolha }) : null;
+      const v = expr ? Number((await onRoll(`${c.nome}: vida temporária`, expr))?.total) || 0 : 0;
+      update((f) => ({
+        ...mudaCarac(f, (x) => (x.id === c.id ? { ...x, ...patch, valor: v } : x)),
+        ...(v || antiga ? { pvAtual: Math.max(0, Math.min(f.pvAtual ?? cb.pvMax, cb.pvMax - antiga) + v) } : {}),
+      }));
       return;
     }
     if ((a?.rolar || a?.vidaTemp) && 'ativo' in patch) {
@@ -599,6 +653,10 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               const ini = d.iniciativa;
               return (
                 <>
+                  <label className="narrow">
+                    Altura (m)
+                    <input inputMode="decimal" placeholder="Ex.: 1,70" value={ficha.altura || ''} onChange={(e) => update({ altura: e.target.value })} />
+                  </label>
                   {campo('alcanceFisico', 'Alc. físico', alc.fisico)}
                   {campo('alcanceMagico', 'Alc. mágico', alc.magico)}
                   <label className="narrow alcance-campo">
@@ -619,11 +677,15 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           </div>
           {(() => {
             const alc = alcances(fx);
+            const desloc = deslocamentoAtual(fx);
             return (
               <p className="tiny muted">
                 Alcance físico {alcanceManual(ficha, 'alcanceFisico') ? `${ficha.alcanceFisico || '—'} (manual)` : fmtMetros(alc.fisico) + (alc.arma ? ` (${fmtMetros(alc.base)} + ${fmtMetros(alc.arma.valor)} da ${alc.arma.nome})` : '') + (alc.patas ? ` (inclui +${fmtMetros(alc.patas)} das 8 Patas)` : '')}
                 {' '}e mágico {alcanceManual(ficha, 'alcanceMagico') ? `${ficha.alcanceMagico || '—'} (manual)` : `${fmtMetros(alc.magico)} (pela classe${alc.arma ? ' e arma' : ''})`}.
-                {deslocamentoComPatas(fx) !== null && ` Deslocamento com as 8 Patas: ${fmtMetros(deslocamentoComPatas(fx))}.`}
+                {!alcanceManual(ficha, 'alcanceFisico') && (alc.altura ? ` O físico vem da altura (${fmtMetros(Math.round(alc.altura * 100) / 100)}): metade para a frente e metade para trás.` : ' Digite a altura para calcular o alcance físico pelo livro; sem ela, vale o valor antigo da raça.')}
+                {alc.pesado && !alcanceManual(ficha, 'alcanceFisico') && ` ${alc.pesado}: metade do alcance físico por falta de Constituição.`}
+                {alc.corcunda && !alcanceManual(ficha, 'alcanceFisico') && ' Corcunda: metade do alcance físico.'}
+                {desloc && ` Deslocamento agora: ${fmtMetros(desloc.valor)} (${desloc.motivos.join(', ')}).${desloc.zerado ? ` ${desloc.zerado}` : ''}`}
               </p>
             );
           })()}
@@ -741,7 +803,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
           ))}
           <div className={'stat' + (calcAberto === 'iniciativa' ? ' calc-on' : '')}>
             <span className="stat-label">Iniciativa{d.iniciativa.manual ? ' (manual)' : ''}</span>
-            <button type="button" className="stat-val stat-roll" title="Rolar Iniciativa" onClick={() => onRoll('Iniciativa', d20Expr(d.iniciativa.valor, modoRolagem))}>🎲 {fmt(d.iniciativa.valor)}</button>
+            <button type="button" className="stat-val stat-roll" title="Rolar Iniciativa" onClick={() => roll('Iniciativa', d.iniciativa.valor)}>🎲 {fmt(d.iniciativa.valor)}</button>
             <SetaCalculo id="iniciativa" nome="Iniciativa" aberto={calcAberto} setAberto={setCalcAberto} />
           </div>
         </div>
@@ -796,10 +858,18 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {cb.notas.length > 0 && <ul className="effect-notes tiny">{cb.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </div>
         )}
+        <Condicoes ficha={fx} update={update} onDano={danoCondicao} onTeste={rolaPericia} onRoll={onRoll} somenteLeitura={somenteLeitura} />
         <CalculadoraDano ficha={fx} d={d} onAplicar={aplicarDano} />
       </section>
 
       {aviso && <div className="info" role="status" onClick={() => setAviso('')}>{aviso}</div>}
+      {iguais && (
+        <div className="info dados-iguais" role="status">
+          <span>Dados iguais ({iguais.igual} e {iguais.igual}) em {iguais.label}: você pode rolar 1 deles de novo.</span>
+          <button type="button" className="btn small" onClick={rolaIgual}>Rolar de novo</button>
+          <button type="button" className="btn ghost small" onClick={() => setIguais(null)}>Manter</button>
+        </div>
+      )}
       {/* Abas */}
       <section className="card tabs-card">
       <div className="tabs sheet-tabs" role="tablist">
@@ -827,7 +897,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               return (
                 <div key={a.id} className="attr">
                   <div className="attr-name">{a.nome}</div>
-                  <button className="attr-mod" onClick={() => roll(`Teste de ${a.nome}`, mod(total))} title="Rolar teste">
+                  <button className="attr-mod" onClick={() => roll(`Teste de ${a.nome}`, mod(total), 'attr:' + a.id)} title="Rolar teste">
                     {fmt(mod(total))}
                   </button>
                   <div className="attr-total">{total}</div>
@@ -871,6 +941,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 <option value="vantagem">Vantagem</option>
                 <option value="dupla">Dupla vantagem</option>
                 <option value="desvantagem">Desvantagem</option>
+                <option value="duplaDes">Dupla desvantagem</option>
               </select>
             </label>
           </div>
@@ -885,11 +956,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               return (
                 <Fragment key={p.id}>
                 <div className={'skill' + (p.mestre ? ' master' : p.treinado ? ' trained' : '')}>
-                  <button className="skill-roll" onClick={() => roll(p.nome + (p.especializacao ? ` (${p.especializacao})` : ''), b)} aria-label={'Rolar ' + p.nome}>
+                  <button className="skill-roll" onClick={() => roll(p.nome + (p.especializacao ? ` (${p.especializacao})` : ''), b, p.id)} aria-label={'Rolar ' + p.nome}>
                     <span className="skill-bonus">{fmt(b)}</span>
                     <span className="skill-name">
                       {p.nome}
                       {p.id === 'oficio' && <>({p.especializacao || '__'})</>}
+                      {d.combate.desvantagem[p.id] ? <span className="tiny warn-text"> {d.combate.desvantagem[p.id] > 1 ? 'desvantagem dupla' : 'desvantagem'}</span> : null}
                     </span>
                   </button>
                   <SetaCalculo id={idCalc} nome={p.nome} aberto={calcAberto} setAberto={setCalcAberto} />
@@ -919,7 +991,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       <option value="mestre">Mestre</option>
                     </select>
                     {p.treinado && !p.mestre && (
-                      <span className="treinos" title="Treinos para virar mestre (3 + sucesso em 1d20)">
+                      <span className="treinos" title="Treinos para virar mestre (3 + sucesso em 1d20 ou vencer um mestre)">
                         {[0, 1, 2].map((i) => (
                           <button key={i} className={'pip' + (i < (p.treinos || 0) ? ' on' : '')} onClick={() => setPericia(p.id, { treinos: i < (p.treinos || 0) ? i : i + 1 })} aria-label={`Treino ${i + 1}`} />
                         ))}
@@ -927,6 +999,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                           <>
                             <button className="btn tiny-btn primary" onClick={() => testeMaestria(p)}>
                               Teste de maestria ({p.alvoMaestria || ALVO_MAESTRIA}+)
+                            </button>
+                            <button className="btn tiny-btn" title="Vencer alguém que já é mestre nesta perícia também dá a maestria" onClick={() => {
+                              setPericia(p.id, { mestre: true, nivelMestre: d.nivel, alvoMaestria: null, notaMaestria: 'Venceu um mestre' });
+                              setAviso(`${p.nome}: venceu um mestre. Agora é mestre.`);
+                            }}>
+                              Venci um mestre
                             </button>
                           </>
                         )}
@@ -960,7 +1038,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <button className="btn small">Criar perícia</button>
           </form>
           <p className="tiny muted">
-            Sem treino: mod. do atributo. Treinado: +5. Mestre (3 treinos + 18 ou mais em 1d20; 17 deixa “no caminho” e o próximo teste precisa de 17+): +8, dobro do mod. e + nível desde que virou mestre.
+            Sem treino: mod. do atributo. Treinado: +5. Mestre (3 treinos + 18 ou mais em 1d20; 17 deixa “no caminho” e o próximo teste precisa de 17+; ou vencer alguém que já é mestre na perícia): +8, dobro do mod. e + nível desde que virou mestre.
           </p>
         </div>
       )}
@@ -975,6 +1053,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             As da sua raça já vêm prontas. Escolha outras do livro ou escreva a sua.{ficha.raca === 'dragonico' && ' Cada bafo com elemento (ex.: Bafo de Fogo) fica na aba Magias.'}{' '}
             Evoluções com o mesmo nome (v3, v6) contam uma vez só.
           </p>
+          {magicasDaFicha(ficha).length > MAX_MAGICAS && (
+            <p className="small warn-text">Esta ficha tem {magicasDaFicha(ficha).length} Características Mágicas, e o máximo é {MAX_MAGICAS}. Apague as que passam do limite.</p>
+          )}
+          {afinidadesOpostas(ficha).length > 0 && (
+            <p className="small warn-text">Afinidades opostas na ficha: {afinidadesOpostas(ficha).join(' e ')}. Em situações normais, Luz, Trevas e Natureza não podem ficar na mesma pessoa. Confira com o mestre.</p>
+          )}
           <CatalogoPicker ficha={ficha} catalogo={catalogo} onAdd={(x) => update((f) => ({
             ...f,
             // Características que substituem outra (ex.: Aura de Rei no lugar de O Escolhido) tiram a antiga da ficha.
@@ -1014,7 +1098,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       set(x && !c.descricao ? { nome, catalogo: x.id, tipo: x.tipo, descricao: x.descricao } : { nome });
                     }} />
                     <select aria-label="Tipo da característica" value={tipoEfetivo(c)} disabled={bencao} title={bencao ? 'Bênçãos sempre contam como Especial' : undefined} onChange={(e) => set({ tipo: e.target.value })}>
-                      {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k}>{t.nome} (+{t.bonus})</option>)}
+                      {Object.entries(TIPOS_CARACTERISTICA).map(([k, t]) => <option key={k} value={k} disabled={k === 'magica' && c.tipo !== 'magica' && magicasDaFicha(ficha).filter((x) => x.id !== c.id).length >= MAX_MAGICAS}>{t.nome} (+{t.bonus})</option>)}
                     </select>
                     {c.base && <span className="badge">Da raça</span>}
                     {efeitoDe(c) && <span className="badge accent" title="Os números desta característica entram sozinhos na ficha">Efeito automático</span>}
@@ -1037,8 +1121,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       </>
                     );
                   })()}
-                  {efeitoDe(c)?.ativavel && superadaPorEvolucao(ficha, c) && <p className="tiny muted">Substituída pela evolução que você já tem: só a maior versão vale e conta no nível de poder.</p>}
+                  {(efeitoDe(c)?.ativavel || /^estilo\b/i.test(c.nome || '')) && superadaPorEvolucao(ficha, c) && <p className="tiny muted">Substituída pela evolução que você já tem: só a maior versão vale e conta no nível de poder.</p>}
                   {(efeitoDe(c)?.ativavel || efeitoDe(c)?.duelos || efeitoDe(c)?.escamas || efeitoDe(c)?.musculacao) && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel?.rolar || efeitoDe(c).ativavel?.vidaTemp || efeitoDe(c).ativavel?.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
+                  {lembreteRevisao(c.catalogo && porId(c.catalogo)) && <p className="tiny warn-text">{lembreteRevisao(porId(c.catalogo))}</p>}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
@@ -1065,7 +1150,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <h3>Itens</h3>
             {d.caItens > 0 && <span className="badge">+{d.caItens} CA equipada</span>}
           </div>
-          <p className="small muted">Armas, armaduras, escudos e equipamentos. Armaduras e escudos equipados somam na CA, e os bônus de qualquer item equipado entram na ficha.</p>
+          <p className="small muted">Armas, armaduras, escudos e equipamentos. Armaduras e escudos equipados somam na CA, e os bônus de qualquer item equipado entram na ficha. CA, RD e CD dadas por itens não contam no Nível de Poder.</p>
           <div className="field-row">
             <select value="" onChange={(e) => {
               const x = ITENS[Number(e.target.value)];
@@ -1116,6 +1201,23 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                   <label className="check tiny"><input type="checkbox" checked={!!x.equipado} onChange={(e) => set({ equipado: e.target.checked })} /> {x.tipo === 'arma' || x.tipo === 'armadura' || x.tipo === 'escudo' ? 'Equipado' : 'Em uso'}</label>
                 </div>
                 <textarea rows={2} aria-label="Efeitos do item" placeholder="Efeitos, pré-requisitos, aprimoramentos" value={x.notas || ''} onChange={(e) => set({ notas: e.target.value })} />
+                {x.tipo === 'escudo' && (
+                  <div className="stack">
+                    <div className="field-row small">
+                      <label className="tiny">PV do escudo<input className="mini num" type="number" min={0} max={Number(x.pvMax) || undefined} value={x.pvMax ? pvEscudo(x) : ''} disabled={!x.pvMax} onChange={(e) => set({ pvAtual: Math.max(0, Math.min(Number(x.pvMax) || 0, Number(e.target.value) || 0)) })} /></label>
+                      <label className="tiny">PV máx.<input className="mini num" type="number" min={0} value={x.pvMax || ''} onChange={(e) => set({ pvMax: Math.max(0, Number(e.target.value) || 0) })} /></label>
+                      <label className="tiny">RD do escudo<input className="mini num" type="number" min={0} value={x.rdEscudo ?? ''} onChange={(e) => set({ rdEscudo: Math.max(0, Number(e.target.value) || 0) })} /></label>
+                      {pvEscudo(x) < (Number(x.pvMax) || 0) && <button type="button" className="btn small" onClick={() => set({ pvAtual: Number(x.pvMax) })}>Reparar na forja</button>}
+                    </div>
+                    <div className="field-row small">
+                      {x.pedeProf && <label className="check tiny"><input type="checkbox" checked={!!x.proficiente} onChange={(e) => set({ proficiente: e.target.checked })} /> Tenho proficiência (o Estilo Defensivo já conta)</label>}
+                      {x.equipado && !escudoQuebrado(x) && <label className="check tiny"><input type="checkbox" checked={!!x.completa} onChange={(e) => set({ completa: e.target.checked })} /> Defesa Completa (ação comum + movimento)</label>}
+                      {escudoQuebrado(x) && <span className="badge warn">Quebrado</span>}
+                    </div>
+                    {problemasEscudo(ficha, x).semMagia && <p className="tiny warn-text">Sem proficiência: você não consegue usar magias com este escudo na mão.</p>}
+                    {problemasEscudo(ficha, x).metade && <p className="tiny warn-text">Constituição abaixo de {x.conMin}: metade do deslocamento e do alcance físico.</p>}
+                  </div>
+                )}
                 <BonusItem x={x} ficha={ficha} set={set} />
                 {x.especial === 'anel-solidao' && x.equipado && (
                   <div className="field-row small">
@@ -1163,16 +1265,13 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 <p className="tiny muted">Quando a ficha tiver Tipo Destruição, Tipo de Mudança, Tipo Encantamento, Tipo Oráculo ou Tipo Herói, ela aparece aqui para ligar à inata.</p>
               ) : (
                 <>
-                  <p className="tiny muted">Ligada, a característica passa o efeito base dela para todas as suas magias.</p>
+                  <p className="tiny muted">Ligada, a característica passa o efeito base dela para todas as suas magias. Só uma fica ligada por vez: ligar outra desliga a atual.</p>
                   {tiposMagiaDaFicha(ficha).map((id) => {
-                    const ligado = (ficha.inata?.tipos || []).includes(id);
+                    const ligado = tiposLigados(ficha).includes(id);
                     return (
                       <label key={id} className={'tipo-inata' + (ligado ? ' on' : '')}>
                         <span className="check small">
-                          <input type="checkbox" checked={ligado} onChange={(e) => update((f) => {
-                            const atuais = (f.inata?.tipos || []).filter((x) => x !== id);
-                            return { ...f, inata: { ...(f.inata || {}), tipos: e.target.checked ? [...atuais, id] : atuais } };
-                          })} />
+                          <input type="checkbox" checked={ligado} onChange={(e) => update((f) => ({ ...f, inata: { ...(f.inata || {}), tipos: e.target.checked ? [id] : [] } }))} />
                           <strong>{porId(id).nome}</strong>
                         </span>
                         <span className="tiny muted">{TIPOS_MAGIA[id]}</span>
@@ -1182,10 +1281,12 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                 </>
               )}
             </div>
+            {tiposLigados(ficha).length > 0 && <MagiasIntegradas ficha={ficha} livres={slots.livres} update={update} />}
+            {tiposLigados(ficha).length === 0 && slots.integradas > 0 && <p className="tiny muted">Suas Magias Integradas estão guardadas, sem efeito, até você ligar uma característica mágica. Os slots delas continuam gastos.</p>}
           </div>
           {ficha.raca === 'dragonico' && (() => {
             const meus = ficha.magias.filter((m) => m.bafo);
-            const limite = 1 + Math.floor(d.nivel / 5);
+            const limite = bafosConhecidos(d.nivel);
             const bonus = Math.max(mod(valorAtributo(ficha, 'sab')), mod(valorAtributo(ficha, 'int')));
             const faltam = Object.keys(ELEMENTOS_BAFO).filter((el) => !meus.some((m) => (m.nome || '').toLowerCase().includes(el.toLowerCase())));
             return (
@@ -1194,7 +1295,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                   <strong>Bafos</strong>
                   <span className={meus.length > limite ? 'badge warn' : 'badge'}>{meus.length} de {limite}</span>
                 </div>
-                <p className="tiny muted">Cada bafo é uma magia da raça: não ocupa slot, mas o PE dele soma no Nível de Magia. Começa com 1 e aprende outro a cada 5 níveis. Dano 1d12 + Sab/Int.</p>
+                <p className="tiny muted">Cada bafo é uma magia da raça: não ocupa slot, mas o PE dele soma no Nível de Magia. Começa com 1 e aprende outro a cada 3 níveis (4, 7, 10...). Dano 1d12 + Sab/Int. A cada 2 níveis com um bafo, ele recebe uma melhora.</p>
                 {(() => {
                   const u = usosBafo(ficha);
                   return (
@@ -1208,11 +1309,17 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                             <option value="for">Força</option>
                           </select>
                         </label>
-                      ) : <span className="tiny muted">Limite = mod. de Sab/Int (o maior)</span>}
+                      ) : <span className="tiny muted">Limite = 1 + mod. de Sab/Int (o maior)</span>}
                       <button type="button" className="btn small" disabled={!u.usados} onClick={() => { update({ bafosUsados: 0 }); setAviso('Descanso curto: usos de bafo recuperados.'); }}>Descanso curto</button>
                     </div>
                   );
                 })()}
+                {meus.length < limite && !faltam.length && (
+                  <div className="field-row small">
+                    <span className="tiny muted">Você já tem os cinco elementos: melhore um bafo ou crie uma variação combinada com o mestre.</span>
+                    <button type="button" className="btn small" onClick={() => update((f) => ({ ...f, magias: [...f.magias, { id: uid(), nome: 'Bafo (variação)', custo: 1, acao: 'Comum', dano: `1d12${bonus ? fmt(bonus) : ''}`, descricao: '', racial: true, bafo: true, extra: false }] }))}>+ Variação de bafo</button>
+                  </div>
+                )}
                 {meus.length < limite && faltam.length > 0 && (
                   <div className="actions">
                     {faltam.map((el) => (
@@ -1232,10 +1339,11 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
               {Array.from({ length: Math.max(slots.total, slots.usados) }, (_, i) => {
                 const magia = ficha.magias.filter((m) => !m.racial)[i];
                 const melhoria = !magia && i < slots.usados;
+                const integrada = melhoria && i >= slots.magias + slots.melhorias;
                 const melhorada = melhoria && nomesMelhorias[i - slots.magias];
                 const excesso = i >= slots.total;
                 return (
-                  <span key={i} title={magia ? magia.nome || 'Magia' : melhoria ? (melhorada ? `Upgrade de ${melhorada}` : 'Upgrade sem magia marcada') : 'Slot disponível'}
+                  <span key={i} title={magia ? magia.nome || 'Magia' : integrada ? 'Magia Integrada' : melhoria ? (melhorada ? `Upgrade de ${melhorada}` : 'Upgrade sem magia marcada') : 'Slot disponível'}
                     className={'slot' + (magia ? ' on' : '') + (melhoria ? ' up' : '') + (excesso ? ' over' : '')}>
                     <Icon name={magia ? 'star' : melhoria ? 'arrow' : 'plus'} className="sm" />
                   </span>
@@ -1345,6 +1453,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                       )}
                       <ul className="tiny muted">
                         {tiposLigados(ficha).map((id) => <li key={id}>{porId(id).nome}: {TIPOS_MAGIA[id]}</li>)}
+                        {[ficha.inata?.integradaBase, ...(ficha.inata?.integradas || [])].filter((x) => x?.nome || x?.efeito).map((x, i) => <li key={'i' + i}>{x.nome || 'Magia Integrada'}{x.efeito ? `: ${x.efeito}` : ''}</li>)}
                       </ul>
                     </div>
                   )}
@@ -1457,6 +1566,16 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             <input type="number" inputMode="numeric" value={comparar} onChange={(e) => setComparar(e.target.value)} placeholder="Poder total do oponente" />
           </label>
           {comparar && <div className="small">{comparaPoder(d.poder.total, Number(comparar))}</div>}
+          <details>
+            <summary>Proporção de Poder (magias com teste contra CD)</summary>
+            <p className="tiny muted">Digite o nível do alvo ligado ao atributo do teste.</p>
+            {NIVEIS_PROPORCAO.map((n) => (
+              <label key={n.id}>{n.nome} do alvo ({n.atributos})
+                <input type="number" inputMode="numeric" value={poderAlvo[n.id] || ''} onChange={(e) => setPoderAlvo({ ...poderAlvo, [n.id]: e.target.value })} />
+                {Number(poderAlvo[n.id]) > 0 && <span className="small">{n.nome}: {proporcaoPoder(d.poder[n.id], Number(poderAlvo[n.id]))}</span>}
+              </label>
+            ))}
+          </details>
         </div>
       </section>
 
@@ -1580,6 +1699,7 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
   const q = busca.trim().toLowerCase();
   // Substituídas (ex.: O Escolhido depois de pegar a Aura de Rei) não voltam a aparecer.
   const substituidas = new Set(catalogo.filter((k) => k.substitui && tem.has(k.id)).map((k) => k.substitui));
+  const nivelBaixo = (x) => Number(x.nivelMin) > (Number(ficha.nivel) || 1);
   // Pré-requisitos do catálogo restrito (ex.: Aura de Rei pede todas as outras de Rei Herói na ficha).
   const faltam = (x) => (x.requer || []).filter((id) => !tem.has(id)).map((id) => catalogo.find((k) => k.id === id)?.nome || id);
   const lista = catalogo.filter((x) => {
@@ -1615,6 +1735,7 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
             <div>
               <strong>{x.nome}</strong> <span className="tiny muted">{x.categoria} · {TIPOS_CARACTERISTICA[ehBencao(x.nome) ? 'especial' : x.tipo]?.nome}</span>{x.restrita && <span className="badge"> Restrita</span>}
               <p className="tiny">{x.descricao}</p>
+              {lembreteRevisao(x) && <p className="tiny warn-text">{lembreteRevisao(x)}</p>}
             </div>
             {x.pedeTipo ? (
               <form className="field-row" onSubmit={(e) => {
@@ -1627,6 +1748,10 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
                 <input style={{ width: x.exemplo ? 260 : 150 }} aria-label={x.pedeTipo} placeholder={`${x.pedeTipo} (ex.: ${x.exemplo || 'Fogo'})`} value={tipos[x.id] || ''} onChange={(e) => setTipos({ ...tipos, [x.id]: e.target.value })} />
                 <button className="btn small" disabled={!(tipos[x.id] || '').trim()}>Adicionar</button>
               </form>
+            ) : x.tipo === 'magica' && magicasDaFicha(ficha).length >= MAX_MAGICAS ? (
+              <span className="tiny muted"><button className="btn small" disabled>Adicionar</button><br />Você já tem {MAX_MAGICAS} Características Mágicas, o máximo.</span>
+            ) : nivelBaixo(x) ? (
+              <span className="tiny muted"><button className="btn small" disabled>Adicionar</button><br />A partir do nível {x.nivelMin}.</span>
             ) : faltam(x).length ? (
               <span className="tiny muted" style={{ maxWidth: 220 }}>
                 <button className="btn small" disabled title="Pegue as características que faltam primeiro">Adicionar</button>
@@ -1713,7 +1838,7 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
           <input className="mini num" type="number" min={0} max={max} value={valor} onChange={(ev) => onChange({ valor: Math.max(0, Math.min(max ?? 999, Number(ev.target.value) || 0)) })} />
         </label>
       )}
-      {onAcao && ficha && (e.acoes || []).filter((x) => !x.soAtivo || c.ativo).map((x) => {
+      {onAcao && ficha && (e.acoes || []).filter((x) => (!x.soAtivo || c.ativo) && (!x.se || x.se({ opcao: c.opcao || a.padraoEscolha }))).map((x) => {
         const ctx = { ...ctxEfeitos(ficha), valor: c.valor };
         const op = OPCOES_RACA_PE.find(([k]) => k === racaInimigo) || OPCOES_RACA_PE[0];
         const extra = { racaPe: op[2] + op[3] * Math.max(1, Number(nivelInimigo) || 1) };
@@ -1775,12 +1900,15 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
   const [semRd, setSemRd] = useState(false);
   const [resistenciaIds, setResistenciaIds] = useState(['']);
   const [ataqueId, setAtaqueId] = useState('');
+  const [contato, setContato] = useState(true);
+  const escudo = escudoAtivo(ficha);
+  const noEscudo = !!escudo && contato && (escudo.completa || tipo !== 'magico');
   const ataques = ficha.caracteristicas.filter((c) => efeitoDe(c)?.escamas).flatMap((c) => c.ataques || []);
   const ataque = ataques.find((a) => a.id === ataqueId);
   const resistencias = resistenciasDaFicha(ficha);
   const temDefensivo = ficha.caracteristicas.some((c) => efeitoDe(c)?.dobraRd);
   const temResist = ficha.caracteristicas.some((c) => efeitoDe(c)?.resistencia);
-  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd, resistenciaIds, rdEscamas: ataque ? rdEscamas(ataque) : 0 });
+  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, escudo: noEscudo, resistencia, semRd, resistenciaIds, rdEscamas: ataque ? rdEscamas(ataque) : 0 });
   if (!aberto) return <button className="btn ghost small calc-open" onClick={() => setAberto(true)}>Calcular dano recebido</button>;
   return (
     <div className="dmg-calc">
@@ -1827,16 +1955,18 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
       )}
       <div className="field-row">
         <label className="check tiny"><input type="checkbox" checked={semRd} onChange={(e) => setSemRd(e.target.checked)} /> O ataque ignora RD (ex.: queimadura)</label>
+        {escudo && (escudo.completa || tipo !== 'magico') && <label className="check tiny"><input type="checkbox" checked={contato} onChange={(e) => setContato(e.target.checked)} /> {escudo.completa ? `${escudo.nome} leva o golpe (Defesa Completa)` : `Ataque de contato (20% vai para ${escudo.nome})`}</label>}
         {temDefensivo && <label className="check tiny"><input type="checkbox" checked={defensivo} onChange={(e) => setDefensivo(e.target.checked)} /> Dano do tipo do Estilo Defensivo</label>}
         {temResist && <label className="check tiny"><input type="checkbox" checked={resistencia} onChange={(e) => setResistencia(e.target.checked)} /> Dano da afinidade que você resiste</label>}
       </div>
       <ul className="tiny dmg-steps">
         <li>Dano: {Math.max(0, Number(dano) || 0)}</li>
         {r.passos.map((p, i) => <li key={i}>− {p.valor} ({p.texto})</li>)}
+        {r.escudo && <li>{r.escudo.nome}: −{r.escudo.perde} PV do escudo{r.escudo.quebra ? ' (quebra; o resto não passa para você)' : ''}</li>}
       </ul>
       <div className="dmg-final">
         <span>Dano final: <b>{r.final}</b></span>
-        <button className="btn primary small" disabled={!r.final} onClick={() => { onAplicar(r.final, ataque?.id); setDano(''); }}>Tirar {r.final} dos PV</button>
+        <button className="btn primary small" disabled={!r.final && !r.escudo?.perde} onClick={() => { onAplicar(r.final, ataque?.id, r.escudo); setDano(''); }}>Tirar {r.final} dos PV{r.escudo?.perde ? ` e ${r.escudo.perde} do escudo` : ''}</button>
       </div>
     </div>
   );
