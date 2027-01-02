@@ -11,7 +11,7 @@ import {
   blocosDano, exprDano, criticoDaArma, stacksDoBonus,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
-import { rabosDeCavalo } from '../efeitos';
+import { rabosDeCavalo, superRegeneracao, rdEscamas } from '../efeitos';
 
 const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
 const PASSOS = [
@@ -430,12 +430,29 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const cb = d.combate;
   const pvPct = Math.max(0, Math.min(100, ((ficha.pvAtual ?? cb.pvMax) / (cb.pvMax || 1)) * 100));
   const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? cb.peMax) / (cb.peMax || 1)) * 100));
-  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([c, e]) => (e?.ativavel || e?.acoes || e?.duelos) && !superadaPorEvolucao(ficha, c));
+  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([c, e]) => (e?.ativavel || e?.acoes || e?.duelos || e?.escamas) && !superadaPorEvolucao(ficha, c));
   const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
   // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
   // Botões de cura/recuperação das características (ex.: Sede de Sangue, Filhos da Noite).
+  // Tira o dano do calculador. Super Regeneração: ao cair para metade dos PV ou menos, cura Nível × Con na hora.
+  function aplicarDano(v, ataque) {
+    const antes = ficha.pvAtual ?? cb.pvMax;
+    let depois = antes - v;
+    const metadePv = cb.pvMax / 2;
+    if (antes > metadePv && depois <= metadePv && temCarac(ficha, 'super-regeneracao')) {
+      const cura = superRegeneracao(ctxEfeitos(ficha));
+      depois = Math.min(cb.pvMax, depois + cura);
+      setAviso(`Super Regeneração: +${cura} PV.`);
+    }
+    update((f) => ({
+      ...f, pvAtual: depois,
+      // Escamas de Réptil: conta mais uma vez o ataque recebido.
+      caracteristicas: ataque ? f.caracteristicas.map((c) => (c.ataques ? { ...c, ataques: c.ataques.map((a) => (a.id === ataque ? { ...a, vezes: (Number(a.vezes) || 0) + 1 } : a)) } : c)) : f.caracteristicas,
+    }));
+  }
+
   async function usarAcao(c, acao, extra) {
-    const ctx = ctxEfeitos(ficha);
+    const ctx = { ...ctxEfeitos(ficha), valor: c.valor };
     let v;
     if (acao.rolar) v = Number((await onRoll(`${c.nome}: ${acao.rotulo}`, acao.rolar(ctx)))?.total) || 0;
     else v = acao.valor(ctx, extra);
@@ -766,7 +783,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             {cb.notas.length > 0 && <ul className="effect-notes tiny">{cb.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </div>
         )}
-        <CalculadoraDano ficha={ficha} d={d} onAplicar={(v) => update((f) => ({ ...f, pvAtual: (f.pvAtual ?? cb.pvMax) - v }))} />
+        <CalculadoraDano ficha={ficha} d={d} onAplicar={aplicarDano} />
       </section>
 
       {/* Abas */}
@@ -1006,7 +1023,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     );
                   })()}
                   {efeitoDe(c)?.ativavel && superadaPorEvolucao(ficha, c) && <p className="tiny muted">Substituída pela evolução que você já tem: só a maior versão vale e conta no nível de poder.</p>}
-                  {(efeitoDe(c)?.ativavel || efeitoDe(c)?.duelos) && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel?.rolar || efeitoDe(c).ativavel?.vidaTemp || efeitoDe(c).ativavel?.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
+                  {(efeitoDe(c)?.ativavel || efeitoDe(c)?.duelos || efeitoDe(c)?.escamas) && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel?.rolar || efeitoDe(c).ativavel?.vidaTemp || efeitoDe(c).ativavel?.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
@@ -1649,6 +1666,7 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
           </span>
         );
       })()}
+      {e.escamas && <ListaEscamas ataques={c.ataques || []} onChange={(ataques) => onChange({ ataques })} />}
       {a.escolha && (
         <select aria-label={'Escolha de ' + c.nome} value={c.opcao || a.padraoEscolha} onChange={(ev) => onChange({ opcao: ev.target.value })}>
           {Object.entries(a.escolha).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
@@ -1661,7 +1679,7 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
         </label>
       )}
       {onAcao && ficha && (e.acoes || []).filter((x) => !x.soAtivo || c.ativo).map((x) => {
-        const ctx = ctxEfeitos(ficha);
+        const ctx = { ...ctxEfeitos(ficha), valor: c.valor };
         const op = OPCOES_RACA_PE.find(([k]) => k === racaInimigo) || OPCOES_RACA_PE[0];
         const extra = { racaPe: op[2] + op[3] * Math.max(1, Number(nivelInimigo) || 1) };
         const quanto = x.rolar ? x.rolar(ctx) : x.valor(ctx, extra);
@@ -1685,6 +1703,31 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
   );
 }
 
+// Escamas de Réptil: ataques já recebidos e quantas vezes.
+function ListaEscamas({ ataques, onChange }) {
+  const [nome, setNome] = useState('');
+  return (
+    <div className="stack">
+      {ataques.map((a) => {
+        const muda = (n) => onChange(ataques.map((x) => (x.id === a.id ? { ...x, vezes: Math.max(0, (Number(x.vezes) || 0) + n) } : x)));
+        return (
+          <span key={a.id} className="field-row small">
+            <span>{a.nome}: recebido {a.vezes}× <b>(+{rdEscamas(a)} RD)</b></span>
+            <button type="button" className="btn ghost small" aria-label={`Menos uma vez: ${a.nome}`} onClick={() => muda(-1)}>−</button>
+            <button type="button" className="btn small" aria-label={`Mais uma vez: ${a.nome}`} onClick={() => muda(1)}>+</button>
+            <button type="button" className="btn ghost small" aria-label={`Tirar ${a.nome}`} onClick={() => onChange(ataques.filter((x) => x.id !== a.id))}>✕</button>
+          </span>
+        );
+      })}
+      <form className="field-row small" onSubmit={(ev) => { ev.preventDefault(); if (!nome.trim()) return; onChange([...ataques, { id: uid(), nome: nome.trim(), vezes: 1 }]); setNome(''); }}>
+        <input aria-label="Ataque recebido" placeholder="Ataque recebido (ex.: Bola de fogo)" value={nome} onChange={(ev) => setNome(ev.target.value)} />
+        <button className="btn small" disabled={!nome.trim()}>Anotar</button>
+        {ataques.length > 0 && <button type="button" className="btn ghost small" onClick={() => onChange([])}>Zerar tudo</button>}
+      </form>
+    </div>
+  );
+}
+
 // Bloco para digitar o dano recebido e ver quanto sobra depois das reduções.
 function CalculadoraDano({ ficha, d, onAplicar }) {
   const [aberto, setAberto] = useState(false);
@@ -1696,10 +1739,13 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
   const [resistencia, setResistencia] = useState(false);
   const [semRd, setSemRd] = useState(false);
   const [resistenciaIds, setResistenciaIds] = useState(['']);
+  const [ataqueId, setAtaqueId] = useState('');
+  const ataques = ficha.caracteristicas.filter((c) => efeitoDe(c)?.escamas).flatMap((c) => c.ataques || []);
+  const ataque = ataques.find((a) => a.id === ataqueId);
   const resistencias = resistenciasDaFicha(ficha);
   const temDefensivo = ficha.caracteristicas.some((c) => efeitoDe(c)?.dobraRd);
   const temResist = ficha.caracteristicas.some((c) => efeitoDe(c)?.resistencia);
-  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd, resistenciaIds });
+  const r = calculaDano(ficha, d, dano, tipo, { rdNegada, extra, defensivo, resistencia, semRd, resistenciaIds, rdEscamas: ataque ? rdEscamas(ataque) : 0 });
   if (!aberto) return <button className="btn ghost small calc-open" onClick={() => setAberto(true)}>Calcular dano recebido</button>;
   return (
     <div className="dmg-calc">
@@ -1730,6 +1776,14 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
         {resistencias.length > resistenciaIds.length && (
           <button type="button" className="btn ghost small" onClick={() => setResistenciaIds((l) => [...l, ''])}>+ outra resistência</button>
         )}
+        {ataques.length > 0 && (
+          <label className="tiny">Ataque já recebido (Escamas)
+            <select value={ataque ? ataqueId : ''} onChange={(e) => setAtaqueId(e.target.value)}>
+              <option value="">Nenhum</option>
+              {ataques.map((a) => <option key={a.id} value={a.id}>{a.nome} (+{rdEscamas(a)} RD)</option>)}
+            </select>
+          </label>
+        )}
         <label className="tiny">RD negada<input className="mini num" type="number" min={0} value={rdNegada} onChange={(e) => setRdNegada(e.target.value)} placeholder="0" /></label>
         <label className="tiny">Outras reduções<input className="mini num" type="number" min={0} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="0" /></label>
       </div>
@@ -1747,7 +1801,7 @@ function CalculadoraDano({ ficha, d, onAplicar }) {
       </ul>
       <div className="dmg-final">
         <span>Dano final: <b>{r.final}</b></span>
-        <button className="btn primary small" disabled={!r.final} onClick={() => { onAplicar(r.final); setDano(''); }}>Tirar {r.final} dos PV</button>
+        <button className="btn primary small" disabled={!r.final} onClick={() => { onAplicar(r.final, ataque?.id); setDano(''); }}>Tirar {r.final} dos PV</button>
       </div>
     </div>
   );

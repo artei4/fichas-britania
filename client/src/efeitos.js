@@ -19,6 +19,9 @@ function regeneracaoNoite({ nivel, M, tem }) {
   return v;
 }
 
+export const superRegeneracao = ({ nivel, M }) => Math.max(0, nivel * M('con'));
+const dadosVeneno = (nivel, turno) => Math.max(1, Math.min(metade(nivel), Number(turno ?? 1) || 1));
+export const rdEscamas = (ataque) => 2 * Math.max(0, Number(ataque?.vezes) || 0);
 export const rabosDeCavalo = (valor) => Math.max(0, Math.floor(Number(valor ?? 1) || 0));
 
 // Poder do Ódio (e a Autoridade da Ira, que recebe os mesmos efeitos passivos da forma antecessora).
@@ -215,6 +218,23 @@ export const EFEITOS = {
       };
     },
   },
+  // Cura no começo do turno sempre; a cura ao cair para metade dos PV é automática no calculador de dano (SheetEditor).
+  'super-regeneracao': {
+    acoes: [{ rotulo: 'Regenerar (começo do turno)', cura: 'pv', valor: superRegeneracao }],
+    efeito: (ctx) => ({ notas: [`Super Regeneração: recupera ${superRegeneracao(ctx)} PV no começo de cada turno e sempre que seus PV caem para metade ou menos.`] }),
+  },
+  // Veneno: 1d6 por turno, +1d6 a cada turno, até metade do nível em dados (no mínimo 1).
+  'presas-venenosas': {
+    ativavel: { rotulo: 'Alvo envenenado', valor: 'Turno do veneno', padrao: () => 1, max: (_base, ctx) => (ctx ? dadosVeneno(ctx.nivel, Infinity) : undefined) },
+    acoes: [
+      { rotulo: 'Dano venenoso do ataque', rolar: () => '1d10' },
+      { rotulo: 'Veneno neste turno', soAtivo: true, rolar: ({ nivel, valor }) => `${dadosVeneno(nivel, valor)}d6` },
+    ],
+    passivo: ({ nivel }) => ({ notas: [`Presas Venenosas: +1d10 de dano venenoso nos ataques físicos e deixa o alvo envenenado (1d6 por turno, subindo até ${dadosVeneno(nivel, Infinity)}d6).`] }),
+    efeito: () => ({}),
+  },
+  // Cada ataque já recebido dá +2 de RD contra ele por vez; a lista fica em c.ataques e entra no calculador de dano.
+  'escamas-reptil': { escamas: true, efeito: () => ({ notas: ['Escamas de Réptil: +2 de RD contra um ataque para cada vez que você já o recebeu (escolha o ataque no calculador de dano).'] }) },
   // O aviso de ligada/desligada depende dos PV atuais e fica em derivados (rules.js).
   'vontade-vencer': { efeito: () => ({}) },
 

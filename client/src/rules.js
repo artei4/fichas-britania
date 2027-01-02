@@ -222,6 +222,9 @@ Object.assign(ID_POR_NOME, {
   'comandante da alcateia': 'comandante-alcateia',
   'grito de ajuda': 'grito-ajuda',
   '8 patas': 'oito-patas',
+  'super regeneracao': 'super-regeneracao',
+  'presas venenosas': 'presas-venenosas',
+  'escamas de reptil': 'escamas-reptil',
   'honra gordrak': 'honra-gordrak',
   'vontade de vencer': 'vontade-vencer',
 });
@@ -977,7 +980,7 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
     else if (perfil.nega) passos.push({ texto: `${nome}: nega o efeito da afinidade`, valor: 0 });
   }
   if (!opts.semRd) {
-    let rd = Math.max(0, d.combate.rd - Math.max(0, Number(opts.rdNegada) || 0));
+    let rd = Math.max(0, d.combate.rd + (Number(opts.rdEscamas) || 0) - Math.max(0, Number(opts.rdNegada) || 0));
     const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
     // Cada fonte multiplica a RD separadamente (Resistência + Estilo Defensivo = RD × 4).
     const perfis = resists.map(perfilResistencia).filter((p) => p.rd > 1);
@@ -986,7 +989,7 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
     rd *= vezes;
     const nomes = [...new Set(fontes)].map((f) => { const n = fontes.filter((x) => x === f).length; return n > 1 ? `${f} ×${n}` : f; });
     const r = Math.min(restante, rd);
-    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${vezes === 2 ? 'dobrada' : '×' + vezes} pela ${nomes.join(' e ')})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${vezes === 2 ? 'dobrada' : '×' + vezes} pela ${nomes.join(' e ')})` : '') + (opts.rdEscamas ? ` (+${opts.rdEscamas} das Escamas)` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
   }
   if (opts.resistencia) {
     for (const c of ficha.caracteristicas || []) {
