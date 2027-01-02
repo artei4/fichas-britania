@@ -1,4 +1,9 @@
 import { CLASSES, RACAS, TIPOS_CARACTERISTICA } from '../rules';
+import { CONDICOES } from '../condicoes';
+import { CARACTERISTICAS } from '../catalogo';
+import { BESTIARIO, HISTORIAS, TERRENOS } from '../mundo';
+
+const AFINIDADES = CARACTERISTICAS.filter((c) => c.categoria === 'Afinidade Mágica');
 
 export default function Regras() {
   return (
@@ -9,10 +14,24 @@ export default function Regras() {
         <ul>
           <li>Sem treino: soma só o modificador do atributo.</li>
           <li>Treinado: +5 fixo. Vem de características, do mestre ou da criação (depende da classe).</li>
-          <li>Mestre: treinar 3 vezes e tirar 18 ou mais em 1d20 (18 aprendeu, 19 tão bem quanto quem ensinou, 20 melhor que ele; 17 deixa “no caminho” e o próximo teste precisa de 17+). Bônus vira +8, soma o dobro do modificador e o nível desde que virou mestre (Nv4 → +0, Nv5 → +1…).</li>
+          <li>Mestre: treinar 3 vezes e tirar 18 ou mais em 1d20 (18 aprendeu, 19 tão bem quanto quem ensinou, 20 melhor que ele; 17 deixa “no caminho” e o próximo teste precisa de 17+), ou treinar 3 vezes e vencer alguém que já é mestre na perícia. Bônus vira +8, soma o dobro do modificador e o nível desde que virou mestre (Nv4 → +0, Nv5 → +1…).</li>
           <li>Mestre em Vontade: soma o nível ×3 na CD (no lugar de ×2). Mestre em Reflexo: ganha uma Reação adicional. Mestre em Fortitude: soma o mod. de Constituição ×2 na CA.</li>
           <li>Perícias exclusivas podem ser criadas em cada ficha.</li>
           <li>Atributos: Fortitude Con; Atletismo Con/Des; Acrobacia, Furtividade e Reflexo Des; Luta Des/For; Feitiçaria Sab/Int; História, Direção e Percepção Sab; Investigação, Intuição e Ferreiro Int; Vontade Sab/Car; Persuasão, Enganação e Intimidação Car; Ofício Int/Car/For.</li>
+        </ul>
+        <h3>Ações</h3>
+        <ul>
+          <li>São 4 tipos: comum, bônus, reação e movimento. As 4 juntas formam uma ação completa.</li>
+          <li>Comum: ataques e magias mais poderosas. Uma ação bônus mais uma de movimento valem uma comum.</li>
+          <li>Bônus: ações auxiliares (cura, proteção, fortalecimento), em geral no começo ou no fim do turno.</li>
+          <li>Reação: defesa, para esquivar ou resistir a efeitos mágicos ou mundanos.</li>
+          <li>Movimento: para se deslocar.</li>
+        </ul>
+        <h3>Dados</h3>
+        <ul>
+          <li>Testes de perícia, de Morte e de Maestria usam 1d20 (o de perícia soma o bônus dela).</li>
+          <li>Dados iguais: ao rolar o mesmo teste duas ou mais vezes juntas e tirar o mesmo valor, você pode rolar 1 dos dados de novo e fica com o novo resultado. O site oferece isso nas rolagens com vantagem.</li>
+          <li>Dados de dano vão de d6 a d12. Com uma característica ou Tesouro Sagrado que permita, chegam a d15.</li>
         </ul>
         <h3>Cálculo de Poder</h3>
         <ul>
@@ -23,6 +42,31 @@ export default function Regras() {
           <li>Mestre em uma perícia conta como duas no cálculo.</li>
           <li>Bônus das características no Espírito: {Object.values(TIPOS_CARACTERISTICA).map((t) => `${t.nome} +${t.bonus}`).join(', ')}.</li>
         </ul>
+        <h3>Diferença de Poder</h3>
+        <ul>
+          <li>Oponente com mais que o dobro do seu Poder Total: −2 em acerto. Com 4× ou mais: −4 em acerto e Reflexo.</li>
+          <li>Você com mais que o dobro do dele: vantagem nos ataques e +1 de CD por inimigo. Com 4× ou mais: dupla vantagem e +2 de CD e RD por inimigo.</li>
+          <li>Proporção de Poder, em magias com teste contra a CD: compare o nível ligado ao atributo do teste (Força para Con e For, Magia para Int e Sab, Espírito para Des e Car). Se o do alvo for 2× o seu, ele não é afetado. Se for mais de 4×, você faz o mesmo teste para ver se a própria magia te atinge.</li>
+        </ul>
+        <h3>Características</h3>
+        <ul>
+          <li>De Raça: origem biológica ou ancestral. Extra: vem de algo externo, como afinidades e resistências. Única: nasce da essência do personagem; todo jogador tem ao menos uma. Especial: junta dois ou mais tipos, ou não se encaixa em nenhum.</li>
+          <li>Evolução: com treino ou pré-requisitos, uma característica sobe de patamar (Afinidade → Afinidade Superior; Resistência → Resistência Superior → Imunidade).</li>
+          <li>Fusão: duas ou mais características parecidas viram uma nova. Do mesmo tipo, mantém o tipo; de tipos diferentes, vale o maior (Raça, Extra, Única). Se abranger várias naturezas ao mesmo tempo, vira Especial. Também dá para sacrificar características para forçar a evolução de uma Especial.</li>
+          <li>Definitiva: nunca é obtida direto. Exige unir ou sacrificar várias características e cumprir pré-requisitos rigorosos.</li>
+          <li>Mágica: só uma pessoa viva no mundo usa cada uma. Se outra já usa, a sua ocupa espaço, mas fica selada até ela abrir mão ou ser eliminada. Dá para desligar a qualquer momento, e os efeitos das Magias Integradas saem na hora.</li>
+          <li>Magias Integradas: ao ligar uma Característica Mágica, você recebe a Magia Integrada Base. Cada nova custa 2 slots de Magia Derivada ou 3 upgrades já feitos, e vale na inata e em todas as derivadas.</li>
+        </ul>
+        <h3>Afinidades Mágicas</h3>
+        <ul>
+          {AFINIDADES.map((a) => <li key={a.id}><strong>{a.nome}</strong>: {a.descricao}</li>)}
+          <li>Uma magia só pode ser imbuída com uma afinidade por vez. Luz, Trevas e Natureza são opostas e, em situações normais, não ficam na mesma pessoa.</li>
+        </ul>
+        <h3>Condições e penalidades</h3>
+        <ul>
+          {CONDICOES.map((c) => <li key={c.id}><strong>{c.nome}</strong>: {c.texto}</li>)}
+          <li>As penalidades mudam os valores de combate da ficha, mas não o Nível de Poder.</li>
+        </ul>
         <h3>Classes</h3>
         <ul>
           {Object.values(CLASSES).map((c) => (
@@ -31,10 +75,29 @@ export default function Regras() {
         </ul>
         <h3>Raças</h3>
         <ul>
-          {Object.values(RACAS).map((r) => (
-            <li key={r.nome}><strong>{r.nome}</strong>: {r.notas}</li>
+          {Object.entries(RACAS).map(([k, r]) => (
+            <li key={k}><strong>{r.nome}</strong>: {r.notas}{HISTORIAS[k] && <details><summary>História</summary><p>{HISTORIAS[k]}</p></details>}</li>
           ))}
         </ul>
+      </section>
+      <section className="card">
+        <h2>Terrenos e áreas difíceis</h2>
+        {TERRENOS.map((t) => (
+          <details key={t.nome}>
+            <summary><strong>{t.nome}</strong>: {t.resumo}</summary>
+            <ul>{t.regras.map((r) => <li key={r}>{r}</li>)}</ul>
+          </details>
+        ))}
+      </section>
+      <section className="card">
+        <h2>Bestiário</h2>
+        {BESTIARIO.map((b) => (
+          <details key={b.nome}>
+            <summary><strong>{b.nome}</strong></summary>
+            <p><span className="muted">Habitat:</span> {b.habitat}</p>
+            <p>{b.descricao}</p>
+          </details>
+        ))}
       </section>
       <section className="card">
         <h2>Regras de cálculo e suposições</h2>

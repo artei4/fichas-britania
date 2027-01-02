@@ -46,6 +46,14 @@ Todas as regras e suposições estão em `client/src/rules.js` e na página **Re
 Resumo do que foi feito em cada dia, do mais recente para o mais antigo.
 
 ### 02/01/2027
+- **Livro completo:** tudo o que faltava no site foi adicionado.
+  - **13 condições** no quadro de combate (Queimado, Atordoado, Insanidade e outras), com as penalidades somadas e os testes para sair.
+  - **Variações de classe:** Lutador de Dragão, Mago Dracônico e Mago Feérico, com 12 habilidades cada. A habilidade base entra sozinha.
+  - **Evoluções dos Estilos de Combate:** Aniquilação, Hawks, Fantasma, Inquebrável, Campeão e Ultra-Veloz.
+  - **Forma Bestial:** vida temporária (Xd6) e Garras de Dragão (Xd10 + nível).
+  - **Magias Integradas**, por 2 slots ou 3 upgrades, e **Proporção de Poder** contra um oponente.
+  - **Testes:** virar mestre ao vencer um mestre, rolar de novo um dos dados iguais e dupla desvantagem.
+  - **Página Regras:** ações, dados, diferença de poder, terrenos difíceis, bestiário e história das raças. Pedra de Maldição no catálogo de itens.
 - **20 características novas no catálogo restrito**, nenhuma ligada a uma raça do site (Análise, 8 Patas, Honra Gordrak, Super Regeneração, Escamas de Réptil, Armadura Corporal, Mimetismo e outras).
 - **Aba Transformações:** quem tem Mimetismo cria formas com raça, classe, atributos e características próprias. PV e PE mantêm a proporção na troca, e cada forma tem o seu Nível de Poder.
 

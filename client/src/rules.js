@@ -1,5 +1,6 @@
 import { ehBencao, CARACTERISTICAS } from './catalogo.js';
 import { EFEITOS, VAZIO, soma, marcaFonte } from './efeitos.js';
+import { penalidades } from './condicoes.js';
 
 // Regras do sistema de Britânia, tiradas do livro de regras do grupo.
 // Onde o livro não define algo, há uma SUPOSIÇÃO marcada — o valor fica editável na ficha.
@@ -254,7 +255,10 @@ export const chaveEvolucao = (c) => {
   return BASES_EVOLUCAO.has(id) ? 'evo:' + id : nomeSemV;
 };
 const versaoEvolucao = (c) => Number((idEvolucao(c) || semAcento(c.nome)).match(/v\.?\s*(\d+)\)?$/)?.[1]) || 1;
+// Estilos: a evolução (campo evolui do catálogo) substitui o estilo antigo.
+const EVOLUI = Object.fromEntries(CARACTERISTICAS.filter((x) => x.evolui).map((x) => [x.id, x.evolui]));
 export const superadaPorEvolucao = (ficha, c) =>
+  (ficha.caracteristicas || []).some((o) => o !== c && EVOLUI[idCarac(o)] && EVOLUI[idCarac(o)] === idCarac(c)) ||
   (ficha.caracteristicas || []).some((o) => o !== c && o.nome?.trim() && chaveEvolucao(o) === chaveEvolucao(c) && versaoEvolucao(o) > versaoEvolucao(c));
 export function ctxEfeitos(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
@@ -564,15 +568,22 @@ export function derivados(ficha) {
     pericia: (id) => bonusPericia(ficha, periciaPorId(ficha, id) || { atributo: 'con' }),
   };
   const ea = efeitosAtivos(ficha, base);
+  // Condições (Atordoado, Queimado...): penalidades só nos valores de combate, fora do Nível de Poder.
+  const pen = penalidades(ficha, {
+    nivel, rd: out.rd + ea.rd, atencao: out.atencao + ea.atencao + (ea.pericias.percepcao || 0),
+  });
+  const ec = soma(VAZIO(), ea);
+  for (const { nome, ...p } of pen.partes) soma(ec, marcaFonte(nome, p));
   out.combate = {
     pvMax: out.pvMax + ea.pv,
     peMax: Math.max(0, out.peMax + ea.pe),
-    ca: out.caTotal + ea.ca,
-    rd: out.rd + ea.rd,
+    ca: out.caTotal + ec.ca,
+    rd: out.rd + ec.rd,
     cd: out.cd + ea.cd,
-    atencao: out.atencao + ea.atencao + (ea.pericias.percepcao || 0),
-    pericias: ea.pericias,
-    fontesPericias: ea.fontesPericias,
+    atencao: out.atencao + ec.atencao + (ec.pericias.percepcao || 0),
+    pericias: ec.pericias,
+    fontesPericias: ec.fontesPericias,
+    desvantagem: pen.desvantagem,
     acerto: ep.acerto + ea.acerto,
     dano: ep.dano + ea.dano,
     danoFisico: ep.danoFisico + ea.danoFisico,
@@ -586,7 +597,7 @@ export function derivados(ficha) {
       ...(mestreEm('vontade') ? [`Mestre em Vontade: nível ×3 na CD (+${nivel}).`] : []),
       ...(mestreEm('reflexo') ? ['Mestre em Reflexo: você tem uma Reação adicional.'] : []),
       ...(mestreEm('fortitude') ? [`Mestre em Fortitude: mod. de Constituição ×2 na CA.`] : []),
-      ...ep.notas, ...ea.notas,
+      ...ep.notas, ...ea.notas, ...pen.notas,
     ],
     luaCheia: ea.luaCheia || 0,
   };
@@ -619,7 +630,7 @@ export function derivados(ficha) {
   out.poder = calculoPoder(ficha, out.calc);
   out.iniciativa = iniciativa(ficha);
   out.explica = explicaStatus({
-    ficha, nivel, M, mental, c, r, sub, aj, ep, ea, out, man, mestreEm,
+    ficha, nivel, M, mental, c, r, sub, aj, ep, ea: { ...ec, luaCheia: ea.luaCheia }, out, man, mestreEm,
     vidaRaca, pvRacaNivel, peRacaNivel, brancoSuperior, pePorNivel, conCa, cdA, cdB, cdExtras, domador,
   });
   return out;
@@ -642,9 +653,11 @@ function domadorPe(ficha, nivel, peAgora) {
 
 // Bônus de Iniciativa: automático (mod. de Destreza) ou digitado pela pessoa.
 export function iniciativa(ficha) {
-  const auto = mod(valorAtributo(ficha, 'des'));
+  // Estilo Ultra-Veloz: + metade do nível.
+  const estilo = temCarac(ficha, 'estilo-ultra-veloz') ? Math.floor((Number(ficha.nivel) || 1) / 2) : 0;
+  const auto = mod(valorAtributo(ficha, 'des')) + estilo;
   const manual = !!ficha.iniciativaManual;
-  return { auto, manual, valor: manual ? Number(ficha.iniciativa) || 0 : auto };
+  return { auto, estilo, manual, valor: manual ? Number(ficha.iniciativa) || 0 : auto };
 }
 
 const NOME_ATR = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };
@@ -773,7 +786,7 @@ function explicaStatus(x) {
     rd: monta('rd', rd, comb('rd'), out.combate.rd),
     cd: monta('cd', cd, comb('cd'), out.combate.cd),
     atencao: { base: at, manual: null, sugerido: out.atencao, combate: comb('atencao', 'percepcao'), total: out.combate.atencao },
-    iniciativa: { base: ini.manual ? [] : [{ texto: 'Mod. Destreza', valor: ini.auto }], manual: ini.manual ? ini.valor : null, sugerido: ini.auto, combate: [], total: ini.valor },
+    iniciativa: { base: ini.manual ? [] : [{ texto: 'Mod. Destreza', valor: ini.auto - ini.estilo }, ...(ini.estilo ? [{ texto: 'Estilo Ultra-Veloz (metade do nível)', valor: ini.estilo }] : [])], manual: ini.manual ? ini.valor : null, sugerido: ini.auto, combate: [], total: ini.valor },
   };
 }
 
@@ -837,6 +850,57 @@ export function comparaPoder(meu, outro) {
   return 'Poderes equilibrados: sem bônus de poder.';
 }
 
+// Proporção de Poder (livro): magias com teste contra a CD comparam o nível de poder ligado ao atributo do teste.
+// Força → Constituição e Força; Magia → Inteligência e Sabedoria; Espírito → Destreza e Carisma.
+export const NIVEIS_PROPORCAO = [
+  { id: 'forca', nome: 'Força', atributos: 'Con e For' },
+  { id: 'magia', nome: 'Magia', atributos: 'Int e Sab' },
+  { id: 'espirito', nome: 'Espírito', atributos: 'Des e Car' },
+];
+export function proporcaoPoder(meu, alvo) {
+  if (!meu || !alvo) return null;
+  if (alvo > meu * 4) return 'mais de 4× o seu: o alvo não é afetado, e você faz o mesmo teste para ver se a sua própria magia te atinge.';
+  if (alvo >= meu * 2) return '2× o seu ou mais: o alvo não é afetado pela magia.';
+  return 'a magia funciona normalmente.';
+}
+
+// Luz, Trevas e Natureza são opostas: em situações normais não ficam juntas na mesma pessoa.
+export function afinidadesOpostas(ficha) {
+  const nomes = (ficha.caracteristicas || []).map((c) => semAcento(c.nome)).filter((n) => n.startsWith('afinidade'));
+  const tem = [['Luz', 'luz'], ['Trevas', 'trevas'], ['Natureza', 'natureza']].filter(([, k]) => nomes.some((n) => new RegExp(`\\b${k}\\b`).test(n))).map(([n]) => n);
+  return tem.length > 1 ? tem : [];
+}
+
+// Magias Integradas (livro): cada nova custa 2 slots de Magia Derivada ou 3 upgrades já feitos.
+// ficha.inata.integradas = [{ id, nome, efeito, paga: 'slots' | 'upgrades', de: [ids das magias que perderam upgrade] }].
+// Os upgrades sacrificados saem das magias, mas os slots deles continuam gastos.
+export const INTEGRADA_SLOTS = 2;
+export const INTEGRADA_UPGRADES = 3;
+export const slotsIntegradas = (ficha) =>
+  (ficha.inata?.integradas || []).reduce((t, x) => t + (x.paga === 'upgrades' ? INTEGRADA_UPGRADES : INTEGRADA_SLOTS), 0);
+const mudaUpgrades = (magias, ids, n) => magias.map((m) => {
+  const k = ids.filter((id) => id === m.id).length;
+  return k ? { ...m, melhorias: Math.max(0, melhoriasMagia(m) + n * k) } : m;
+});
+export function criaIntegrada(ficha, nova) {
+  const de = nova.paga === 'upgrades' ? nova.de : [];
+  return {
+    ...ficha,
+    magias: mudaUpgrades(ficha.magias || [], de, -1),
+    inata: { ...(ficha.inata || {}), integradas: [...(ficha.inata?.integradas || []), { ...nova, de }] },
+  };
+}
+// Apagar devolve os slots ou os upgrades.
+export function tiraIntegrada(ficha, id) {
+  const x = (ficha.inata?.integradas || []).find((i) => i.id === id);
+  if (!x) return ficha;
+  return {
+    ...ficha,
+    magias: mudaUpgrades(ficha.magias || [], x.de || [], 1),
+    inata: { ...ficha.inata, integradas: ficha.inata.integradas.filter((i) => i.id !== id) },
+  };
+}
+
 // Nível de custo máximo de magia: 3 no nível 1, +1 a cada 3 níveis (4 no nível 4, 5 no 7...).
 export function custoMaximoMagia(nivel) {
   return 3 + Math.floor((Math.max(1, nivel) - 1) / 3);
@@ -879,9 +943,10 @@ export function slotsMagia(ficha) {
   const melhoradas = (ficha.magias || []).filter((m) => melhoriasMagia(m) > 0);
   const melhorias = semMagia + melhoradas.reduce((t, m) => t + melhoriasMagia(m), 0);
   const magias = (ficha.magias || []).filter((m) => !m.racial).length;
+  const integradas = slotsIntegradas(ficha);
   const proximoNivel = nivel % 2 === 0 ? nivel + 2 : nivel + 1;
   const ganhoProximo = ficha.raca === 'fada' && proximoNivel >= 6 ? 2 : 1;
-  return { total, porNivel, racial, ajuste, slotsItens, slotsCarac, branco, melhorias, melhoradas, semMagia, magias, usados: magias + melhorias, livres: total - magias - melhorias, proximoNivel, ganhoProximo };
+  return { total, porNivel, racial, ajuste, slotsItens, slotsCarac, branco, melhorias, melhoradas, semMagia, magias, integradas, usados: magias + melhorias + integradas, livres: total - magias - melhorias - integradas, proximoNivel, ganhoProximo };
 }
 
 // Domador de Magia: duas magias escolhidas (bloco ligado na magia) gastam 2 PE a menos ao usar.
@@ -991,15 +1056,16 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   }
   if (!opts.semRd) {
     let rd = Math.max(0, d.combate.rd + (Number(opts.rdEscamas) || 0) - Math.max(0, Number(opts.rdNegada) || 0));
-    const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
+    const estilo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).find((c) => efeitoDe(c)?.dobraRd && !superadaPorEvolucao(ficha, c));
+    const defensivo = estilo ? Number(efeitoDe(estilo).dobraRd === true ? 2 : efeitoDe(estilo).dobraRd) : 0;
     // Cada fonte multiplica a RD separadamente (Resistência + Estilo Defensivo = RD × 4).
     const perfis = resists.map(perfilResistencia).filter((p) => p.rd > 1);
-    const fontes = [...perfis.map((p) => p.rotulo), defensivo && 'Estilo Defensivo'].filter(Boolean);
-    const vezes = perfis.reduce((t, p) => t * p.rd, defensivo ? 2 : 1);
+    const fontes = [...perfis.map((p) => p.rotulo), defensivo && (estilo.nome || 'Estilo Defensivo')].filter(Boolean);
+    const vezes = perfis.reduce((t, p) => t * p.rd, defensivo || 1);
     rd *= vezes;
     const nomes = [...new Set(fontes)].map((f) => { const n = fontes.filter((x) => x === f).length; return n > 1 ? `${f} ×${n}` : f; });
     const r = Math.min(restante, rd);
-    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${vezes === 2 ? 'dobrada' : '×' + vezes} pela ${nomes.join(' e ')})` : '') + (opts.rdEscamas ? ` (+${opts.rdEscamas} das Escamas)` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${vezes === 2 ? 'dobrada' : '×' + vezes} por ${nomes.join(' e ')})` : '') + (opts.rdEscamas ? ` (+${opts.rdEscamas} das Escamas)` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
   }
   if (opts.resistencia) {
     for (const c of ficha.caracteristicas || []) {
@@ -1017,10 +1083,21 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
 
 // 8 Patas: +0,5 m por pata no Deslocamento e no Alcance Físico.
 export const metrosPatas = (ficha) => (temCarac(ficha, 'oito-patas') ? 8 * 0.5 : 0);
-// Deslocamento final com as 8 Patas, a partir do que foi digitado na ficha ("9m"); null se não muda ou não dá para ler.
-export function deslocamentoComPatas(ficha) {
+// Deslocamento que vale agora, a partir do que foi digitado na ficha ("9m"): soma as 8 Patas e tira o das condições.
+// null se nada muda ou se não dá para ler o número.
+export function deslocamentoAtual(ficha) {
   const v = parseFloat(String(ficha.deslocamento || '').replace(',', '.'));
-  return metrosPatas(ficha) && Number.isFinite(v) ? v + metrosPatas(ficha) : null;
+  const { desloc } = penalidades(ficha, { nivel: 1, rd: 0, atencao: 0 });
+  if (!Number.isFinite(v) || (!metrosPatas(ficha) && !desloc.length)) return null;
+  let valor = v + metrosPatas(ficha);
+  const motivos = metrosPatas(ficha) ? ['8 Patas'] : [];
+  let zerado = '';
+  for (const d of desloc) {
+    valor = Math.max(0, d.fn(valor));
+    if (d.fn(1000) !== 1000) motivos.push(d.nome);
+    if (valor === 0 && d.zerado && d.fn(1000) !== 1000) zerado = d.zerado;
+  }
+  return motivos.length ? { valor: Math.round(valor * 100) / 100, motivos, zerado } : null;
 }
 
 // Alcances (regra do Arthur).
@@ -1039,12 +1116,14 @@ export function alcances(ficha) {
   const semPatas = Math.round((base + (arma?.valor || 0)) * 100) / 100;
   // 8 Patas: +4 m só no alcance físico (o mágico continua calculado sem elas).
   const patas = metrosPatas(ficha);
-  const fisico = semPatas + patas;
+  // Corcunda: metade do alcance físico (o mágico não muda).
+  const corcunda = (ficha.condicoes || []).some((c) => c.id === 'corcunda');
+  const fisico = Math.round((semPatas + patas) * (corcunda ? 50 : 100)) / 100;
   const mult = { lutador: 1.5, desbravador: 1.5, mesclado: 2, mago: 4 }[ficha.classe] ?? 1.5;
   let magico = semPatas * mult;
   if (nivel >= 4 && (ficha.classe === 'mesclado' || ficha.classe === 'mago')) magico *= 1.5;
   if (ficha.raca === 'fada') magico += 2;
-  return { base, arma, patas, fisico, magico: Math.round(magico * 100) / 100 };
+  return { base, arma, patas, corcunda, fisico, magico: Math.round(magico * 100) / 100 };
 }
 export const fmtMetros = (n) => String(n).replace('.', ',') + 'm';
 

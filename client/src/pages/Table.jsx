@@ -342,7 +342,7 @@ function DiceBox({ onRoll, isMaster }) {
   return (
     <div className="dice-box">
       <div className="quick-dice">
-        {[4, 6, 8, 10, 12, 20, 100].map((n) => (
+        {[4, 6, 8, 10, 12, 15, 20, 100].map((n) => (
           <button key={n} className="btn small" onClick={() => onRoll('d' + n, '1d' + n, secret)}>d{n}</button>
         ))}
       </div>
