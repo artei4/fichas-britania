@@ -45,6 +45,10 @@ Todas as regras e suposições estão em `client/src/rules.js` e na página **Re
 ## Atualizações por dia
 Resumo do que foi feito em cada dia, do mais recente para o mais antigo.
 
+### 02/01/2027
+- **20 características novas no catálogo restrito**, nenhuma ligada a uma raça do site (Análise, 8 Patas, Honra Gordrak, Super Regeneração, Escamas de Réptil, Armadura Corporal, Mimetismo e outras).
+- **Aba Transformações:** quem tem Mimetismo cria formas com raça, classe, atributos e características próprias. PV e PE mantêm a proporção na troca, e cada forma tem o seu Nível de Poder.
+
 ### 28/12/2026
 - **Símbolos das abas:** as abas da ficha usam os símbolos feitos à mão.
 

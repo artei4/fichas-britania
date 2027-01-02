@@ -19,6 +19,11 @@ function regeneracaoNoite({ nivel, M, tem }) {
   return v;
 }
 
+export const superRegeneracao = ({ nivel, M }) => Math.max(0, nivel * M('con'));
+const dadosVeneno = (nivel, turno) => Math.max(1, Math.min(metade(nivel), Number(turno ?? 1) || 1));
+export const rdEscamas = (ataque) => 2 * Math.max(0, Number(ataque?.vezes) || 0);
+export const rabosDeCavalo = (valor) => Math.max(0, Math.floor(Number(valor ?? 1) || 0));
+
 // Poder do Ódio (e a Autoridade da Ira, que recebe os mesmos efeitos passivos da forma antecessora).
 // Contra um oponente com Nível de Poder total maior: PV, PE, RD e acerto +50%; +2×nível em CA, CD e dano.
 // Sozinho contra vários: +1 ponto de atributo temporário (no atributo principal) a cada 2 oponentes.
@@ -184,6 +189,68 @@ export const EFEITOS = {
       };
     },
   },
+
+  // ---------- Restritas de criaturas e de NPCs ----------
+  // As resistências e a imunidade são aplicadas no calculador de dano (perfilResistencia em rules.js).
+  'analise': { efeito: () => ({ pericias: { percepcao: 10 }, notas: ['Análise (ação bônus): Percepção contra a CD do alvo; automática se a CD dele for menor que a sua Atenção. Revela Características, Magias, Estilos de Combate e Perícias Treinadas. +10 em Percepção (já somado).'] }) },
+  'resistencia-superior-calor': { efeito: () => ({ notas: ['Resistência Superior ao Calor: leva só 2/5 do dano de Fogo ou Gelo e dobra a RD (escolha no calculador de dano).'] }) },
+  'resistencia-superior-fisica': { efeito: () => ({ notas: ['Resistência Superior Física: metade do dano e RD ×3 contra os dois tipos escolhidos, em ataques físicos ou parcialmente mágicos (escolha no calculador de dano).'] }) },
+  'imunidade-venenos-acidos': { efeito: () => ({ notas: ['Imune a dano de veneno e de ácido.'] }) },
+  'teia-pegajosa': { efeito: () => ({ notas: ['Teia Pegajosa (ação de movimento): quem passar pela teia testa Fortitude; se falhar fica preso, com −5 em testes e Defesa por Teia.'] }) },
+  'fuga-esguio': { efeito: () => ({ notas: ['Fuga Esguio: uma vez por combate, um teste de Furtividade e um de Reflexo com vantagem.'] }) },
+  'carapaca-espinhosa': {
+    acoes: [{ rotulo: 'Dano no atacante', rolar: ({ M }) => `1d12${M('con') ? (M('con') > 0 ? '+' : '') + M('con') : ''}` }],
+    efeito: () => ({ notas: ['Carapaça Espinhosa: quem te atacar fisicamente dentro do seu Alcance Físico recebe 1d12 + Con de dano perfurante.'] }),
+  },
+  'comandante-alcateia': { efeito: () => ({ notas: ['Comandante da Alcateia: dá ordens e controla membros da sua Alcateia pelo pensamento.'] }) },
+  'grito-ajuda': { efeito: () => ({ notas: ['Grito de Ajuda (ação bônus): chama outros Demônios Azuis a até 3× o seu deslocamento.'] }) },
+  // +0,5 m por pata no Deslocamento e no Alcance Físico: METROS_PATAS em rules.js.
+  'oito-patas': { efeito: ({ nivel }) => ({ pericias: { atletismo: nivel, acrobacia: nivel, fortitude: nivel }, notas: ['8 Patas: +4 m de Deslocamento e de Alcance Físico.'] }) },
+  // Rabos de cavalo: começa com 1, +1 a cada 2 vitórias um contra um, −1 a cada derrota.
+  'honra-gordrak': {
+    duelos: true,
+    efeito: ({ valor }) => {
+      const n = rabosDeCavalo(valor);
+      return {
+        ca: 3 * n, cd: 3 * n, acerto: 2 * n, dano: 2 * n,
+        pericias: { fortitude: 2 * n, reflexo: 2 * n, vontade: 2 * n },
+        notas: [`Honra Gordrak: ${n} rabo(s) de cavalo, +${3 * n} em CA e CD e +${2 * n} em Fortitude, Reflexo, Vontade, acerto e dano (já somados). Não pode usar armaduras médias ou pesadas; armas de Destreza podem usar a Força.`],
+      };
+    },
+  },
+  // Cura no começo do turno sempre; a cura ao cair para metade dos PV é automática no calculador de dano (SheetEditor).
+  'super-regeneracao': {
+    acoes: [{ rotulo: 'Regenerar (começo do turno)', cura: 'pv', valor: superRegeneracao }],
+    efeito: (ctx) => ({ notas: [`Super Regeneração: recupera ${superRegeneracao(ctx)} PV no começo de cada turno e sempre que seus PV caem para metade ou menos.`] }),
+  },
+  // Veneno: 1d6 por turno, +1d6 a cada turno, até metade do nível em dados (no mínimo 1).
+  'presas-venenosas': {
+    ativavel: { rotulo: 'Alvo envenenado', valor: 'Turno do veneno', padrao: () => 1, max: (_base, ctx) => (ctx ? dadosVeneno(ctx.nivel, Infinity) : undefined) },
+    acoes: [
+      { rotulo: 'Dano venenoso do ataque', rolar: () => '1d10' },
+      { rotulo: 'Veneno neste turno', soAtivo: true, rolar: ({ nivel, valor }) => `${dadosVeneno(nivel, valor)}d6` },
+    ],
+    passivo: ({ nivel }) => ({ notas: [`Presas Venenosas: +1d10 de dano venenoso nos ataques físicos e deixa o alvo envenenado (1d6 por turno, subindo até ${dadosVeneno(nivel, Infinity)}d6).`] }),
+    efeito: () => ({}),
+  },
+  // Cada ataque já recebido dá +2 de RD contra ele por vez; a lista fica em c.ataques e entra no calculador de dano.
+  'escamas-reptil': { escamas: true, efeito: () => ({ notas: ['Escamas de Réptil: +2 de RD contra um ataque para cada vez que você já o recebeu (escolha o ataque no calculador de dano).'] }) },
+  'resistencia-mental-superior': { efeito: () => ({ notas: ['Resistência Mental Superior: efeitos na mente são reduzidos ao mínimo, e o resultado do seu teste para resistir a eles é dobrado.'] }) },
+  'armadura-corporal': { efeito: ({ nivel, M }) => ({ ca: 3 * nivel + M('con'), notas: ['Armadura Corporal: Resistência ao tipo de dano físico escolhido (use no calculador de dano) e imune a Atordoado sem fazer teste.'] }) },
+  'olhos-multiplos': { efeito: ({ nivel }) => ({ pericias: { percepcao: 8 * metade(nivel) } }) },
+  // Trocas permanentes: −5 PE máx. por +2 em Força ou Constituição, até o nível em trocas (c.trocasFor e c.trocasCon).
+  'musculacao-avancada': {
+    musculacao: true,
+    efeito: ({ nivel, carac }) => {
+      const f = Math.min(nivel, Number(carac?.trocasFor) || 0);
+      const c = Math.min(nivel - f, Number(carac?.trocasCon) || 0);
+      return f + c ? { pe: -5 * (f + c), atributos: { for: 2 * f, con: 2 * c } } : {};
+    },
+  },
+  // A troca de forma fica em formas.js e na aba Transformações.
+  'mimetismo': { efeito: () => ({ notas: ['Mimetismo: use a aba Transformações para criar formas e se transformar.'] }) },
+  // O aviso de ligada/desligada depende dos PV atuais e fica em derivados (rules.js).
+  'vontade-vencer': { efeito: () => ({}) },
 
   // ---------- Dragônico ----------
   // Predestinado pelo Sangue (restrita de raça): ao pegar, o Reflexo vira mestre na ficha (mestreEm no catálogo).
