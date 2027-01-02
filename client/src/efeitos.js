@@ -235,6 +235,20 @@ export const EFEITOS = {
   },
   // Cada ataque já recebido dá +2 de RD contra ele por vez; a lista fica em c.ataques e entra no calculador de dano.
   'escamas-reptil': { escamas: true, efeito: () => ({ notas: ['Escamas de Réptil: +2 de RD contra um ataque para cada vez que você já o recebeu (escolha o ataque no calculador de dano).'] }) },
+  'resistencia-mental-superior': { efeito: () => ({ notas: ['Resistência Mental Superior: efeitos na mente são reduzidos ao mínimo, e o resultado do seu teste para resistir a eles é dobrado.'] }) },
+  'armadura-corporal': { efeito: ({ nivel, M }) => ({ ca: 3 * nivel + M('con'), notas: ['Armadura Corporal: Resistência ao tipo de dano físico escolhido (use no calculador de dano) e imune a Atordoado sem fazer teste.'] }) },
+  'olhos-multiplos': { efeito: ({ nivel }) => ({ pericias: { percepcao: 8 * metade(nivel) } }) },
+  // Trocas permanentes: −5 PE máx. por +2 em Força ou Constituição, até o nível em trocas (c.trocasFor e c.trocasCon).
+  'musculacao-avancada': {
+    musculacao: true,
+    efeito: ({ nivel, carac }) => {
+      const f = Math.min(nivel, Number(carac?.trocasFor) || 0);
+      const c = Math.min(nivel - f, Number(carac?.trocasCon) || 0);
+      return f + c ? { pe: -5 * (f + c), atributos: { for: 2 * f, con: 2 * c } } : {};
+    },
+  },
+  // A troca de forma fica em formas.js e na aba Transformações.
+  'mimetismo': { efeito: () => ({ notas: ['Mimetismo: use a aba Transformações para criar formas e se transformar.'] }) },
   // O aviso de ligada/desligada depende dos PV atuais e fica em derivados (rules.js).
   'vontade-vencer': { efeito: () => ({}) },
 

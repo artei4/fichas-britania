@@ -38,6 +38,7 @@ export function Icon({ name, className = '' }) {
 }
 // Símbolo feito à mão de cada aba da ficha (pericias, atributos, caracteristicas, magias, itens, ajustes, notas).
 export function SimboloAba({ aba }) {
+  if (!SIMBOLOS_ABAS[aba] && aba !== 'pericias') return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="icon simbolo-aba"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4" /></svg>;
   if (aba === 'pericias') return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="icon simbolo-aba"><path d={DADO_PERICIAS} /></svg>;
   return <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true" className="icon simbolo-aba"><path d={SIMBOLOS_ABAS[aba]} /></svg>;
 }

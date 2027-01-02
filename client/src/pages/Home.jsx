@@ -1,3 +1,4 @@
+import { fichaNaForma } from '../formas';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, getSocket } from '../api';
@@ -120,7 +121,7 @@ export default function Home() {
         {chars.length === 0 && <p className="muted">Você ainda não tem fichas. Crie a primeira!</p>}
         <div className="grid-cards">
           {chars.map((c) => {
-            const d = derivados(c.data);
+            const d = derivados(fichaNaForma(c.data));
             const sub = RACAS[c.data.raca]?.subtipos?.[c.data.subtipo]?.nome;
             const criando = !(c.data.criacaoCompleta ?? Number(c.data.nivel) > 1);
             const pend = pendencias({ ...novaFicha(), ...c.data }, { nivel1: criando });
@@ -148,7 +149,7 @@ export default function Home() {
           </div>
           <div className="grid-cards">
             {compartilhadas.map((c) => {
-              const d = derivados(c.data);
+              const d = derivados(fichaNaForma(c.data));
               return (
                 <Link key={c.id} to={'/ficha/' + c.id} className="card char-card" style={varsDaRaca(c.data.raca)}>
                   {c.data.retrato ? <img src={c.data.retrato} alt="" className="avatar" /> : <div className="avatar ph"><Icon name="person" /></div>}

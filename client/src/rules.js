@@ -123,6 +123,10 @@ export const CLASSES = {
   desbravador: { nome: 'Desbravador', pericias: 8, vidaBase: 10, pePorNivel: 5 },
 };
 
+// Transformações sem classe (Mimetismo): não somam nada de classe. Não aparece na escolha de classe da ficha.
+const SEM_CLASSE = { nome: 'Sem classe', pericias: 0, vidaBase: 0, pePorNivel: 0 };
+const classeDe = (ficha) => (ficha.classe === 'nenhuma' ? SEM_CLASSE : CLASSES[ficha.classe] || CLASSES.lutador);
+
 // Bônus de Nível de Espírito por tipo de característica (somado fora da multiplicação).
 export const TIPOS_CARACTERISTICA = {
   raca: { nome: 'De Raça', bonus: 30 },
@@ -227,6 +231,11 @@ Object.assign(ID_POR_NOME, {
   'escamas de reptil': 'escamas-reptil',
   'honra gordrak': 'honra-gordrak',
   'vontade de vencer': 'vontade-vencer',
+  'resistencia mental superior': 'resistencia-mental-superior',
+  'armadura corporal': 'armadura-corporal',
+  'olhos multiplos': 'olhos-multiplos',
+  'musculacao avancada': 'musculacao-avancada',
+  'mimetismo': 'mimetismo',
 });
 // Id da característica: o do catálogo ou, se foi escrita à mão, o achado pelo nome.
 // Também aceita o nome com observações entre parênteses ou depois de ":" (ex.: "O Escolhido (Única)").
@@ -250,7 +259,7 @@ export const superadaPorEvolucao = (ficha, c) =>
 export function ctxEfeitos(ficha) {
   const nivel = Math.max(1, Number(ficha.nivel) || 1);
   const M = (a) => mod(valorBruto(ficha, a));
-  const c = CLASSES[ficha.classe] || CLASSES.lutador;
+  const c = classeDe(ficha);
   const r = RACAS[ficha.raca] || {};
   const sub = r.subtipos?.[ficha.subtipo] || {};
   return {
@@ -275,7 +284,7 @@ export function efeitosPassivos(ficha) {
   for (const c of ficha.caracteristicas || []) {
     const e = efeitoDe(c);
     if (!e || superadaPorEvolucao(ficha, c)) continue;
-    const cx = { ...ctx, valor: c.valor, opcao: c.opcao, nivelPego: c.nivelPego };
+    const cx = { ...ctx, valor: c.valor, opcao: c.opcao, nivelPego: c.nivelPego, carac: c };
     if (!e.ativavel) soma(total, marcaFonte(c.nome || 'Característica', e.efeito(cx)));
     else if (e.passivo) soma(total, marcaFonte(c.nome || 'Característica', e.passivo(cx)));
   }
@@ -444,7 +453,7 @@ export function derivados(ficha) {
   const ehMental = (a) => a === 'int' || a === 'sab';
   const Ms = (a) => (escolhido && ehMental(a) ? M('int') + M('sab') : M(a));
   const mental = escolhido ? M('int') + M('sab') : Math.max(M('int'), M('sab'));
-  const c = CLASSES[ficha.classe] || CLASSES.lutador;
+  const c = classeDe(ficha);
   const r = RACAS[ficha.raca] || {};
   const sub = r.subtipos?.[ficha.subtipo] || {};
   const aj = ficha.ajustes || {};
@@ -941,7 +950,7 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
 // opts: { rdNegada, extra, defensivo (dano do tipo do Estilo Defensivo), resistencia (contra a afinidade resistida), semRd }
 // Características de Resistência a um tipo de dano (do catálogo ou escritas como "Resistência ...").
 export const resistenciasDaFicha = (ficha) =>
-  (ficha.caracteristicas || []).filter((c) => c.catalogo === 'resistencia' || c.catalogo === 'resistencia-superior' || /^resistencia\b/.test(semAcento(c.nome)) || idCarac(c) === 'imunidade-venenos-acidos');
+  (ficha.caracteristicas || []).filter((c) => idCarac(c) !== 'resistencia-mental-superior' && (c.catalogo === 'resistencia' || c.catalogo === 'resistencia-superior' || /^resistencia\b/.test(semAcento(c.nome)) || ['imunidade-venenos-acidos', 'armadura-corporal'].includes(idCarac(c))));
 export const ehResistenciaSuperior = (c) => c.catalogo === 'resistencia-superior' || /^resistencia superior\b/.test(semAcento(c.nome));
 // O que cada resistência faz: fica = parte do dano que sobra; rd = quanto multiplica a RD.
 function perfilResistencia(c) {
@@ -950,6 +959,7 @@ function perfilResistencia(c) {
   if (id === 'imunidade-venenos-acidos') return { fica: 0, rd: 1, rotulo: 'Imunidade', texto: 'imune' };
   if (id === 'resistencia-superior-fisica' || nome.startsWith('resistencia superior fisica')) return { fica: 0.5, rd: 3, rotulo: 'Resistência Superior Física', texto: 'metade do dano', semMagico: true };
   if (id === 'resistencia-superior-calor') return { fica: 0.4, rd: 2, rotulo: 'Resistência Superior ao Calor', texto: 'leva 2/5 do dano' };
+  if (id === 'armadura-corporal') return { fica: 0.5, rd: 2, rotulo: 'Armadura Corporal', texto: 'metade do dano', semMagico: true };
   if (ehResistenciaSuperior(c)) return { fica: 0.4, rd: 2, rotulo: 'Resistência Superior', texto: 'corta 60% do dano, nega o efeito da afinidade', nega: true };
   return { fica: 0.5, rd: 2, rotulo: 'Resistência', texto: 'metade do dano' };
 }
@@ -970,7 +980,7 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   // Cada uma aplica em sequência e dobra a RD separadamente.
   const ids = [...new Set([...(opts.resistenciaIds || []), opts.resistenciaId].filter(Boolean))];
   const resists = ids.map((id) => (ficha.caracteristicas || []).find((c) => c.id === id)).filter(Boolean)
-    // A Resistência Superior Física não vale para dano totalmente mágico.
+    // A Resistência Superior Física e a da Armadura Corporal não valem para dano totalmente mágico.
     .filter((c) => !(tipo === 'magico' && perfilResistencia(c).semMagico));
   for (const resist of resists) {
     const perfil = perfilResistencia(resist);
