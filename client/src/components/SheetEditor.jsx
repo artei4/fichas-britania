@@ -7,10 +7,11 @@ import {
   ATRIBUTOS, CLASSES, SLOTS_INICIAIS, MAX_ATRIBUTO, MAX_CRIACAO, PONTOS_INICIAIS, RACAS, TIPOS_CARACTERISTICA,
   bonusPericia, temCarac, explicaPericia, bonusRacialSugerido, comparaPoder, custoMaximoMagia, derivados, fmt, limitePericiasTreinadas,
   mod, novaFicha, periciasGratisDaRaca, PERICIAS_BASE, slotsMagia, melhoriasMagia, mudaMelhoria, custoMaximoNovaMagia, ALVO_MAESTRIA, resultadoMaestria, pontosGastos, valorAtributo,
-  pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
+  pendencias, tipoEfetivo, peGastoMagia, temDomador, DOMADOR_MAX, DOMADOR_REDUCAO, efeitoDe, calculaDano, ctxEfeitos, BONUS_MAGIA, ESCALAS_CARACTERISTICA, deslocamentoComPatas, resistenciasDaFicha, superadaPorEvolucao, alcances, fmtMetros, NIVEL_MAX_INFERIOR, podeEvoluirSuperior,
   blocosDano, exprDano, criticoDaArma, stacksDoBonus,
 } from '../rules';
 import { CARACTERISTICAS, ITENS, TIPOS_ITEM, caracteristicasBase, ehBencao, porId, escolhasPendentes } from '../catalogo';
+import { rabosDeCavalo } from '../efeitos';
 
 const ACOES = ['Comum', 'Bônus', 'Reação', 'Movimento', 'Livre'];
 const PASSOS = [
@@ -429,7 +430,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
   const cb = d.combate;
   const pvPct = Math.max(0, Math.min(100, ((ficha.pvAtual ?? cb.pvMax) / (cb.pvMax || 1)) * 100));
   const pePct = Math.max(0, Math.min(100, ((ficha.peAtual ?? cb.peMax) / (cb.peMax || 1)) * 100));
-  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([c, e]) => e?.ativavel && !superadaPorEvolucao(ficha, c));
+  const ativaveis = ficha.caracteristicas.map((c) => [c, efeitoDe(c)]).filter(([c, e]) => (e?.ativavel || e?.acoes || e?.duelos) && !superadaPorEvolucao(ficha, c));
   const setCarac = (id, patch) => update((f) => ({ ...f, caracteristicas: f.caracteristicas.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
   // Liga/desliga um efeito. Os que dão vida temporária rolam o dado ao ligar e somam nos PV atuais.
   // Botões de cura/recuperação das características (ex.: Sede de Sangue, Filhos da Noite).
@@ -438,6 +439,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
     let v;
     if (acao.rolar) v = Number((await onRoll(`${c.nome}: ${acao.rotulo}`, acao.rolar(ctx)))?.total) || 0;
     else v = acao.valor(ctx, extra);
+    if (!acao.cura) return; // só rola (ex.: dano da Carapaça Espinhosa)
     if (acao.cura === 'pe') update((f) => ({ ...f, peAtual: Math.min(cb.peMax, (f.peAtual ?? cb.peMax) + v) }));
     else update((f) => ({ ...f, pvAtual: Math.min(cb.pvMax, (f.pvAtual ?? cb.pvMax) + v) }));
     setAviso(`${c.nome}: +${v} ${acao.cura === 'pe' ? 'PE' : 'PV'}.`);
@@ -589,8 +591,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             const alc = alcances(ficha);
             return (
               <p className="tiny muted">
-                Alcance físico {alcanceManual(ficha, 'alcanceFisico') ? `${ficha.alcanceFisico || '—'} (manual)` : fmtMetros(alc.fisico) + (alc.arma ? ` (${fmtMetros(alc.base)} + ${fmtMetros(alc.arma.valor)} da ${alc.arma.nome})` : '')}
+                Alcance físico {alcanceManual(ficha, 'alcanceFisico') ? `${ficha.alcanceFisico || '—'} (manual)` : fmtMetros(alc.fisico) + (alc.arma ? ` (${fmtMetros(alc.base)} + ${fmtMetros(alc.arma.valor)} da ${alc.arma.nome})` : '') + (alc.patas ? ` (inclui +${fmtMetros(alc.patas)} das 8 Patas)` : '')}
                 {' '}e mágico {alcanceManual(ficha, 'alcanceMagico') ? `${ficha.alcanceMagico || '—'} (manual)` : `${fmtMetros(alc.magico)} (pela classe${alc.arma ? ' e arma' : ''})`}.
+                {deslocamentoComPatas(ficha) !== null && ` Deslocamento com as 8 Patas: ${fmtMetros(deslocamentoComPatas(ficha))}.`}
               </p>
             );
           })()}
@@ -944,7 +947,9 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
             ...f,
             // Características que substituem outra (ex.: Aura de Rei no lugar de O Escolhido) tiram a antiga da ficha.
             // Características que deixam uma perícia em mestre (ex.: Predestinado pelo Sangue → Reflexo).
-            pericias: (f.pericias || []).map((p) => ((x.mestreEm || []).includes(p.id) && !p.mestre ? { ...p, treinado: true, mestre: true, nivelMestre: Math.max(1, Number(f.nivel) || 1) } : p)),
+            // Ou só treinada (ex.: Fuga Esguio → Reflexo e Furtividade).
+            pericias: (f.pericias || []).map((p) => ((x.mestreEm || []).includes(p.id) && !p.mestre ? { ...p, treinado: true, mestre: true, nivelMestre: Math.max(1, Number(f.nivel) || 1) }
+              : (x.treinoEm || []).includes(p.id) && !p.treinado ? { ...p, treinado: true } : p)),
             caracteristicas: [...f.caracteristicas.filter((c) => !x.substitui || c.catalogo !== x.substitui), { id: uid(), catalogo: x.id, nome: x.nome, tipo: x.tipo, descricao: x.descricao, deClasse: !!x.deClasse, nivelPego: Math.max(1, Number(f.nivel) || 1) }],
           }))} />
           <div className="tabs-escala" role="tablist" aria-label="Escala das características">
@@ -1001,7 +1006,7 @@ export default function SheetEditor({ charId, onRoll, compact = false, onLoaded,
                     );
                   })()}
                   {efeitoDe(c)?.ativavel && superadaPorEvolucao(ficha, c) && <p className="tiny muted">Substituída pela evolução que você já tem: só a maior versão vale e conta no nível de poder.</p>}
-                  {efeitoDe(c)?.ativavel && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel.rolar || efeitoDe(c).ativavel.vidaTemp || efeitoDe(c).ativavel.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
+                  {(efeitoDe(c)?.ativavel || efeitoDe(c)?.duelos) && !superadaPorEvolucao(ficha, c) && <ToggleEfeito c={c} e={efeitoDe(c)} d={d} ficha={ficha} onChange={(patch) => (efeitoDe(c).ativavel?.rolar || efeitoDe(c).ativavel?.vidaTemp || efeitoDe(c).ativavel?.custoPe ? alternaEfeito(c, efeitoDe(c), patch) : set(patch))} />}
                   <textarea rows={2} aria-label="Descrição da característica" placeholder="Descrição / efeito" value={c.descricao} onChange={(e) => set({ descricao: e.target.value })} />
                   <label className="check tiny">
                     <input type="checkbox" checked={!!c.deClasse} onChange={(e) => set({ deClasse: e.target.checked })} /> Habilidade de Classe / Poder Geral (uma por nível a partir do 3)
@@ -1583,7 +1588,7 @@ function CatalogoPicker({ ficha, catalogo, onAdd }) {
                 onAdd({ ...x, nome: `${x.nome} a ${t}` });
                 setTipos({ ...tipos, [x.id]: '' });
               }}>
-                <input style={{ width: 150 }} aria-label={x.pedeTipo} placeholder={x.pedeTipo + ' (ex.: Fogo)'} value={tipos[x.id] || ''} onChange={(e) => setTipos({ ...tipos, [x.id]: e.target.value })} />
+                <input style={{ width: x.exemplo ? 260 : 150 }} aria-label={x.pedeTipo} placeholder={`${x.pedeTipo} (ex.: ${x.exemplo || 'Fogo'})`} value={tipos[x.id] || ''} onChange={(e) => setTipos({ ...tipos, [x.id]: e.target.value })} />
                 <button className="btn small" disabled={!(tipos[x.id] || '').trim()}>Adicionar</button>
               </form>
             ) : faltam(x).length ? (
@@ -1621,15 +1626,29 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
   const [racaInimigo, setRacaInimigo] = useState('');
   const [nivelInimigo, setNivelInimigo] = useState(1);
   const base = { pvMax: d.pvMax, peMax: d.peMax, ca: d.ca, rd: d.rd, cd: d.cd };
-  const a = e.ativavel;
+  const a = e.ativavel || {};
   const max = a.max?.(base, ficha ? ctxEfeitos(ficha) : undefined);
   const valor = c.valor ?? a.padrao?.(base) ?? 0;
   return (
     <div className={'effect-toggle' + (c.ativo ? ' on' : '')}>
-      <label className="check small">
-        <input type="checkbox" checked={!!c.ativo} onChange={(ev) => onChange({ ativo: ev.target.checked })} />
-        <strong>{c.nome}</strong> <span className="tiny muted">{a.rotulo}</span>
-      </label>
+      {e.ativavel ? (
+        <label className="check small">
+          <input type="checkbox" checked={!!c.ativo} onChange={(ev) => onChange({ ativo: ev.target.checked })} />
+          <strong>{c.nome}</strong> <span className="tiny muted">{a.rotulo}</span>
+        </label>
+      ) : <strong className="small">{c.nome}</strong>}
+      {e.duelos && (() => {
+        // Honra Gordrak: +1 rabo de cavalo a cada 2 vitórias um contra um; −1 a cada derrota.
+        const rabos = rabosDeCavalo(c.valor);
+        const vitorias = Number(c.vitorias) || 0;
+        return (
+          <span className="field-row small">
+            <span>Rabos de cavalo: <b>{rabos}</b> <span className="tiny muted">({vitorias} de 2 vitórias para o próximo)</span></span>
+            <button type="button" className="btn small" onClick={() => onChange(vitorias ? { valor: rabos + 1, vitorias: 0 } : { valor: rabos, vitorias: 1 })}>Venci um contra um</button>
+            <button type="button" className="btn ghost small" disabled={!rabos} onClick={() => onChange({ valor: Math.max(0, rabos - 1), vitorias })}>Perdi um contra um</button>
+          </span>
+        );
+      })()}
       {a.escolha && (
         <select aria-label={'Escolha de ' + c.nome} value={c.opcao || a.padraoEscolha} onChange={(ev) => onChange({ opcao: ev.target.value })}>
           {Object.entries(a.escolha).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
@@ -1657,7 +1676,7 @@ function ToggleEfeito({ c, e, d, onChange, onAcao, ficha }) {
               <label className="tiny">Nível do inimigo<input className="mini num" type="number" min={1} value={nivelInimigo} onChange={(ev) => setNivelInimigo(Math.max(1, Number(ev.target.value) || 1))} /></label>
             )}
             <button type="button" className="btn small" onClick={() => onAcao(c, x, extra)}>
-              {x.rotulo}: +{quanto} {x.cura === 'pe' ? 'PE' : 'PV'}
+              {x.cura ? `${x.rotulo}: +${quanto} ${x.cura === 'pe' ? 'PE' : 'PV'}` : `🎲 ${x.rotulo}: ${quanto}`}
             </button>
           </span>
         );

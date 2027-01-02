@@ -211,6 +211,19 @@ Object.assign(ID_POR_NOME, {
   'lider louvado': 'lider-louvado',
   'aura de rei': 'aura-rei',
   'predestinado pelo sangue': 'predestinado-sangue',
+  // Restritas de criaturas e de NPCs.
+  'analise': 'analise',
+  'resistencia superior ao calor': 'resistencia-superior-calor',
+  'resistencia superior fisica': 'resistencia-superior-fisica',
+  'imunidade a venenos e acidos': 'imunidade-venenos-acidos',
+  'teia pegajosa': 'teia-pegajosa',
+  'fuga esguio': 'fuga-esguio',
+  'carapaca espinhosa': 'carapaca-espinhosa',
+  'comandante da alcateia': 'comandante-alcateia',
+  'grito de ajuda': 'grito-ajuda',
+  '8 patas': 'oito-patas',
+  'honra gordrak': 'honra-gordrak',
+  'vontade de vencer': 'vontade-vencer',
 });
 // Id da característica: o do catálogo ou, se foi escrita à mão, o achado pelo nome.
 // Também aceita o nome com observações entre parênteses ou depois de ":" (ex.: "O Escolhido (Única)").
@@ -565,6 +578,11 @@ export function derivados(ficha) {
     ],
     luaCheia: ea.luaCheia || 0,
   };
+  // Vontade de Vencer: liga sozinha com menos da metade dos PV máximos.
+  if (temCarac(ficha, 'vontade-vencer')) {
+    const baixo = (ficha.pvAtual ?? out.combate.pvMax) < out.combate.pvMax / 2;
+    out.combate.notas.push(baixo ? 'Vontade de Vencer LIGADA: vantagem em testes de ataque e na CD.' : 'Vontade de Vencer: liga com menos da metade dos PV (vantagem em testes de ataque e na CD).');
+  }
   // O Nível de Poder usa os valores com os efeitos ativados e os itens equipados
   // (regra do Arthur: todo item ou característica que dá CA, CD, vida ou PE entra no poder),
   // menos a CA e os testes de resistência de armaduras e escudos (campo CA e bônus do próprio item).
@@ -920,8 +938,18 @@ export function pendencias(ficha, { nivel1 = false } = {}) {
 // opts: { rdNegada, extra, defensivo (dano do tipo do Estilo Defensivo), resistencia (contra a afinidade resistida), semRd }
 // Características de Resistência a um tipo de dano (do catálogo ou escritas como "Resistência ...").
 export const resistenciasDaFicha = (ficha) =>
-  (ficha.caracteristicas || []).filter((c) => c.catalogo === 'resistencia' || c.catalogo === 'resistencia-superior' || /^resistencia\b/.test(semAcento(c.nome)));
+  (ficha.caracteristicas || []).filter((c) => c.catalogo === 'resistencia' || c.catalogo === 'resistencia-superior' || /^resistencia\b/.test(semAcento(c.nome)) || idCarac(c) === 'imunidade-venenos-acidos');
 export const ehResistenciaSuperior = (c) => c.catalogo === 'resistencia-superior' || /^resistencia superior\b/.test(semAcento(c.nome));
+// O que cada resistência faz: fica = parte do dano que sobra; rd = quanto multiplica a RD.
+function perfilResistencia(c) {
+  const id = idCarac(c);
+  const nome = semAcento(c.nome);
+  if (id === 'imunidade-venenos-acidos') return { fica: 0, rd: 1, rotulo: 'Imunidade', texto: 'imune' };
+  if (id === 'resistencia-superior-fisica' || nome.startsWith('resistencia superior fisica')) return { fica: 0.5, rd: 3, rotulo: 'Resistência Superior Física', texto: 'metade do dano', semMagico: true };
+  if (id === 'resistencia-superior-calor') return { fica: 0.4, rd: 2, rotulo: 'Resistência Superior ao Calor', texto: 'leva 2/5 do dano' };
+  if (ehResistenciaSuperior(c)) return { fica: 0.4, rd: 2, rotulo: 'Resistência Superior', texto: 'corta 60% do dano, nega o efeito da afinidade', nega: true };
+  return { fica: 0.5, rd: 2, rotulo: 'Resistência', texto: 'metade do dano' };
+}
 
 export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   const passos = [];
@@ -938,24 +966,27 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   // Normal: corta o dano pela metade (para baixo). Superior: corta 60% (leva 40%) e nega o efeito da afinidade.
   // Cada uma aplica em sequência e dobra a RD separadamente.
   const ids = [...new Set([...(opts.resistenciaIds || []), opts.resistenciaId].filter(Boolean))];
-  const resists = ids.map((id) => (ficha.caracteristicas || []).find((c) => c.id === id)).filter(Boolean);
+  const resists = ids.map((id) => (ficha.caracteristicas || []).find((c) => c.id === id)).filter(Boolean)
+    // A Resistência Superior Física não vale para dano totalmente mágico.
+    .filter((c) => !(tipo === 'magico' && perfilResistencia(c).semMagico));
   for (const resist of resists) {
-    const sup = ehResistenciaSuperior(resist);
-    const fica = sup ? Math.floor(restante * 0.4) : Math.floor(restante / 2);
-    const r = restante - fica;
-    const nome = resist.nome || (sup ? 'Resistência Superior' : 'Resistência');
-    if (r > 0) { passos.push({ texto: `${nome}: ${sup ? 'corta 60% do dano, nega o efeito da afinidade' : 'metade do dano'}`, valor: r }); restante -= r; }
-    else if (sup) passos.push({ texto: `${nome}: nega o efeito da afinidade`, valor: 0 });
+    const perfil = perfilResistencia(resist);
+    const r = restante - Math.floor(restante * perfil.fica);
+    const nome = resist.nome || perfil.rotulo;
+    if (r > 0) { passos.push({ texto: `${nome}: ${perfil.texto}`, valor: r }); restante -= r; }
+    else if (perfil.nega) passos.push({ texto: `${nome}: nega o efeito da afinidade`, valor: 0 });
   }
   if (!opts.semRd) {
     let rd = Math.max(0, d.combate.rd - Math.max(0, Number(opts.rdNegada) || 0));
     const defensivo = opts.defensivo && tipo === 'fisico' && (ficha.caracteristicas || []).some((c) => efeitoDe(c)?.dobraRd);
-    // Cada fonte dobra a RD separadamente (Resistência + Estilo Defensivo = RD × 4).
-    const fontes = [...resists.map((c) => (ehResistenciaSuperior(c) ? 'Resistência Superior' : 'Resistência')), defensivo && 'Estilo Defensivo'].filter(Boolean);
-        rd *= 2 ** fontes.length;
+    // Cada fonte multiplica a RD separadamente (Resistência + Estilo Defensivo = RD × 4).
+    const perfis = resists.map(perfilResistencia).filter((p) => p.rd > 1);
+    const fontes = [...perfis.map((p) => p.rotulo), defensivo && 'Estilo Defensivo'].filter(Boolean);
+    const vezes = perfis.reduce((t, p) => t * p.rd, defensivo ? 2 : 1);
+    rd *= vezes;
     const nomes = [...new Set(fontes)].map((f) => { const n = fontes.filter((x) => x === f).length; return n > 1 ? `${f} ×${n}` : f; });
     const r = Math.min(restante, rd);
-    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${fontes.length > 1 ? '×' + 2 ** fontes.length : 'dobrada'} pela ${nomes.join(' e ')})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
+    if (r > 0) { passos.push({ texto: 'RD' + (fontes.length ? ` (${vezes === 2 ? 'dobrada' : '×' + vezes} pela ${nomes.join(' e ')})` : '') + (opts.rdNegada ? ` (−${opts.rdNegada} negada)` : ''), valor: r }); restante -= r; }
   }
   if (opts.resistencia) {
     for (const c of ficha.caracteristicas || []) {
@@ -971,6 +1002,14 @@ export function calculaDano(ficha, d, dano, tipo, opts = {}) {
   return { final: restante, passos };
 }
 
+// 8 Patas: +0,5 m por pata no Deslocamento e no Alcance Físico.
+export const metrosPatas = (ficha) => (temCarac(ficha, 'oito-patas') ? 8 * 0.5 : 0);
+// Deslocamento final com as 8 Patas, a partir do que foi digitado na ficha ("9m"); null se não muda ou não dá para ler.
+export function deslocamentoComPatas(ficha) {
+  const v = parseFloat(String(ficha.deslocamento || '').replace(',', '.'));
+  return metrosPatas(ficha) && Number.isFinite(v) ? v + metrosPatas(ficha) : null;
+}
+
 // Alcances (regra do Arthur).
 // Físico: 3 m (Fada 1 m, Gigante 5,5 m) + alcance da arma equipada.
 // Mágico pela classe: Lutador e Desbravador = físico + metade; Mesclado = 2× físico; Mago = 4× físico.
@@ -984,12 +1023,15 @@ export function alcances(ficha) {
     return { nome: i.nome || 'Arma', valor: m ? Number(m[1].replace(',', '.')) : 0 };
   }).filter((a) => a.valor > 0);
   const arma = armas.sort((a, b) => b.valor - a.valor)[0] || null;
-  const fisico = Math.round((base + (arma?.valor || 0)) * 100) / 100;
+  const semPatas = Math.round((base + (arma?.valor || 0)) * 100) / 100;
+  // 8 Patas: +4 m só no alcance físico (o mágico continua calculado sem elas).
+  const patas = metrosPatas(ficha);
+  const fisico = semPatas + patas;
   const mult = { lutador: 1.5, desbravador: 1.5, mesclado: 2, mago: 4 }[ficha.classe] ?? 1.5;
-  let magico = fisico * mult;
+  let magico = semPatas * mult;
   if (nivel >= 4 && (ficha.classe === 'mesclado' || ficha.classe === 'mago')) magico *= 1.5;
   if (ficha.raca === 'fada') magico += 2;
-  return { base, arma, fisico, magico: Math.round(magico * 100) / 100 };
+  return { base, arma, patas, fisico, magico: Math.round(magico * 100) / 100 };
 }
 export const fmtMetros = (n) => String(n).replace('.', ',') + 'm';
 
